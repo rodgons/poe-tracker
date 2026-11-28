@@ -4,6 +4,8 @@ A small companion app for Path of Exile 1 that shows which passive points to tak
 
 Status: unsigned test builds (v0.x) for macOS, Windows and Linux. macOS is the platform being tested; Windows and Linux build in CI but are untested. The words used here are defined in [`GLOSSARY.md`](GLOSSARY.md).
 
+Website: [rodgons.github.io/poe-tracker-site](https://rodgons.github.io/poe-tracker-site/), with a live demo of the Corner panel and the downloads for each system.
+
 ## What it does
 
 - **Main window** (menu bar / tray icon): one ordinary window with a sidebar of sections. The tray menu has **Open POE Tracker**, **Settings…** (straight to the Settings section) and **Quit POE Tracker**. The in-game panels are toggled only by their hotkeys.
