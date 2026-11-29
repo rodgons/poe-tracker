@@ -3,6 +3,10 @@
 What changed in each version, as the app shows it once after updating. Newest first; each
 version is a `## x.y.z` heading followed by `- ` bullets written for players.
 
+## 0.14.1
+
+- Fixed: the Corner panel said “No build yet” after saving a loadout or taking a point, until the app was restarted.
+
 ## 0.14.0
 
 - The whole Leveling guide, Acts 1 to 10, now follows Cyclon's Definitiv Guide, rewritten in our own words, with each act's trips to town as numbered **Town visits**.
@@ -19,10 +23,6 @@ version is a `## x.y.z` heading followed by `- ` bullets written for players.
 - Optional things to do, like the Chemist's Strongbox, are tagged and dimmed.
 - Each step in the Guide section links to Cyclon's notes on that zone (**Cyclon's notes ↗**).
 - Act 1 no longer changes with **League start**; the switch still applies to Acts 2–10.
-
-## 0.12.1
-
-- Fixed: the Corner panel said “No build yet” after saving a loadout or taking a point, until the app was restarted.
 
 ## 0.12.0
 
