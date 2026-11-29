@@ -860,9 +860,11 @@ fn settle_refunds(handle: &AppHandle, (account, character, spec): (String, Strin
 
 /// Tells the windows the points changed: the Corner panel draws the view it's sent, and the
 /// Main window fetches what it shows. The Gem and Guide panels have events of their own.
+/// The two events need different names: a page's global `listen` hears an event sent to any
+/// window, so a shared name let the Main window's empty one blank the Corner panel.
 fn emit_plan(handle: &AppHandle, view: Option<tree::PanelView>) {
     let _ = handle.emit_to("corner", "plan", view);
-    let _ = handle.emit_to("main", "plan", ());
+    let _ = handle.emit_to("main", "points_changed", ());
 }
 
 /// Follows Client.txt for the app's lifetime, switching files when the player picks another.

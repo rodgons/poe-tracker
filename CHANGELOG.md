@@ -10,6 +10,7 @@ version is a `## x.y.z` heading followed by `- ` bullets written for players.
 - The Labyrinth is a single line in Acts 4, 8 and 10, so running it earlier never holds the guide back.
 - The **League start** switch is gone: there is one route for every character. The bandit choice stays.
 - A character already partway through the campaign picks up its place again on the next new zone it enters.
+- Fixed: the Corner panel said “No build yet” after saving a loadout or taking a point, until the app was restarted.
 
 ## 0.13.0
 

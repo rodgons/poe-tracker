@@ -1174,7 +1174,7 @@
   // tray, playing) the reload waits until it shows again.
   let planStale = false
   const reloadPlan = () => { loadTree(); loadSetup(false) }
-  listen('plan', () => { if (document.hidden) planStale = true; else reloadPlan() })
+  listen('points_changed', () => { if (document.hidden) planStale = true; else reloadPlan() })
   document.addEventListener('visibilitychange', () => { if (!document.hidden && planStale) { planStale = false; reloadPlan() } })
   listen('binds', e => { binds = e.payload; showBinds() })
   listen('status', e => { if (e.payload.permission !== permission) { permission = e.payload.permission; banners() } })
