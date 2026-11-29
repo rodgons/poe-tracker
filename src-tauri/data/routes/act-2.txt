@@ -1,0 +1,123 @@
+# Act 2, in the order of Cyclon's Definitiv Guide, in our own words (docs/adr/0002).
+# checked against definitivguide.com Act 2 on 2026-11-28
+# Every trip to town ends a step with its own ➞ line, so each Town visit is a step.
+# Cyclon kills Kraityn, then Oak, then Alira; the bandit switch picks who is helped instead.
+#source https://www.definitivguide.com/docs/PoE1/Act%202/overview
+#section Act 2
+➞ {enter|1_2_1} #The Southern Forest
+#notes Act 2/Southern Forest
+➞ {enter|1_2_town} #The Forest Encampment
+➞ {enter|1_2_2} #The Old Fields
+#notes Act 2/Old Fields
+{optional}Find {area|1_2_2a}, place {portal|set} #The Den
+    #sub Only for a second Quicksilver Flask (see the Crossroads)
+➞ {enter|1_2_3} #The Crossroads
+    #sub Follow the road
+#notes Act 2/Crossroads
+Get {waypoint_get}
+{optional}Second Quicksilver Flask: {waypoint} to town, take the portal into {area|1_2_2a}, kill {kill|The Great White Beast}, log out and hand in {quest|a2q10}
+➞ {enter|1_2_6_1} #The Chamber of Sins Level 1
+    #sub Go {dir|315}
+#notes Act 2/Chamber of Sins 1
+➞ {enter|1_2_6_2} #The Chamber of Sins Level 2
+    #sub Go in same direction as {waypoint}
+#notes Act 2/Chamber of Sins 2
+Complete {trial}
+Kill {kill|Fidelitas, the Mourning}, take {quest_text|Baleful Gem}
+    #sub Look for the long hallway
+{logout} ➞ {enter|1_2_town} #The Forest Encampment
+Hand in {quest|a2q6} #Intruders in Black
+➞ {enter|1_2_7} #The Riverways
+#notes Act 2/Riverways
+Get {waypoint_get}
+    #sub Follow the road
+➞ {enter|1_2_9} #The Western Forest
+    #sub Follow the road
+#notes Act 2/Western Forest
+Get {waypoint_get}
+    #sub Follow the road
+➞ {enter|1_2_10} #The Weaver's Chambers
+    #sub Search the side of road opposite {waypoint}
+#notes Act 2/Weaver's Chamber
+➞ {arena|The Weaver's Nest}, kill {kill|The Weaver}, take {quest_text|Maligaro's Spike}
+    #sub Try go {dir|270}, if it's blocked go {dir|45}
+{logout} ➞ {enter|1_2_town} #The Forest Encampment
+Hand in {quest|a2q4} #Sharp and Cruel
+{waypoint} ➞ {enter|1_2_3} #The Crossroads
+#notes Act 2/Crossroads
+➞ {enter|1_2_4} #The Broken Bridge
+    #sub Go {dir|45}
+#notes Act 2/Broken Bridge
+#ifndef BANDIT_KRAITYN
+Kill {kill|Kraityn, Scarbearer}, take {quest_text|Kraityn's Amulet}
+    #sub Follow the road
+#endif
+#ifdef BANDIT_KRAITYN
+Help {kill|Kraityn, Scarbearer}, take {quest_text|The Apex}
+    #sub Follow the road
+#endif
+{logout} ➞ {enter|1_2_town} #The Forest Encampment
+{waypoint} ➞ {enter|1_2_7} #The Riverways
+#notes Act 2/Riverways
+➞ {enter|1_2_12} #The Wetlands
+    #sub Look for 2 pillars near {waypoint}, follow the trail
+#notes Act 2/Wetlands
+#ifndef BANDIT_OAK
+Find and kill {kill|Oak, Skullbreaker}, take {quest_text|Oak's Amulet}
+#endif
+#ifdef BANDIT_OAK
+Find and help {kill|Oak, Skullbreaker}, take {quest_text|The Apex}
+#endif
+Get {waypoint_get}
+{waypoint} ➞ {enter|1_2_9} #The Western Forest
+#notes Act 2/Western Forest
+#ifndef BANDIT_ALIRA
+Kill {kill|Alira Darktongue}, take {quest_text|Alira's Amulet}
+    #sub Go {dir|180} look for the torch touching the road
+#endif
+#ifdef BANDIT_ALIRA
+Help {kill|Alira Darktongue}, take {quest_text|The Apex}
+    #sub Go {dir|180} look for the torch touching the road
+    #sub Don't leave without the Apex
+#endif
+Kill {kill|Captain Arteri}
+    #sub Follow the road {dir|225}
+Take {quest_text|Thaumetic Emblem}, activate {quest_text|Thaumetic Seal}
+{logout} ➞ {enter|1_2_town} #The Forest Encampment
+#ifdef BANDIT_KILL
+Hand in {quest|a2q7}, take {quest_text|The Apex} #Deal with the Bandits
+#endif
+{waypoint} ➞ {enter|1_1_town} #Lioneye's Watch
+Hand in {quest|a1q9} #The Way Forward
+    #sub Nessa still sells the Build's Act 1 gems you haven't bought
+{waypoint} ➞ {enter|1_2_3} #The Crossroads
+#notes Act 2/Crossroads
+➞ {enter|1_2_15} #The Fellshrine Ruins
+    #sub Go {dir|135}
+#notes Act 2/Fellshrine Ruins
+➞ {enter|1_2_5_1} #The Crypt Level 1
+    #sub Follow the road
+#notes Act 2/Crypt
+Complete {trial}
+➞ {enter|1_2_5_2} #The Crypt Level 2
+#notes Act 2/Crypt 2
+Find {quest_text|Altar}, take {quest_text|Golden Hand}
+{portal} ➞ {enter|1_2_town} #The Forest Encampment
+    #sub A portal, not a logout: logging out here sends you to Lioneye's Watch
+Hand in {quest|a2q5} #Through Sacred Ground
+{waypoint} ➞ {enter|1_2_12} #The Wetlands
+#notes Act 2/Wetlands
+Poison the {quest_text|Tree Roots} ➞ {enter|1_2_11} #The Vaal Ruins
+#notes Act 2/Vaal Ruins
+➞ {enter|1_2_8} #The Northern Forest
+    #sub S shape or L shape leads to exit
+#notes Act 2/Northern Forest
+{optional}Run the Rituals you pass: good experience and an Omen
+➞ {enter|1_2_14_2} #The Caverns
+#notes Act 2/Cavern
+➞ {enter|1_2_14_3} #The Ancient Pyramid
+#notes Act 2/Ancient Pyramid
+➞ {arena|Pyramid Apex}, kill {kill|Vaal Oversoul}
+    #sub First floor exit will be in one of the 3 corners
+    #sub Remaining floors will have the exit diagonally across from the entrance
+{optional}Log out to sell before Act 3

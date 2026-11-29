@@ -2,8 +2,8 @@
 # Usage: python3 scripts/extract_route.py <exile-leveling checkout> > src-tauri/data/route.json
 #   The checkout: https://github.com/HeartofPhos/exile-leveling (MIT) at the commit to bundle;
 #   its commit is recorded in the output. Regenerate each league, alongside the tree.
-# Each act's route text is our own src-tauri/data/routes/act-N.txt when it exists (written by
-# hand in Cyclon's order, see docs/adr/0002), else exile-leveling's. Both use exile-leveling's
+# Each act's route text is our own src-tauri/data/routes/act-N.txt (written by hand in Cyclon's
+# order, see docs/adr/0002); exile-leveling's is only a fallback for an act without one. Both use exile-leveling's
 # format, plus two fragments of ours: {optional} marks a line Optional and {level|N} is a Level
 # target; and `#notes <Act N/Zone>` links the next line to that page of Cyclon's guide. Each
 # rewritten act's first `#source <url>` line is kept as its credit.

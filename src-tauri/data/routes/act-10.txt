@@ -1,0 +1,57 @@
+# Act 10, in the order of Cyclon's Definitiv Guide, in our own words (docs/adr/0002).
+# checked against definitivguide.com Act 10 on 2026-11-28
+#source https://www.definitivguide.com/docs/PoE1/Act%2010/overview
+#section Act 10
+➞ {enter|2_10_1} #The Cathedral Rooftop
+#notes Act 10/Cathedral Rooftop
+➞ {arena|Cathedral Apex}, kill {kill|Plaguewing} and save {generic|Bannon}
+    #sub Go {dir|0}
+➞ {enter|2_10_2} #The Ravaged Square
+#notes Act 10/Ruined Square
+{portal|set} at the Blood Fountain
+Get {waypoint_get}
+    #sub Go {dir|45}
+➞ {enter|2_10_3} #The Torched Courts
+    #sub Go {dir|135}
+#notes Act 10/Torched Courts
+➞ {enter|2_10_4} #The Desecrated Chambers
+    #sub Loop around clockwise
+#notes Act 10/Desecrated chambers
+➞ {arena|Sanctum of Innocence}, kill {kill|Avarius, Reassembled}, take {quest_text|The Staff of Purity}
+    #sub Go {dir|315} counter-clockwise spiral
+Get {waypoint_get}
+{waypoint} ➞ {enter|2_10_town} #Oriath Docks
+Hand in {quest|a10q1} #Safe Passage
+{portal} to the Ravaged Square ➞ {enter|2_10_7} #The Control Blocks
+    #sub Go {dir|180}
+#notes Act 10/Control Blocks
+Find and kill {kill|Vilenta}
+{logout} ➞ {enter|2_10_town} #Oriath Docks
+Talk to {generic|Bannon}
+Hand in {quest|a10q2} #Death and Rebirth
+Hand in {quest|a10q6} #Vilenta's Vengeance
+{waypoint} ➞ {enter|2_10_2} #The Ravaged Square
+#notes Act 10/Ruined Square
+Talk to {generic|Innocence}, which opens the Canals
+➞ {enter|2_10_9} #The Ossuary
+#notes Act 10/Ossuary
+Complete {trial}
+{ascend|merciless} now
+{waypoint} ➞ {enter|2_10_town} #Oriath Docks
+{waypoint} to the Ravaged Square ➞ {enter|2_10_5} #The Canals
+#notes Act 10/Canals
+➞ {enter|2_10_6} #The Feeding Trough
+#notes Act 10/Feeding Through
+Talk to {generic|Sin}
+➞ {arena|Altar of Hunger}, kill {kill|Kitava, the Insatiable}
+Talk to {generic|Sin} ➞ {enter|2_10_town} #Oriath Docks
+Talk to {generic|Lilly Roth}, set sail from Oriath ➞ {enter|2_11_endgame_town} #Karui Shores
+#ifdef BANDIT_KILL
+Hand in {quest|a10q3} #An End to Hunger
+    #sub Type {generic|/passives} in chat to confirm that you have all 24 passives from quests
+#endif
+#ifndef BANDIT_KILL
+Hand in {quest|a10q3} #An End to Hunger
+    #sub Type {generic|/passives} in chat to confirm that you have all 23 passives from quests
+#endif
+{optional}Craft movement speed on your boots at the crafting bench

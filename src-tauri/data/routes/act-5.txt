@@ -1,0 +1,57 @@
+# Act 5, in the order of Cyclon's Definitiv Guide, in our own words (docs/adr/0002).
+# checked against definitivguide.com Act 5 on 2026-11-28
+#source https://www.definitivguide.com/docs/PoE1/Act%205/overview
+#section Act 5
+➞ {enter|1_5_1} #The Slave Pens
+#notes Act 5/Slave Pens
+Find and kill {kill|Overseer Krow}
+    #sub Go {dir|180} until you find the hanged Karui
+    #sub Loop around clockwise to go {dir|270}
+➞ {enter|1_5_town} #Overseer's Tower
+Hand in {quest|a5q1b} #Return to Oriath
+➞ {enter|1_5_2} #The Control Blocks
+#notes Act 5/Control Blocks
+Find and take {quest_text|Miasmeter}
+    #sub Go {dir|270} as much as possible
+Find and kill {kill|Justicar Casticus}, take {quest_text|Eyes of Zeal}
+    #sub Go {dir|45} from {quest_text|Miasmeter}
+➞ {enter|1_5_3} #Oriath Square
+#notes Act 5/Oriath Square
+➞ {enter|1_5_4} #The Templar Courts
+    #sub Go {dir|45}
+#notes Act 5/Templar Courts
+➞ {enter|1_5_5} #The Chamber of Innocence
+    #sub Loop around clockwise
+#notes Act 5/Chamber of Innocence
+➞ {arena|Sanctum of Innocence}, kill {kill|High Templar Avarius}
+    #sub Go {dir|315} counter-clockwise spiral
+➞ {enter|1_5_4b} #The Torched Courts
+#notes Act 5/Torched Courts
+➞ {enter|1_5_3b} #The Ruined Square
+    #sub Loop around counter-clockwise
+#notes Act 5/Ruined Square
+Get {waypoint_get}
+    #sub Go {dir|315}
+➞ {enter|1_5_6} #The Ossuary
+#notes Act 5/Ossuary
+Find and take {quest_text|Sign of Purity}
+➞ {enter|1_5_3b} #The Ruined Square
+#notes Act 5/Ruined Square
+{portal|set} in the middle of the big square, by the Blood Fountain
+➞ {enter|1_5_7} #The Reliquary
+    #sub Go {dir|225} find the plaza
+    #sub Go {dir|180}
+#notes Act 5/Reliquary
+Find 3x{quest_text|Kitava's Torment}, search in the corners of the map
+{logout} ➞ {enter|1_5_town} #Overseer's Tower
+Hand in {quest|a5q2} #The Key to Freedom
+Hand in {quest|a5q3} #In Service to Science
+Hand in {quest|a5q4} #Death to Purity
+Hand in {quest|a5q7} #Kitava's Torments
+{portal} ➞ {enter|1_5_3b} #The Ruined Square
+#notes Act 5/Ruined Square
+➞ {enter|1_5_8} #The Cathedral Rooftop
+    #sub Go {dir|225}
+#notes Act 5/Cathedral Rooftop
+➞ {arena|Cathedral Apex}, kill {kill|Kitava, the Insatiable}
+Talk to {generic|Lilly Roth}, sail to Wraeclast

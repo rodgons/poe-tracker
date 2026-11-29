@@ -31,6 +31,8 @@ pub struct Area {
     /// the monster level, which sets the experience penalty
     pub level: u32,
     pub town: bool,
+    #[serde(default)]
+    pub act: u8,
 }
 
 /// What one way of finishing a quest offers: a gem to take as the reward (by the
@@ -96,27 +98,17 @@ pub enum Bandit {
     Alira,
 }
 
-/// The route's switches, kept per Character.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+/// The route's switches, kept per Character. (A League start switch, saved by older
+/// versions, is ignored: the route is Cyclon's one route for every character.)
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Options {
-    /// a fresh character in a new league: trials, extra waypoints and side content
-    pub league_start: bool,
     pub bandit: Bandit,
-}
-
-impl Default for Options {
-    fn default() -> Self {
-        Options { league_start: true, bandit: Bandit::Kill }
-    }
 }
 
 impl Options {
     fn defines(&self, symbol: &str) -> bool {
         match symbol {
-            "LEAGUE_START" => self.league_start,
-            // exile-leveling's library option is on unless a build turns it off; we keep it on
-            "LIBRARY" => true,
             "BANDIT_KILL" => self.bandit == Bandit::Kill,
             "BANDIT_OAK" => self.bandit == Bandit::Oak,
             "BANDIT_KRAITYN" => self.bandit == Bandit::Kraityn,
@@ -284,10 +276,12 @@ pub fn steps(route: &Route, options: &Options) -> Vec<Step> {
     if !lines.is_empty() {
         steps.push(Step { act, lines, to: None, to_name: None, notes, town_visit: None });
     }
+    // counting only the act's own town, as Cyclon does: Act 2's trip to Lioneye's Watch isn't one
     let mut visits = (0, 0); // (act, Town visits in it so far)
     for i in 1..steps.len() {
-        if steps[i - 1].to.as_deref().is_some_and(|to| route.is_town(to)) {
-            let act = steps[i].act;
+        let act = steps[i].act;
+        let own_town = |to: &str| route.is_town(to) && route.areas.get(to).is_some_and(|a| a.act == act);
+        if steps[i - 1].to.as_deref().is_some_and(own_town) {
             visits = (act, if visits.0 == act { visits.1 + 1 } else { 1 });
             steps[i].town_visit = Some(visits.1);
         }
@@ -416,7 +410,7 @@ mod tests {
     fn notes_belong_to_their_step_only() {
         let route = tiny(
             r#"[{"act":1,"when":null,"parts":["➞ ",["enter","z1"]],"subs":[],"notes":"https://x/Coast"},
-                {"act":1,"when":["LEAGUE_START",false],"parts":["Skip"],"subs":[],"notes":"https://x/Mud"},
+                {"act":1,"when":["BANDIT_OAK",true],"parts":["Skip"],"subs":[],"notes":"https://x/Mud"},
                 {"act":1,"when":null,"parts":["➞ ",["enter","z2"]],"subs":[]},
                 {"act":1,"when":null,"parts":["➞ ",["enter","t"]],"subs":[]}]"#,
         );
@@ -424,9 +418,6 @@ mod tests {
         assert_eq!(notes, [Some("https://x/Coast".into()), Some("https://x/Mud".into()), None]);
     }
 
-    fn ids(steps: &[Step]) -> Vec<Option<&str>> {
-        steps.iter().map(|s| s.to.as_deref()).collect()
-    }
 
     #[test]
     fn every_step_ends_in_a_known_area() {
@@ -458,16 +449,12 @@ mod tests {
     }
 
     #[test]
-    fn league_start_adds_side_content() {
+    fn every_act_follows_cyclon() {
         let r = route();
-        let full = steps(r, &Options::default());
-        let short = steps(r, &Options { league_start: false, ..Options::default() });
-        // Act 2 is still exile-leveling's; the acts we wrote have no League start switch
-        assert!(ids(&full).contains(&Some("1_2_2a")), "The Den at league start");
-        assert!(!ids(&short).contains(&Some("1_2_2a")));
-        assert!(short.len() < full.len());
-        let act1 = |s: &[Step]| s.iter().filter(|s| s.act == 1).count();
-        assert_eq!(act1(&full), act1(&short));
+        for act in 1..=10 {
+            assert!(r.cyclon.contains_key(&act.to_string()), "act {act}");
+        }
+        assert!(r.lines.iter().all(|l| l.when.as_ref().is_none_or(|(s, _)| s.starts_with("BANDIT_"))));
     }
 
     #[test]
@@ -502,7 +489,7 @@ mod tests {
             steps(r, &o).iter().filter(|s| s.act == 2).flat_map(|s| &s.lines).flat_map(|l| &l.parts).map(|p| p.text.clone()).collect()
         };
         let kill = text(Options::default());
-        let oak = text(Options { bandit: Bandit::Oak, ..Options::default() });
+        let oak = text(Options { bandit: Bandit::Oak });
         assert_ne!(kill, oak);
         assert!(kill.contains("Oak") && kill.contains("Kraityn") && kill.contains("Alira"));
     }
@@ -606,30 +593,25 @@ mod tests {
 
     #[test]
     fn a_logout_in_act_10_stays_on_its_step() {
-        // the route logs out to Oriath Docks to hand in quests long before the step that enters it
+        // logging out to Oriath Docks to sell, on a step heading somewhere else
         let r = route();
         let s = steps(r, &Options::default());
-        let docks = s.iter().position(|s| s.to.as_deref() == Some("2_10_town")).unwrap();
-        let earlier = (0..docks).rev().find(|&i| s[i].act == 10 && s[i].lines.iter().any(|l| l.parts.iter().any(|p| p.kind == "logout"))).unwrap();
-        assert_eq!(advance(&s, earlier, "2_10_town", r.is_town("2_10_town")), earlier);
+        let blocks = s.iter().position(|s| s.to.as_deref() == Some("2_10_7")).unwrap();
+        assert_eq!(advance(&s, blocks, "2_10_town", r.is_town("2_10_town")), blocks);
         assert!(r.is_town("HideoutFelled") && !r.is_town("2_10_1"));
     }
 
     #[test]
     fn changing_the_switches_keeps_the_place() {
         let r = route();
-        let full = steps(r, &Options::default());
-        let short = steps(r, &Options { league_start: false, ..Options::default() });
-        // on the step heading to The Ledge, with or without league-start side content
-        let ledge = |s: &[Step]| s.iter().position(|s| s.to.as_deref() == Some("1_1_5")).unwrap();
-        assert_eq!(same_place(&full, ledge(&full), &short), ledge(&short));
-        assert_eq!(same_place(&short, ledge(&short), &full), ledge(&full));
-        // the step to The Tidal Island exists only at league start: the next one that's left
-        let tidal = full.iter().position(|s| s.to.as_deref() == Some("1_1_2a")).unwrap();
-        let landed = same_place(&full, tidal, &short);
-        assert!(short[landed].act == 1 && landed <= ledge(&short));
+        let kill = steps(r, &Options::default());
+        let oak = steps(r, &Options { bandit: Bandit::Oak });
+        // on the step heading to the Fellshrine Ruins, after the bandits, either way
+        let ruins = |s: &[Step]| s.iter().position(|s| s.to.as_deref() == Some("1_2_15")).unwrap();
+        assert_eq!(same_place(&kill, ruins(&kill), &oak), ruins(&oak));
+        assert_eq!(same_place(&oak, ruins(&oak), &kill), ruins(&kill));
         // done stays done
-        assert_eq!(same_place(&full, full.len(), &short), short.len());
+        assert_eq!(same_place(&kill, kill.len(), &oak), oak.len());
     }
 
     #[test]
@@ -670,7 +652,7 @@ mod walk_tests {
     #[test]
     fn walking_the_route_with_town_trips_moves_one_step_at_a_time() {
         let r = route();
-        for options in [Options::default(), Options { league_start: false, bandit: Bandit::Alira }] {
+        for options in [Options::default(), Options { bandit: Bandit::Alira }, Options { bandit: Bandit::Kraityn }] {
             let s = steps(r, &options);
             let towns: Vec<&str> = r.areas.iter().filter(|(_, a)| a.town).map(|(id, _)| id.as_str()).collect();
             let mut at = 0;

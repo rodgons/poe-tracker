@@ -3,6 +3,14 @@
 What changed in each version, as the app shows it once after updating. Newest first; each
 version is a `## x.y.z` heading followed by `- ` bullets written for players.
 
+## 0.14.0
+
+- The whole Leveling guide, Acts 1 to 10, now follows Cyclon's Definitiv Guide, rewritten in our own words, with each act's trips to town as numbered **Town visits**.
+- Level targets where Cyclon gives one (23.5 before the Docks, 31 in the Crystal Veins), and his optional detours tagged **Optional**: the second Quicksilver Flask, the Library, General Gravicius, the Silver Locket and more.
+- The Labyrinth is a single line in Acts 4, 8 and 10, so running it earlier never holds the guide back.
+- The **League start** switch is gone: there is one route for every character. The bandit choice stays.
+- A character already partway through the campaign picks up its place again on the next new zone it enters.
+
 ## 0.13.0
 
 - The Leveling guide's Act 1 now follows the route of Cyclon's Definitiv Guide, rewritten in our own words: the Mud Flats before the Tidal Island, a portal at the bridge for the Flooded Depths, and the Allflame before Fairgraves.
