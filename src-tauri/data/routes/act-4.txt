@@ -1,0 +1,63 @@
+# Act 4, in the order of Cyclon's Definitiv Guide, in our own words (docs/adr/0002).
+# checked against definitivguide.com Act 4 on 2026-11-28
+# The Labyrinth is a line, not steps: players who ran it early in Act 3 skip it.
+#source https://www.definitivguide.com/docs/PoE1/Act%204/overview
+#section Act 4
+➞ {enter|1_4_1} #The Aqueduct
+#notes Act 4/Aqueduct
+➞ {enter|1_4_town} #Highgate
+➞ {enter|1_4_2} #The Dried Lake
+#notes Act 4/Dried Lake
+Find and kill {kill|Voll, Emperor of Purity}, take {quest_text|Deshret's Banner}
+{logout} ➞ {enter|1_4_town} #Highgate
+Break {quest_text|Deshret's Seal}
+Hand in {quest|a4q2} #Breaking the Seal
+➞ {enter|1_4_3_1} #The Mines Level 1
+#notes Act 4/Mines
+➞ {enter|1_4_3_2} #The Mines Level 2
+#notes Act 4/Mines 2
+Free {quest_text|Deshret}
+➞ {enter|1_4_3_3} #The Crystal Veins
+#notes Act 4/Crystal Veins
+{level|31} by now
+{waypoint} ➞ {enter|1_4_town} #Highgate
+Hand in {quest|a4q6} #An Indomitable Spirit
+{ascend|normal}, if you haven't yet
+    #sub {waypoint} to {area|Labyrinth_Airlock}, then back to Highgate
+{waypoint} to the Crystal Veins ➞ {enter|1_4_5_1} #Daresso's Dream
+#notes Act 4/Daressos Dream
+➞ {enter|1_4_5_2} #The Grand Arena
+#notes Act 4/Grand Arena
+➞ {arena|The Ring of Blades}, kill {kill|Daresso, King of Swords}, take {quest_text|The Eye of Desire}
+    #sub Go {dir|225} follow the exits keeping {dir|270}
+{portal} ➞ {enter|1_4_town} #Highgate
+    #sub The portal puts you right next to the waypoint
+{waypoint} to the Crystal Veins ➞ {enter|1_4_4_1} #Kaom's Dream
+#notes Act 4/Kaoms Dream
+➞ {enter|1_4_4_3} #Kaom's Stronghold
+    #sub Go {dir|45}
+    #sub Follow Bridges
+#notes Act 4/Kaoms Stronghold
+➞ {arena|Caldera of the King}, kill {kill|King Kaom}, take {quest_text|The Eye of Fury}
+{portal} ➞ {enter|1_4_town} #Highgate
+    #sub The portal puts you right next to the waypoint
+{waypoint} ➞ {enter|1_4_3_3} #The Crystal Veins
+#notes Act 4/Crystal Veins
+Talk to {generic|Lady Dialla} ➞ {enter|1_4_6_1} #The Belly of the Beast Level 1
+#notes Act 4/Belly of the Beast
+➞ {enter|1_4_6_2} #The Belly of the Beast Level 2
+#notes Act 4/Belly of the Beast 2
+➞ {arena|The Bowels of the Beast}, kill {kill|Piety, the Abomination}
+Talk to {generic|Piety} ➞ {enter|1_4_6_3} #The Harvest
+#notes Act 4/Harvest
+Find and kill {kill|Doedre Darktongue}, take {quest_text|Malachai's Lungs}
+Find and kill {kill|Maligaro, The Inquisitor}, take {quest_text|Malachai's Heart}
+Find and kill {kill|Shavronne of Umbra}, take {quest_text|Malachai's Entrails}
+    #sub After the first boss on the right and the second on the left, a portal to town and back by waypoint can be quicker
+Hand in {quest|a4q5} #Corpus Malachus
+➞ {arena|The Black Core}, kill {kill|Malachai, The Nightmare}
+{logout} ➞ {enter|1_4_town} #Highgate
+Hand in {quest|a4q1} #The Eternal Nightmare
+➞ {enter|1_4_7} #The Ascent
+#notes Act 4/Ascent
+Activate {quest_text|The Resonator}, use {quest_text|Oriath Portal}

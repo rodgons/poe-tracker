@@ -1,5 +1,5 @@
-// The Leveling guide: exile-leveling's campaign route (bundled by scripts/extract_route.py),
-// cut into Guide steps that each end with the area to enter next. Entering that area, or a
+// The Leveling guide: the campaign route (bundled by scripts/extract_route.py: our own act
+// files in Cyclon's order where written, exile-leveling's elsewhere), cut into Guide steps that each end with the area to enter next. Entering that area, or a
 // later step's area, moves the guide on; nothing moves it back except the player.
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
@@ -20,6 +20,9 @@ struct RawLine {
     when: Option<(String, bool)>,
     parts: Vec<RawPart>,
     subs: Vec<Vec<RawPart>>,
+    /// the page of Cyclon's guide for this line's step
+    #[serde(default)]
+    notes: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -28,6 +31,8 @@ pub struct Area {
     /// the monster level, which sets the experience penalty
     pub level: u32,
     pub town: bool,
+    #[serde(default)]
+    pub act: u8,
 }
 
 /// What one way of finishing a quest offers: a gem to take as the reward (by the
@@ -61,6 +66,9 @@ struct GemInfo {
 pub struct Route {
     /// the exile-leveling commit the route came from
     pub source: String,
+    /// the acts written after Cyclon's guide, each with the page it follows
+    #[serde(default)]
+    pub cyclon: HashMap<String, String>,
     lines: Vec<RawLine>,
     pub areas: HashMap<String, Area>,
     quests: HashMap<String, Quest>,
@@ -90,27 +98,17 @@ pub enum Bandit {
     Alira,
 }
 
-/// The route's switches, kept per Character.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+/// The route's switches, kept per Character. (A League start switch, saved by older
+/// versions, is ignored: the route is Cyclon's one route for every character.)
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Options {
-    /// a fresh character in a new league: trials, extra waypoints and side content
-    pub league_start: bool,
     pub bandit: Bandit,
-}
-
-impl Default for Options {
-    fn default() -> Self {
-        Options { league_start: true, bandit: Bandit::Kill }
-    }
 }
 
 impl Options {
     fn defines(&self, symbol: &str) -> bool {
         match symbol {
-            "LEAGUE_START" => self.league_start,
-            // exile-leveling's library option is on unless a build turns it off; we keep it on
-            "LIBRARY" => true,
             "BANDIT_KILL" => self.bandit == Bandit::Kill,
             "BANDIT_OAK" => self.bandit == Bandit::Oak,
             "BANDIT_KRAITYN" => self.bandit == Bandit::Kraityn,
@@ -136,6 +134,8 @@ pub struct Line {
     pub subs: Vec<Vec<Part>>,
     /// the Build's gems to take or buy at this line's quest hand-ins
     pub gems: Vec<GemPick>,
+    /// the player may skip it
+    pub optional: bool,
     /// the quests handed in on this line, with the reward offers they count
     #[serde(skip)]
     quests: Vec<(String, Vec<String>)>,
@@ -186,6 +186,10 @@ pub struct Step {
     /// the area id whose entry completes the step; None for the route's last lines
     pub to: Option<String>,
     pub to_name: Option<String>,
+    /// the page of Cyclon's guide about the step's zone
+    pub notes: Option<String>,
+    /// a Town visit: spent in town (the step before ends there), numbered within its act
+    pub town_visit: Option<u32>,
 }
 
 fn part(route: &Route, raw: &RawPart) -> Part {
@@ -227,14 +231,22 @@ fn part(route: &Route, raw: &RawPart) -> Part {
 pub fn steps(route: &Route, options: &Options) -> Vec<Step> {
     let mut steps = Vec::new();
     let mut lines = Vec::new();
+    let mut notes = None;
     let mut act = 1;
     for raw in &route.lines {
+        // a step's page holds even when the line naming it is switched off
+        if raw.notes.is_some() {
+            notes.clone_from(&raw.notes);
+        }
         if let Some((symbol, wanted)) = &raw.when {
             if options.defines(symbol) != *wanted {
                 continue;
             }
         }
-        act = raw.act;
+        // a step belongs to the act it starts in (Merveil's step ends in Act 2's first zone)
+        if lines.is_empty() {
+            act = raw.act;
+        }
         let enters = raw.parts.iter().rev().find_map(|p| match p {
             RawPart::Fragment(f) if f[0] == "enter" => f.get(1).cloned(),
             _ => None,
@@ -247,19 +259,32 @@ pub fn steps(route: &Route, options: &Options) -> Vec<Step> {
                 _ => None,
             })
             .collect();
+        let optional = |p: &RawPart| matches!(p, RawPart::Fragment(f) if f[0] == "optional");
         lines.push(Line {
-            parts: raw.parts.iter().map(|p| part(route, p)).collect(),
+            parts: raw.parts.iter().filter(|p| !optional(p)).map(|p| part(route, p)).collect(),
             subs: raw.subs.iter().map(|s| s.iter().map(|p| part(route, p)).collect()).collect(),
             gems: Vec::new(),
+            optional: raw.parts.iter().any(optional),
             quests,
         });
         if let Some(to) = enters {
             let to_name = route.areas.get(&to).map(|a| a.name.clone());
-            steps.push(Step { act, lines: std::mem::take(&mut lines), to: Some(to), to_name });
+            let lines = std::mem::take(&mut lines);
+            steps.push(Step { act, lines, to: Some(to), to_name, notes: notes.take(), town_visit: None });
         }
     }
     if !lines.is_empty() {
-        steps.push(Step { act, lines, to: None, to_name: None });
+        steps.push(Step { act, lines, to: None, to_name: None, notes, town_visit: None });
+    }
+    // counting only the act's own town, as Cyclon does: Act 2's trip to Lioneye's Watch isn't one
+    let mut visits = (0, 0); // (act, Town visits in it so far)
+    for i in 1..steps.len() {
+        let act = steps[i].act;
+        let own_town = |to: &str| route.is_town(to) && route.areas.get(to).is_some_and(|a| a.act == act);
+        if steps[i - 1].to.as_deref().is_some_and(own_town) {
+            visits = (act, if visits.0 == act { visits.1 + 1 } else { 1 });
+            steps[i].town_visit = Some(visits.1);
+        }
     }
     steps
 }
@@ -359,9 +384,40 @@ pub fn same_place(before: &[Step], current: usize, after: &[Step]) -> usize {
 mod tests {
     use super::*;
 
-    fn ids(steps: &[Step]) -> Vec<Option<&str>> {
-        steps.iter().map(|s| s.to.as_deref()).collect()
+    /// a small route of our own: two zones and a town
+    fn tiny(lines: &str) -> Route {
+        let areas = r#"{"z1":{"name":"The Coast","level":2,"town":false},"z2":{"name":"The Mud Flats","level":3,"town":false},"t":{"name":"Lioneye's Watch","level":1,"town":true}}"#;
+        let json = format!(
+            r#"{{"source":"s","lines":{lines},"areas":{areas},"quests":{{}},"characters":{{}},"gems":{{}},"remap":{{}},"vaal":{{}},"awakened":{{}}}}"#
+        );
+        serde_json::from_str(&json).unwrap()
     }
+
+    #[test]
+    fn an_optional_line_is_marked_and_loses_the_mark() {
+        let route = tiny(
+            r#"[{"act":1,"when":null,"parts":[["optional"],"Open the ",["generic","Strongbox"]],"subs":[]},
+                {"act":1,"when":null,"parts":["Reach ",["level","4"]," ➞ ",["enter","z1"]],"subs":[]}]"#,
+        );
+        let steps = steps(&route, &Options::default());
+        let [a, b] = &steps[0].lines[..] else { panic!() };
+        assert!(a.optional && !b.optional);
+        assert_eq!(a.parts[0], Part { kind: "text".into(), text: "Open the ".into() });
+        assert_eq!(b.parts[1], Part { kind: "level".into(), text: "4".into() });
+    }
+
+    #[test]
+    fn notes_belong_to_their_step_only() {
+        let route = tiny(
+            r#"[{"act":1,"when":null,"parts":["➞ ",["enter","z1"]],"subs":[],"notes":"https://x/Coast"},
+                {"act":1,"when":["BANDIT_OAK",true],"parts":["Skip"],"subs":[],"notes":"https://x/Mud"},
+                {"act":1,"when":null,"parts":["➞ ",["enter","z2"]],"subs":[]},
+                {"act":1,"when":null,"parts":["➞ ",["enter","t"]],"subs":[]}]"#,
+        );
+        let notes: Vec<_> = steps(&route, &Options::default()).into_iter().map(|s| s.notes).collect();
+        assert_eq!(notes, [Some("https://x/Coast".into()), Some("https://x/Mud".into()), None]);
+    }
+
 
     #[test]
     fn every_step_ends_in_a_known_area() {
@@ -393,13 +449,37 @@ mod tests {
     }
 
     #[test]
-    fn league_start_adds_side_content() {
+    fn every_act_follows_cyclon() {
         let r = route();
-        let full = steps(r, &Options::default());
-        let short = steps(r, &Options { league_start: false, ..Options::default() });
-        assert!(ids(&full).contains(&Some("1_1_2a")), "The Tidal Island at league start");
-        assert!(!ids(&short).contains(&Some("1_1_2a")));
-        assert!(short.len() < full.len());
+        for act in 1..=10 {
+            assert!(r.cyclon.contains_key(&act.to_string()), "act {act}");
+        }
+        assert!(r.lines.iter().all(|l| l.when.as_ref().is_none_or(|(s, _)| s.starts_with("BANDIT_"))));
+    }
+
+    #[test]
+    fn act_1_follows_cyclon() {
+        let r = route();
+        assert!(r.cyclon.contains_key("1"));
+        let act1: Vec<Step> = steps(r, &Options::default()).into_iter().filter(|s| s.act == 1).collect();
+        let to: Vec<_> = act1.iter().filter_map(|s| s.to.as_deref()).collect();
+        // Mud Flats and the Submerged Passage's waypoint before the Tidal Island
+        let at = |id: &str| to.iter().position(|t| *t == id).unwrap();
+        assert!(at("1_1_4_1") < at("1_1_2a"));
+        // every Town visit is a step of its own: seven trips to Lioneye's Watch
+        assert_eq!(to.iter().filter(|t| **t == "1_1_town").count(), 7);
+        // every step in a zone links to Cyclon's page for it; Town visits link nowhere
+        for (i, s) in act1.iter().enumerate() {
+            let in_town = i > 0 && act1[i - 1].to.as_deref() == Some("1_1_town");
+            let cyclon = s.notes.as_deref().is_some_and(|n| n.starts_with("https://www.definitivguide.com/docs/PoE1/Act%201/"));
+            assert!(cyclon != in_town, "step {i} to {:?}: {:?}", s.to, s.notes);
+        }
+        let visits: Vec<_> = act1.iter().filter_map(|s| s.town_visit).collect();
+        assert_eq!(visits, [1, 2, 3, 4, 5, 6, 7]);
+        let lines = || act1.iter().flat_map(|s| &s.lines);
+        assert_eq!(lines().filter(|l| l.optional).count(), 1);
+        let targets: Vec<_> = lines().flat_map(|l| &l.parts).filter(|p| p.kind == "level").map(|p| p.text.as_str()).collect();
+        assert_eq!(targets, ["4", "11.5"]);
     }
 
     #[test]
@@ -409,7 +489,7 @@ mod tests {
             steps(r, &o).iter().filter(|s| s.act == 2).flat_map(|s| &s.lines).flat_map(|l| &l.parts).map(|p| p.text.clone()).collect()
         };
         let kill = text(Options::default());
-        let oak = text(Options { bandit: Bandit::Oak, ..Options::default() });
+        let oak = text(Options { bandit: Bandit::Oak });
         assert_ne!(kill, oak);
         assert!(kill.contains("Oak") && kill.contains("Kraityn") && kill.contains("Alira"));
     }
@@ -483,7 +563,7 @@ mod tests {
     fn mini() -> Vec<Step> {
         ["a", "b", "town", "c", "b", "d"]
             .iter()
-            .map(|to| Step { act: 1, lines: Vec::new(), to: Some(to.to_string()), to_name: None })
+            .map(|to| Step { act: 1, lines: Vec::new(), to: Some(to.to_string()), to_name: None, notes: None, town_visit: None })
             .collect()
     }
 
@@ -513,30 +593,25 @@ mod tests {
 
     #[test]
     fn a_logout_in_act_10_stays_on_its_step() {
-        // the route logs out to Oriath Docks to hand in quests long before the step that enters it
+        // logging out to Oriath Docks to sell, on a step heading somewhere else
         let r = route();
         let s = steps(r, &Options::default());
-        let docks = s.iter().position(|s| s.to.as_deref() == Some("2_10_town")).unwrap();
-        let earlier = (0..docks).rev().find(|&i| s[i].act == 10 && s[i].lines.iter().any(|l| l.parts.iter().any(|p| p.kind == "logout"))).unwrap();
-        assert_eq!(advance(&s, earlier, "2_10_town", r.is_town("2_10_town")), earlier);
+        let blocks = s.iter().position(|s| s.to.as_deref() == Some("2_10_7")).unwrap();
+        assert_eq!(advance(&s, blocks, "2_10_town", r.is_town("2_10_town")), blocks);
         assert!(r.is_town("HideoutFelled") && !r.is_town("2_10_1"));
     }
 
     #[test]
     fn changing_the_switches_keeps_the_place() {
         let r = route();
-        let full = steps(r, &Options::default());
-        let short = steps(r, &Options { league_start: false, ..Options::default() });
-        // on the step heading to The Ledge, with or without league-start side content
-        let ledge = |s: &[Step]| s.iter().position(|s| s.to.as_deref() == Some("1_1_5")).unwrap();
-        assert_eq!(same_place(&full, ledge(&full), &short), ledge(&short));
-        assert_eq!(same_place(&short, ledge(&short), &full), ledge(&full));
-        // the step to The Tidal Island exists only at league start: the next one that's left
-        let tidal = full.iter().position(|s| s.to.as_deref() == Some("1_1_2a")).unwrap();
-        let landed = same_place(&full, tidal, &short);
-        assert!(short[landed].act == 1 && landed <= ledge(&short));
+        let kill = steps(r, &Options::default());
+        let oak = steps(r, &Options { bandit: Bandit::Oak });
+        // on the step heading to the Fellshrine Ruins, after the bandits, either way
+        let ruins = |s: &[Step]| s.iter().position(|s| s.to.as_deref() == Some("1_2_15")).unwrap();
+        assert_eq!(same_place(&kill, ruins(&kill), &oak), ruins(&oak));
+        assert_eq!(same_place(&oak, ruins(&oak), &kill), ruins(&kill));
         // done stays done
-        assert_eq!(same_place(&full, full.len(), &short), short.len());
+        assert_eq!(same_place(&kill, kill.len(), &oak), oak.len());
     }
 
     #[test]
@@ -577,7 +652,7 @@ mod walk_tests {
     #[test]
     fn walking_the_route_with_town_trips_moves_one_step_at_a_time() {
         let r = route();
-        for options in [Options::default(), Options { league_start: false, bandit: Bandit::Alira }] {
+        for options in [Options::default(), Options { bandit: Bandit::Alira }, Options { bandit: Bandit::Kraityn }] {
             let s = steps(r, &options);
             let towns: Vec<&str> = r.areas.iter().filter(|(_, a)| a.town).map(|(id, _)| id.as_str()).collect();
             let mut at = 0;

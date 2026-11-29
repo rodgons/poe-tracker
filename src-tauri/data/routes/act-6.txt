@@ -1,0 +1,82 @@
+# Act 6, in the order of Cyclon's Definitiv Guide, in our own words (docs/adr/0002).
+# checked against definitivguide.com Act 6 on 2026-11-28
+#source https://www.definitivguide.com/docs/PoE1/Act%206/overview
+#section Act 6
+➞ {enter|2_6_town} #Lioneye's Watch
+Talk to {generic|Lilly Roth}
+    #sub She starts the Twilight Strand countdown, which shows the last enemies left
+➞ {enter|2_6_2} #The Coast
+#notes Act 6/Coast
+Get {waypoint_get}
+➞ {enter|2_6_4} #The Mud Flats
+#notes Act 6/Mud Flats
+Find and kill {kill|The Dishonoured Queen}, take {quest_text|Eye of Conquest}
+    #sub {dir|45} corner of area, normally by a house
+➞ {enter|2_6_5} #The Karui Fortress
+#notes Act 6/Karui Fortress
+➞ {arena|Tukohama's Keep}, kill {kill|Tukohama, Karui God of War}
+    #sub Go {dir|45}
+➞ {enter|2_6_6} #The Ridge
+    #sub Go {dir|0}
+#notes Act 6/Ridge
+Get {waypoint_get}
+{optional}{waypoint} to the Coast, take the {quest_text|Manuscript} from {area|2_6_3} for Bestel's belt
+    #sub Skip it if your belt is already one you won't replace soon
+{portal} ➞ {enter|2_6_town} #Lioneye's Watch
+➞ {enter|2_6_1} #The Twilight Strand
+#notes Act 6/Twilight Strand
+Kill {kill|Everything}
+    #sub The countdown from Lilly shows where the last ones are
+{logout} ➞ {enter|2_6_town} #Lioneye's Watch
+Hand in {quest|a6q4} #Fallen from Grace
+{optional}Hand in {quest|a6q5} #Bestel's Epic
+{waypoint} ➞ {enter|2_6_6} #The Ridge
+#notes Act 6/Ridge
+➞ {enter|2_6_7_1} #The Lower Prison
+#notes Act 6/Lower Prison
+Complete {trial}
+➞ {enter|2_6_7_2} #Shavronne's Tower
+#notes Act 6/Shavronne's Tower
+➞ {arena|Prison Rooftop}, kill {kill|Shavronne the Returned} & {kill|Reassembled Brutus}
+➞ {arena|The Warden's Chambers} ➞ {enter|2_6_8} #Prisoner's Gate
+#notes Act 6/Prisoner's Gate
+➞ {arena|Valley of the Fire Drinker}, kill {kill|Abberath, the Cloven One}
+    #sub Go down the ledge next to the road
+➞ {enter|2_6_9} #The Western Forest
+    #sub Follow the road
+#notes Act 6/Western Forest
+➞ {enter|2_6_10} #The Riverways
+    #sub Follow the road
+#notes Act 6/Riverways
+Get {waypoint_get}
+    #sub Follow the road
+➞ {enter|2_6_11} #The Wetlands
+    #sub Look for 2 pillars near {waypoint}, follow the trail
+#notes Act 6/Wetlands
+➞ {arena|The Spawning Ground}, kill {kill|Ryslatha, the Puppet Mistress}
+    #sub Go {dir|315}
+{logout} ➞ {enter|2_6_town} #Lioneye's Watch
+Hand in {quest|a6q7} #The Cloven One
+Hand in {quest|a6q3} #The Father of War
+Hand in {quest|a6q2} #Essence of Umbra
+Hand in {quest|a6q6} #The Puppet Mistress
+{waypoint} ➞ {enter|2_6_10} #The Riverways
+#notes Act 6/Riverways
+➞ {enter|2_6_12} #The Southern Forest
+    #sub Follow the road until it ends
+    #sub Go {dir|135}
+#notes Act 6/Southern Forest
+➞ {enter|2_6_13} #The Cavern of Anger
+#notes Act 6/Cavern of Anger
+Take {quest_text|The Black Flag}
+    #sub A good zone to clear for experience
+➞ {enter|2_6_14} #The Beacon
+#notes Act 6/Beacon
+Complete {quest_text|Pillar Push}
+    #sub Follow the shore
+Light the {quest_text|Beacon}, throw in {quest_text|The Black Flag}
+Talk to {generic|Weylam Roth}, sail to {enter|2_6_15} #The Brine King's Reef
+#notes Act 6/Brine King's Reef
+➞ {arena|The Bring King's Throne}, kill {kill|Tsoagoth, The Brine King}
+{logout}, select {generic|Pantheons}
+{waypoint} ➞ {enter|2_7_town} #The Bridge Encampment

@@ -32,6 +32,14 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
+## Cyclon's Definitiv Guide
+
+The Leveling guide's step order in the acts listed in `route.json`'s `cyclon` field (our own
+`src-tauri/data/routes/act-N.txt`) follows [Cyclon's Definitiv Guide](https://www.definitivguide.com/docs/category/path-of-exile-1)
+by CyclonDefinitiv. Its site carries no licence, so nothing of it is copied: the route order and
+facts are followed, and every step and tip is written in our own words. Thanks to Cyclon, whose
+zone pages each step links to.
+
 ## poewiki
 
 exile-leveling's quest vendor rewards (which gems each quest's NPC sells afterwards) come from the
@@ -70,3 +78,11 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+## Cinzel and Source Sans 3 (fonts)
+
+The app's type is bundled in `ui/fonts/`: [Cinzel](https://github.com/NDISCOVER/Cinzel) for headings
+(Copyright 2020 The Cinzel Project Authors) and [Source Sans 3](https://github.com/adobe-fonts/source-sans)
+for everything else (Copyright 2010-2020 Adobe, with Reserved Font Name 'Source'). Both are licensed under
+the SIL Open Font License, Version 1.1; the full licence texts ship beside the fonts as
+`ui/fonts/OFL-Cinzel.txt` and `ui/fonts/OFL-SourceSans3.txt`.

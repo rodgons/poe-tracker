@@ -51,6 +51,15 @@ _Avoid_: Act tracker, campaign guide
 
 **Guide step**: One step of the Leveling guide: what to do in the current zone, including which of the Build's gems to take as a quest reward or buy from a quest NPC, ending with the area to enter next. Entering that area completes the step.
 
+**Town visit**: A Guide step spent in an act's town between zones (handing in quests, taking gems, buying), numbered in order within its act ("Town visit 3").
+_Avoid_: Town trip, town stop
+
+**Level target**: The level a Guide step advises the Character to have reached by that point (e.g. 12 before killing Merveil, fractions allowed), shown against the Character's current level as behind, on target or ahead. Advice only; it never holds back the Leveling guide.
+_Avoid_: Recommended level, level check
+
+**Optional**: A mark on a thing to do within a Guide step that the player may skip (e.g. a strongbox worth opening). A step is never Optional as a whole, since it ends by entering an area.
+_Avoid_: Side content, extra
+
 **Guide panel**: A third small panel inside the game window, apart from the Corner panel and the Gem panel, that shows the current Guide step. Toggled by the Guide panel hotkey, movable, mouse only, and never shown outside the game.
 
 **Guide panel hotkey**: The key combination, rebindable under Key binds, that toggles the Guide panel. Distinct from the Panel hotkey and the Gem panel hotkey.

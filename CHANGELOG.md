@@ -3,6 +3,38 @@
 What changed in each version, as the app shows it once after updating. Newest first; each
 version is a `## x.y.z` heading followed by `- ` bullets written for players.
 
+## 0.14.1
+
+- Fixed: the Corner panel said “No build yet” after saving a loadout or taking a point, until the app was restarted.
+
+## 0.14.0
+
+- The whole Leveling guide, Acts 1 to 10, now follows Cyclon's Definitiv Guide, rewritten in our own words, with each act's trips to town as numbered **Town visits**.
+- Level targets where Cyclon gives one (23.5 before the Docks, 31 in the Crystal Veins), and his optional detours tagged **Optional**: the second Quicksilver Flask, the Library, General Gravicius, the Silver Locket and more.
+- The Labyrinth is a single line in Acts 4, 8 and 10, so running it earlier never holds the guide back.
+- The **League start** switch is gone: there is one route for every character. The bandit choice stays.
+- A character already partway through the campaign picks up its place again on the next new zone it enters.
+
+## 0.13.0
+
+- The Leveling guide's Act 1 now follows the route of Cyclon's Definitiv Guide, rewritten in our own words: the Mud Flats before the Tidal Island, a portal at the bridge for the Flooded Depths, and the Allflame before Fairgraves.
+- Every trip to town in Act 1 is a step of its own, headed **Town visit 1**, **2**… as in Cyclon's video, so the gems to take and buy show at the right visit.
+- Level targets: the guide says what level to be at (4 after Hailrake, 11.5 before Merveil) and marks whether you're behind, on target or ahead.
+- Optional things to do, like the Chemist's Strongbox, are tagged and dimmed.
+- Each step in the Guide section links to Cyclon's notes on that zone (**Cyclon's notes ↗**).
+- Act 1 no longer changes with **League start**; the switch still applies to Acts 2–10.
+
+## 0.12.0
+
+- Easier to read everywhere: stronger contrast, clearer headings, and the current, next and refund points stand out from each other, in the Main window and the in-game panels.
+- A sharper text font, bundled with the app, and drawn icons for gem marks and Guide steps, so they look the same on every system.
+- The in-game panels are slightly more solid over the game.
+- Fixed: re-syncing, or a refund being checked, while the app switched loadouts could put one character's points into another loadout.
+- Fixed: the Gems section could stay on "Importing…".
+- Fixed: Trade links could stay on Standard until restart when the league lookup failed.
+- Fixed: a panel hotkey pressed right after switching to the game could be ignored.
+- Smoother while playing: points ticking, zooming and dragging the Corner panel do less work, and the app saves less often.
+
 ## 0.11.3
 
 - The tray menu is shorter: **Open POE Tracker**, **Settings…** and **Quit POE Tracker**. The sections, Loadouts and Re-sync are in the main window's sidebar.
