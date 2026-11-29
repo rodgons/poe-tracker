@@ -196,6 +196,8 @@ pub struct Step {
     pub to_name: Option<String>,
     /// the page of Cyclon's guide about the step's zone
     pub notes: Option<String>,
+    /// a Town visit: spent in town (the step before ends there), numbered within its act
+    pub town_visit: Option<u32>,
 }
 
 fn part(route: &Route, raw: &RawPart) -> Part {
@@ -276,11 +278,19 @@ pub fn steps(route: &Route, options: &Options) -> Vec<Step> {
         if let Some(to) = enters {
             let to_name = route.areas.get(&to).map(|a| a.name.clone());
             let lines = std::mem::take(&mut lines);
-            steps.push(Step { act, lines, to: Some(to), to_name, notes: notes.take() });
+            steps.push(Step { act, lines, to: Some(to), to_name, notes: notes.take(), town_visit: None });
         }
     }
     if !lines.is_empty() {
-        steps.push(Step { act, lines, to: None, to_name: None, notes });
+        steps.push(Step { act, lines, to: None, to_name: None, notes, town_visit: None });
+    }
+    let mut visits = (0, 0); // (act, Town visits in it so far)
+    for i in 1..steps.len() {
+        if steps[i - 1].to.as_deref().is_some_and(|to| route.is_town(to)) {
+            let act = steps[i].act;
+            visits = (act, if visits.0 == act { visits.1 + 1 } else { 1 });
+            steps[i].town_visit = Some(visits.1);
+        }
     }
     steps
 }
@@ -477,6 +487,8 @@ mod tests {
             let cyclon = s.notes.as_deref().is_some_and(|n| n.starts_with("https://www.definitivguide.com/docs/PoE1/Act%201/"));
             assert!(cyclon != in_town, "step {i} to {:?}: {:?}", s.to, s.notes);
         }
+        let visits: Vec<_> = act1.iter().filter_map(|s| s.town_visit).collect();
+        assert_eq!(visits, [1, 2, 3, 4, 5, 6, 7]);
         let lines = || act1.iter().flat_map(|s| &s.lines);
         assert_eq!(lines().filter(|l| l.optional).count(), 1);
         let targets: Vec<_> = lines().flat_map(|l| &l.parts).filter(|p| p.kind == "level").map(|p| p.text.as_str()).collect();
@@ -564,7 +576,7 @@ mod tests {
     fn mini() -> Vec<Step> {
         ["a", "b", "town", "c", "b", "d"]
             .iter()
-            .map(|to| Step { act: 1, lines: Vec::new(), to: Some(to.to_string()), to_name: None, notes: None })
+            .map(|to| Step { act: 1, lines: Vec::new(), to: Some(to.to_string()), to_name: None, notes: None, town_visit: None })
             .collect()
     }
 

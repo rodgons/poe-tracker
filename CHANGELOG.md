@@ -6,7 +6,7 @@ version is a `## x.y.z` heading followed by `- ` bullets written for players.
 ## 0.13.0
 
 - The Leveling guide's Act 1 now follows the route of Cyclon's Definitiv Guide, rewritten in our own words: the Mud Flats before the Tidal Island, a portal at the bridge for the Flooded Depths, and the Allflame before Fairgraves.
-- Every trip to town in Act 1 is a step of its own, so the gems to take and buy show at the right visit.
+- Every trip to town in Act 1 is a step of its own, headed **Town visit 1**, **2**… as in Cyclon's video, so the gems to take and buy show at the right visit.
 - Level targets: the guide says what level to be at (4 after Hailrake, 11.5 before Merveil) and marks whether you're behind, on target or ahead.
 - Optional things to do, like the Chemist's Strongbox, are tagged and dimmed.
 - Each step in the Guide section links to Cyclon's notes on that zone (**Cyclon's notes ↗**).

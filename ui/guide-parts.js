@@ -24,6 +24,8 @@ window.GuideParts = (() => {
   const line = (parts, level) => parts.map(p => part(p, level)).join('')
   // the tag before an Optional line, which the pages also dim
   const optional = l => l.optional ? '<span class="g-opt">Optional</span> ' : ''
+  // the heading of a step spent in town
+  const town = s => s.town_visit ? `<div class="g-town">Town visit ${s.town_visit}</div>` : ''
   // the Build's gems at a quest hand-in: ★ take as the reward, $ buy from the NPC.
   // The name copies for the game's search; ✓ when the Character already has it socketed.
   const gem = g => `<span class="g-gem ${g.buy ? 'buy' : 'take'}${g.socketed ? ' have' : ''}"><i aria-hidden="true">${g.buy ? '$' : '★'}</i>${g.buy ? 'Buy' : 'Take'} <span class="gcopy" role="button" tabindex="0" data-copy="${esc(g.name)}" title="Click to copy">${esc(g.name)}</span> <small>${esc(g.npc)}</small>${g.socketed ? ' <b title="Already socketed">✓</b>' : ''}</span>`
@@ -65,7 +67,8 @@ window.GuideParts = (() => {
     .g-level.behind { color: var(--refund); }
     .g-opt { font: 600 .78em var(--body); letter-spacing: .04em; text-transform: uppercase; color: var(--plan);
       border: 1px solid currentColor; border-radius: 4px; padding: 0 4px; vertical-align: .08em; }
-    .g-optional { opacity: .7; }`
+    .g-optional { opacity: .7; }
+    .g-town { font: 700 .78em var(--body); letter-spacing: .06em; text-transform: uppercase; color: var(--alloc); margin-bottom: 1px; }`
   // click (or Enter on) a gem name: copy it through the app, which can write the
   // clipboard when the page has no focus, and say so beside the name for a moment
   function copyOnClick(root) {
@@ -86,5 +89,5 @@ window.GuideParts = (() => {
       if (el && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.stopPropagation(); copy(el) }
     }, true)
   }
-  return { esc, line, optional, gems, exp, css, copyOnClick }
+  return { esc, line, optional, town, gems, exp, css, copyOnClick }
 })()
