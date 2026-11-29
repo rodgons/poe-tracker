@@ -32,6 +32,14 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
+## Cyclon's Definitiv Guide
+
+The Leveling guide's step order in the acts listed in `route.json`'s `cyclon` field (our own
+`src-tauri/data/routes/act-N.txt`) follows [Cyclon's Definitiv Guide](https://www.definitivguide.com/docs/category/path-of-exile-1)
+by CyclonDefinitiv. Its site carries no licence, so nothing of it is copied: the route order and
+facts are followed, and every step and tip is written in our own words. Thanks to Cyclon, whose
+zone pages each step links to.
+
 ## poewiki
 
 exile-leveling's quest vendor rewards (which gems each quest's NPC sells afterwards) come from the

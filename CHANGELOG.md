@@ -3,6 +3,15 @@
 What changed in each version, as the app shows it once after updating. Newest first; each
 version is a `## x.y.z` heading followed by `- ` bullets written for players.
 
+## 0.13.0
+
+- The Leveling guide's Act 1 now follows the route of Cyclon's Definitiv Guide, rewritten in our own words: the Mud Flats before the Tidal Island, a portal at the bridge for the Flooded Depths, and the Allflame before Fairgraves.
+- Every trip to town in Act 1 is a step of its own, so the gems to take and buy show at the right visit.
+- Level targets: the guide says what level to be at (4 after Hailrake, 11.5 before Merveil) and marks whether you're behind, on target or ahead.
+- Optional things to do, like the Chemist's Strongbox, are tagged and dimmed.
+- Each step in the Guide section links to Cyclon's notes on that zone (**Cyclon's notes ↗**).
+- Act 1 no longer changes with **League start**; the switch still applies to Acts 2–10.
+
 ## 0.12.0
 
 - Easier to read everywhere: stronger contrast, clearer headings, and the current, next and refund points stand out from each other, in the Main window and the in-game panels.

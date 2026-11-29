@@ -38,7 +38,7 @@
 <script>
   const { invoke } = window.__TAURI__.core
   const { listen } = window.__TAURI__.event
-  const { esc, line, gems, exp } = GuideParts
+  const { esc, line, optional, gems, exp } = GuideParts
   document.querySelector('style').textContent += GuideParts.css + LayoutParts.css
   const panel = document.getElementById('panel')
   let hotkey = KeyLabel.format({ code: 'KeyL', alt: true })
@@ -56,7 +56,7 @@
       return
     }
     const s = v.steps[v.step]
-    const rows = s.lines.map((l, i) => `<li class="${i === s.lines.length - 1 && s.to ? 'last' : ''}">${line(l.parts)}${l.subs.map(x => `<div class="sub">${line(x)}</div>`).join('')}${gems(l.gems)}</li>`).join('')
+    const rows = s.lines.map((l, i) => `<li class="${i === s.lines.length - 1 && s.to ? 'last' : ''}${l.optional ? ' g-optional' : ''}">${optional(l)}${line(l.parts, v.level)}${l.subs.map(x => `<div class="sub">${line(x, v.level)}</div>`).join('')}${gems(l.gems)}</li>`).join('')
     panel.innerHTML = `<ol>${rows}</ol>${LayoutParts.section(v.layout)}<footer><span>Act ${s.act} · step ${v.step + 1}/${total}</span>${keys}${exp(v)}${nav}</footer>`
   }
 

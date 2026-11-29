@@ -203,6 +203,10 @@
   .gstep .sub { padding-left: 18px; font-size: 14px; color: var(--dim); }
   .gstep.done .g-kill, .gstep.done .g-enter, .gstep.done .g-quest { color: inherit; }
   .gdone { margin: 14px 4px; padding: 10px 12px; border-radius: 8px; background: var(--alloc-bg); border: 1px solid rgba(217, 180, 90, .5); color: var(--alloc); font-weight: 600; }
+  .gnotes { margin-top: 3px; font-size: 13.5px; }
+  .gnotes span { color: var(--dim); cursor: pointer; border-radius: 3px; }
+  .gnotes span:hover { color: var(--alloc); text-decoration: underline dotted; text-underline-offset: 3px; }
+  .gnotes span:focus-visible { outline: 2px solid var(--alloc); outline-offset: 1px; }
   .credit { margin: 22px 6px 0; font-size: 13.5px; color: var(--plan); max-width: 75ch; }
 
   /* Items: the Item set as checklist rows, one per slot (or jewel), the first mods inline and a
@@ -714,7 +718,7 @@
   }
   $('items').addEventListener('click', e => {
     const t = e.target.closest('[data-trade]')
-    if (t) { e.preventDefault(); invoke('open_trade', { url: t.dataset.trade }); return }
+    if (t) { e.preventDefault(); invoke('open_link', { url: t.dataset.trade }); return }
     const go = e.target.closest('[data-go]'); if (go) show(go.dataset.go)
   })
   listen('items', loadItems)
@@ -742,11 +746,18 @@
     for (const [i, s] of v.steps.entries()) {
       if (s.act !== act) { act = s.act; rows.push(`<h2>Act ${act}</h2>`) }
       const state = i < v.step ? 'done' : i === v.step ? 'cur' : ''
-      const lines = s.lines.map(l => `<div class="ln">${GuideParts.line(l.parts)}${l.subs.map(x => `<div class="sub">${GuideParts.line(x)}</div>`).join('')}${GuideParts.gems(l.gems)}</div>`).join('')
-      rows.push(`<button class="gstep ${state}" data-step="${i}"${state === 'cur' ? ' aria-current="step"' : ''} title="${state === 'cur' ? 'The current step' : 'Make this the current step'}"><span class="n">${state === 'done' ? Icons.icon('check') : i + 1}</span><span>${lines}</span></button>`)
+      const lines = s.lines.map(l => `<div class="ln${l.optional ? ' g-optional' : ''}">${GuideParts.optional(l)}${GuideParts.line(l.parts, v.level)}${l.subs.map(x => `<div class="sub">${GuideParts.line(x, v.level)}</div>`).join('')}${GuideParts.gems(l.gems)}</div>`).join('')
+      // a link inside the step's button, so a span opened through the app rather than an <a>
+      const notes = s.notes ? `<div class="gnotes"><span role="link" tabindex="0" data-link="${esc(s.notes)}" title="Open this zone in Cyclon's Definitiv Guide">Cyclon's notes ↗</span></div>` : ''
+      rows.push(`<button class="gstep ${state}" data-step="${i}"${state === 'cur' ? ' aria-current="step"' : ''} title="${state === 'cur' ? 'The current step' : 'Make this the current step'}"><span class="n">${state === 'done' ? Icons.icon('check') : i + 1}</span><span>${lines}${notes}</span></button>`)
     }
     if (v.step >= total) rows.push('<p class="gdone">Campaign done: Acts 1–10.</p>')
-    const credit = `<p class="credit">Route from exile-leveling by HeartofPhos (MIT), with quest data from poewiki. Entering each step's last area moves the guide on; click a step to move it by hand. ${v.gems ? '★ Take and $ Buy are the Build’s gems (✓ already socketed); click a gem name to copy it.' : 'Load a Build to see which gems to take and buy.'}</p>`
+    const ours = Object.keys(v.cyclon || {}).map(Number).sort((a, b) => a - b)
+    const acts = n => n.length === 1 ? `Act ${n[0]}` : `Acts ${n.slice(0, -1).join(', ')} and ${n[n.length - 1]}`
+    const route = ours.length === 10 ? 'Route after Cyclon’s Definitiv Guide, in our own words'
+      : ours.length ? `${acts(ours)} after Cyclon’s Definitiv Guide, in our own words; the rest from exile-leveling by HeartofPhos (MIT)`
+      : 'Route from exile-leveling by HeartofPhos (MIT)'
+    const credit = `<p class="credit">${route}. Area, quest and gem data from exile-leveling, with quest data from poewiki. Entering each step's last area moves the guide on; click a step to move it by hand. ${v.gems ? '★ Take and $ Buy are the Build’s gems (✓ already socketed); click a gem name to copy it.' : 'Load a Build to see which gems to take and buy.'}</p>`
     const body = el.querySelector('.guidebody')
     const scrolled = body?.scrollTop ?? 0
     el.innerHTML = `${top}<div class="guidebody"><div>${rows.join('')}${credit}</div></div>`
@@ -758,6 +769,15 @@
   }
   const setOptions = () => invoke('guide_options', { options: { league_start: $('leagueStart').checked, bandit: $('bandit').value } })
   GuideParts.copyOnClick($('guide'))
+  // Cyclon's notes: open in the browser, without making the step current
+  const openNotes = e => {
+    const el = e.target.closest?.('[data-link]')
+    if (!el || (e.type === 'keydown' && e.key !== 'Enter' && e.key !== ' ')) return
+    e.preventDefault(); e.stopPropagation()
+    invoke('open_link', { url: el.dataset.link })
+  }
+  $('guide').addEventListener('click', openNotes, true)
+  $('guide').addEventListener('keydown', openNotes, true)
   $('guide').addEventListener('click', e => {
     const b = e.target.closest('.gstep')
     if (b && !b.classList.contains('cur')) invoke('guide_jump', { step: Number(b.dataset.step) })

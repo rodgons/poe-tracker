@@ -1179,14 +1179,16 @@ fn restart_to_update(app: AppHandle) {
     app.restart();
 }
 
-/// Opens a Trade link in the player's browser. Only trade searches: the app opens nothing else.
+/// Opens a link in the player's browser. Only Trade links and pages of Cyclon's guide (the
+/// Leveling guide's "Cyclon's notes"): the app opens nothing else.
 #[tauri::command]
-fn open_trade(url: String) -> Result<(), String> {
-    let ok = url.strip_prefix("https://www.pathofexile.com/trade/search/").is_some_and(|rest| {
-        rest.chars().all(|c| c.is_ascii_alphanumeric() || "-_.~%/".contains(c))
-    });
+fn open_link(url: String) -> Result<(), String> {
+    let ok = ["https://www.pathofexile.com/trade/search/", "https://www.definitivguide.com/docs/PoE1/"]
+        .iter()
+        .find_map(|prefix| url.strip_prefix(prefix))
+        .is_some_and(|rest| rest.chars().all(|c| c.is_ascii_alphanumeric() || "-_.~%/".contains(c)));
     if !ok {
-        return Err("Not a trade search link.".into());
+        return Err("Not a link the app opens.".into());
     }
     #[cfg(target_os = "macos")]
     let mut cmd = std::process::Command::new("open");
@@ -1339,6 +1341,8 @@ struct GuideView {
     character: String,
     /// the exile-leveling commit the route came from
     source: String,
+    /// the acts written after Cyclon's guide, each with the page it follows
+    cyclon: std::collections::HashMap<String, String>,
     /// the Character's level and the area levels that give it full experience, when known
     level: Option<u32>,
     full_exp: Option<(u32, u32)>,
@@ -1380,6 +1384,7 @@ fn guide_view(state: State<'_, AppState>) -> GuideView {
         options: progress.options,
         character: st.saved.character.clone(),
         source: route.source.clone(),
+        cyclon: route.cyclon.clone(),
         level: progress.level,
         full_exp: progress.level.map(guide::full_exp),
         area_level,
@@ -1826,7 +1831,7 @@ pub fn run() {
             items_view,
             refresh_items,
             set_item_set,
-            open_trade,
+            open_link,
             guide_view,
             guide_jump,
             layout_pick,

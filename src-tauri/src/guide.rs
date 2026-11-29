@@ -1,5 +1,5 @@
-// The Leveling guide: exile-leveling's campaign route (bundled by scripts/extract_route.py),
-// cut into Guide steps that each end with the area to enter next. Entering that area, or a
+// The Leveling guide: the campaign route (bundled by scripts/extract_route.py: our own act
+// files in Cyclon's order where written, exile-leveling's elsewhere), cut into Guide steps that each end with the area to enter next. Entering that area, or a
 // later step's area, moves the guide on; nothing moves it back except the player.
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
@@ -20,6 +20,9 @@ struct RawLine {
     when: Option<(String, bool)>,
     parts: Vec<RawPart>,
     subs: Vec<Vec<RawPart>>,
+    /// the page of Cyclon's guide for this line's step
+    #[serde(default)]
+    notes: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -61,6 +64,9 @@ struct GemInfo {
 pub struct Route {
     /// the exile-leveling commit the route came from
     pub source: String,
+    /// the acts written after Cyclon's guide, each with the page it follows
+    #[serde(default)]
+    pub cyclon: HashMap<String, String>,
     lines: Vec<RawLine>,
     pub areas: HashMap<String, Area>,
     quests: HashMap<String, Quest>,
@@ -136,6 +142,8 @@ pub struct Line {
     pub subs: Vec<Vec<Part>>,
     /// the Build's gems to take or buy at this line's quest hand-ins
     pub gems: Vec<GemPick>,
+    /// the player may skip it
+    pub optional: bool,
     /// the quests handed in on this line, with the reward offers they count
     #[serde(skip)]
     quests: Vec<(String, Vec<String>)>,
@@ -186,6 +194,8 @@ pub struct Step {
     /// the area id whose entry completes the step; None for the route's last lines
     pub to: Option<String>,
     pub to_name: Option<String>,
+    /// the page of Cyclon's guide about the step's zone
+    pub notes: Option<String>,
 }
 
 fn part(route: &Route, raw: &RawPart) -> Part {
@@ -227,14 +237,22 @@ fn part(route: &Route, raw: &RawPart) -> Part {
 pub fn steps(route: &Route, options: &Options) -> Vec<Step> {
     let mut steps = Vec::new();
     let mut lines = Vec::new();
+    let mut notes = None;
     let mut act = 1;
     for raw in &route.lines {
+        // a step's page holds even when the line naming it is switched off
+        if raw.notes.is_some() {
+            notes.clone_from(&raw.notes);
+        }
         if let Some((symbol, wanted)) = &raw.when {
             if options.defines(symbol) != *wanted {
                 continue;
             }
         }
-        act = raw.act;
+        // a step belongs to the act it starts in (Merveil's step ends in Act 2's first zone)
+        if lines.is_empty() {
+            act = raw.act;
+        }
         let enters = raw.parts.iter().rev().find_map(|p| match p {
             RawPart::Fragment(f) if f[0] == "enter" => f.get(1).cloned(),
             _ => None,
@@ -247,19 +265,22 @@ pub fn steps(route: &Route, options: &Options) -> Vec<Step> {
                 _ => None,
             })
             .collect();
+        let optional = |p: &RawPart| matches!(p, RawPart::Fragment(f) if f[0] == "optional");
         lines.push(Line {
-            parts: raw.parts.iter().map(|p| part(route, p)).collect(),
+            parts: raw.parts.iter().filter(|p| !optional(p)).map(|p| part(route, p)).collect(),
             subs: raw.subs.iter().map(|s| s.iter().map(|p| part(route, p)).collect()).collect(),
             gems: Vec::new(),
+            optional: raw.parts.iter().any(optional),
             quests,
         });
         if let Some(to) = enters {
             let to_name = route.areas.get(&to).map(|a| a.name.clone());
-            steps.push(Step { act, lines: std::mem::take(&mut lines), to: Some(to), to_name });
+            let lines = std::mem::take(&mut lines);
+            steps.push(Step { act, lines, to: Some(to), to_name, notes: notes.take() });
         }
     }
     if !lines.is_empty() {
-        steps.push(Step { act, lines, to: None, to_name: None });
+        steps.push(Step { act, lines, to: None, to_name: None, notes });
     }
     steps
 }
@@ -359,6 +380,40 @@ pub fn same_place(before: &[Step], current: usize, after: &[Step]) -> usize {
 mod tests {
     use super::*;
 
+    /// a small route of our own: two zones and a town
+    fn tiny(lines: &str) -> Route {
+        let areas = r#"{"z1":{"name":"The Coast","level":2,"town":false},"z2":{"name":"The Mud Flats","level":3,"town":false},"t":{"name":"Lioneye's Watch","level":1,"town":true}}"#;
+        let json = format!(
+            r#"{{"source":"s","lines":{lines},"areas":{areas},"quests":{{}},"characters":{{}},"gems":{{}},"remap":{{}},"vaal":{{}},"awakened":{{}}}}"#
+        );
+        serde_json::from_str(&json).unwrap()
+    }
+
+    #[test]
+    fn an_optional_line_is_marked_and_loses_the_mark() {
+        let route = tiny(
+            r#"[{"act":1,"when":null,"parts":[["optional"],"Open the ",["generic","Strongbox"]],"subs":[]},
+                {"act":1,"when":null,"parts":["Reach ",["level","4"]," ➞ ",["enter","z1"]],"subs":[]}]"#,
+        );
+        let steps = steps(&route, &Options::default());
+        let [a, b] = &steps[0].lines[..] else { panic!() };
+        assert!(a.optional && !b.optional);
+        assert_eq!(a.parts[0], Part { kind: "text".into(), text: "Open the ".into() });
+        assert_eq!(b.parts[1], Part { kind: "level".into(), text: "4".into() });
+    }
+
+    #[test]
+    fn notes_belong_to_their_step_only() {
+        let route = tiny(
+            r#"[{"act":1,"when":null,"parts":["➞ ",["enter","z1"]],"subs":[],"notes":"https://x/Coast"},
+                {"act":1,"when":["LEAGUE_START",false],"parts":["Skip"],"subs":[],"notes":"https://x/Mud"},
+                {"act":1,"when":null,"parts":["➞ ",["enter","z2"]],"subs":[]},
+                {"act":1,"when":null,"parts":["➞ ",["enter","t"]],"subs":[]}]"#,
+        );
+        let notes: Vec<_> = steps(&route, &Options::default()).into_iter().map(|s| s.notes).collect();
+        assert_eq!(notes, [Some("https://x/Coast".into()), Some("https://x/Mud".into()), None]);
+    }
+
     fn ids(steps: &[Step]) -> Vec<Option<&str>> {
         steps.iter().map(|s| s.to.as_deref()).collect()
     }
@@ -397,9 +452,35 @@ mod tests {
         let r = route();
         let full = steps(r, &Options::default());
         let short = steps(r, &Options { league_start: false, ..Options::default() });
-        assert!(ids(&full).contains(&Some("1_1_2a")), "The Tidal Island at league start");
-        assert!(!ids(&short).contains(&Some("1_1_2a")));
+        // Act 2 is still exile-leveling's; the acts we wrote have no League start switch
+        assert!(ids(&full).contains(&Some("1_2_2a")), "The Den at league start");
+        assert!(!ids(&short).contains(&Some("1_2_2a")));
         assert!(short.len() < full.len());
+        let act1 = |s: &[Step]| s.iter().filter(|s| s.act == 1).count();
+        assert_eq!(act1(&full), act1(&short));
+    }
+
+    #[test]
+    fn act_1_follows_cyclon() {
+        let r = route();
+        assert!(r.cyclon.contains_key("1"));
+        let act1: Vec<Step> = steps(r, &Options::default()).into_iter().filter(|s| s.act == 1).collect();
+        let to: Vec<_> = act1.iter().filter_map(|s| s.to.as_deref()).collect();
+        // Mud Flats and the Submerged Passage's waypoint before the Tidal Island
+        let at = |id: &str| to.iter().position(|t| *t == id).unwrap();
+        assert!(at("1_1_4_1") < at("1_1_2a"));
+        // every Town visit is a step of its own: seven trips to Lioneye's Watch
+        assert_eq!(to.iter().filter(|t| **t == "1_1_town").count(), 7);
+        // every step in a zone links to Cyclon's page for it; Town visits link nowhere
+        for (i, s) in act1.iter().enumerate() {
+            let in_town = i > 0 && act1[i - 1].to.as_deref() == Some("1_1_town");
+            let cyclon = s.notes.as_deref().is_some_and(|n| n.starts_with("https://www.definitivguide.com/docs/PoE1/Act%201/"));
+            assert!(cyclon != in_town, "step {i} to {:?}: {:?}", s.to, s.notes);
+        }
+        let lines = || act1.iter().flat_map(|s| &s.lines);
+        assert_eq!(lines().filter(|l| l.optional).count(), 1);
+        let targets: Vec<_> = lines().flat_map(|l| &l.parts).filter(|p| p.kind == "level").map(|p| p.text.as_str()).collect();
+        assert_eq!(targets, ["4", "11.5"]);
     }
 
     #[test]
@@ -483,7 +564,7 @@ mod tests {
     fn mini() -> Vec<Step> {
         ["a", "b", "town", "c", "b", "d"]
             .iter()
-            .map(|to| Step { act: 1, lines: Vec::new(), to: Some(to.to_string()), to_name: None })
+            .map(|to| Step { act: 1, lines: Vec::new(), to: Some(to.to_string()), to_name: None, notes: None })
             .collect()
     }
 
