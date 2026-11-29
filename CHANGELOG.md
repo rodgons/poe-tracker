@@ -3,6 +3,10 @@
 What changed in each version, as the app shows it once after updating. Newest first; each
 version is a `## x.y.z` heading followed by `- ` bullets written for players.
 
+## 0.12.1
+
+- Fixed: the Corner panel said “No build yet” after saving a loadout or taking a point, until the app was restarted.
+
 ## 0.12.0
 
 - Easier to read everywhere: stronger contrast, clearer headings, and the current, next and refund points stand out from each other, in the Main window and the in-game panels.
