@@ -3,6 +3,10 @@
 What changed in each version, as the app shows it once after updating. Newest first; each
 version is a `## x.y.z` heading followed by `- ` bullets written for players.
 
+## 0.16.3
+
+- Act 2's Crypt now has directions: which wall leads to both the trial and the way down to Level 2, and where to find the Altar room and the Golden Hand.
+
 ## 0.16.2
 
 - Taking a mastery in game now moves the tree tracker on to your next point; before, it waited for a Re-sync.

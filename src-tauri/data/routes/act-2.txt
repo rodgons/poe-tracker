@@ -102,9 +102,14 @@ Hand in {quest|a1q9} #The Way Forward
     #sub Follow the road
 #notes Act 2/Crypt
 Complete {trial}
+    #sub The trial and the way down share one wall: picture a line across the starting room
+    #sub Waypoint south of that line: follow the wall opposite it. North of it: follow the wall behind it
 ➞ {enter|1_2_5_2} #The Crypt Level 2
+    #sub Keep to the same wall past the trial
 #notes Act 2/Crypt 2
 Find {quest_text|Altar}, take {quest_text|Golden Hand}
+    #sub Head the way the starting room opens (east or south) until the area stops you, then turn north (from east) or west (from south)
+    #sub The Golden Hand is in the wall behind the big staircase of the Altar room
 {portal} ➞ {enter|1_2_town} #The Forest Encampment
     #sub A portal, not a logout: logging out here sends you to Lioneye's Watch
 Hand in {quest|a2q5} #Through Sacred Ground
