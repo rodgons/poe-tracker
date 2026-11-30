@@ -1374,11 +1374,12 @@ struct GuideView {
     source: String,
     /// the acts written after Cyclon's guide, each with the page it follows
     cyclon: std::collections::HashMap<String, String>,
-    /// the Character's level and the area levels that give it full experience, when known
+    /// the Character's level, when known
     level: Option<u32>,
-    full_exp: Option<(u32, u32)>,
     /// the level of the zone the player is in (None in towns and hideouts)
     area_level: Option<u32>,
+    /// the Character levels that get full experience in that zone
+    exp_levels: Option<(u32, u32)>,
     /// the Build has gems the guide can pick (false: no Build, or no gem the route gives)
     gems: bool,
 }
@@ -1409,7 +1410,7 @@ fn guide_view(state: State<'_, AppState>) -> GuideView {
         source: route.source.clone(),
         cyclon: route.cyclon.clone(),
         level: progress.level,
-        full_exp: progress.level.map(guide::full_exp),
+        exp_levels: area_level.map(guide::full_exp_levels),
         area_level,
         gems: plan.is_some_and(|p| !p.wanted.is_empty()),
     }
