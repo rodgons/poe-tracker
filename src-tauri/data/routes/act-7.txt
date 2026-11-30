@@ -24,6 +24,7 @@ Find and take {quest_text|Maligaro's Map}
 {waypoint} ➞ {enter|2_7_2} #The Crossroads
 #notes Act 7/Crossroads
 ➞ {enter|2_7_5_1} #The Chamber of Sins Level 1
+    #sub Follow the road to the {waypoint}; the Chamber is {dir|0} of it
     #sub Go {dir|315}
 #notes Act 7/Chamber of Sins
 Get {waypoint_get}
@@ -43,6 +44,7 @@ Complete {trial}
 Open {generic|Secret Passage} ➞ {enter|2_7_6} #The Den
 #notes Act 7/Den
 ➞ {enter|2_7_7} #The Ashen Fields
+    #sub Follow the zone and turn right at the first crossing
 #notes Act 7/Ashen Fields
 ➞ {arena|The Forest Encampment}, kill {kill|Greust, Lord of the Forest}
     #sub Go {dir|225}

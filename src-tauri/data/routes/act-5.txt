@@ -18,6 +18,7 @@ Find and kill {kill|Justicar Casticus}, take {quest_text|Eyes of Zeal}
 ➞ {enter|1_5_3} #Oriath Square
 #notes Act 5/Oriath Square
 ➞ {enter|1_5_4} #The Templar Courts
+    #sub Go {dir|315} over the bridge, {dir|270} at the next crossing, then {dir|315} to the door
     #sub Go {dir|45}
 #notes Act 5/Templar Courts
 ➞ {enter|1_5_5} #The Chamber of Innocence
@@ -28,6 +29,7 @@ Find and kill {kill|Justicar Casticus}, take {quest_text|Eyes of Zeal}
 ➞ {enter|1_5_4b} #The Torched Courts
 #notes Act 5/Torched Courts
 ➞ {enter|1_5_3b} #The Ruined Square
+    #sub Go {dir|90} to the Courtroom, then alternate a corridor {dir|270} and a corridor {dir|0}
     #sub Loop around counter-clockwise
 #notes Act 5/Ruined Square
 Get {waypoint_get}
@@ -51,6 +53,7 @@ Hand in {quest|a5q7} #Kitava's Torments
 {portal} ➞ {enter|1_5_3b} #The Ruined Square
 #notes Act 5/Ruined Square
 ➞ {enter|1_5_8} #The Cathedral Rooftop
+    #sub Past the {waypoint}, go {dir|270} to the Blood Fountain; the Rooftop is {dir|45} of it
     #sub Go {dir|225}
 #notes Act 5/Cathedral Rooftop
 ➞ {arena|Cathedral Apex}, kill {kill|Kitava, the Insatiable}

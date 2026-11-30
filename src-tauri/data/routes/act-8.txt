@@ -32,6 +32,7 @@ Find and kill {kill|Gemling Legionnaires}
 ➞ {enter|2_8_11} #The Solaris Concourse
 #notes Act 8/Solaris Concourse
 ➞ {enter|2_8_12_1} #The Solaris Temple Level 1
+    #sub Follow the river upstream to the fountain; the temple is behind it
 #notes Act 8/Solaris Temple 1
 Get {waypoint_get}
 {waypoint} ➞ {enter|2_8_town} #The Sarn Encampment
@@ -58,20 +59,24 @@ Hand in {quest|a8q7} #The Gemling Legion
 {waypoint} ➞ {enter|2_8_12_1} #The Solaris Temple Level 1
 #notes Act 8/Solaris Temple 1
 ➞ {enter|2_8_12_2} #The Solaris Temple Level 2
+    #sub Go {dir|90} to the {waypoint}, then {dir|0}
 #notes Act 8/Solaris Temple 2
 Find and kill {kill|Dawn, Harbinger of Solaris}, take {quest_text|Sun Orb}
 {logout} ➞ {enter|2_8_town} #The Sarn Encampment
 {waypoint} ➞ {enter|2_8_6} #The Lunaris Concourse
 #notes Act 8/Lunaris Concourse
 ➞ {enter|2_8_7_1_} #The Lunaris Temple Level 1
+    #sub {dir|315} of the {waypoint}
 #notes Act 8/Lunaris Temple 1
 ➞ {enter|2_8_7_2} #The Lunaris Temple Level 2
+    #sub Follow the carpet {dir|45} to the big room, then hug the west edge
 #notes Act 8/Lunaris Temple 2
 Find and kill {kill|Dusk, Harbinger of Lunaris}, take {quest_text|Moon Orb}
 {logout} ➞ {enter|2_8_town} #The Sarn Encampment
 {waypoint} ➞ {enter|2_8_6} #The Lunaris Concourse
 #notes Act 8/Lunaris Concourse
 ➞ {enter|2_8_13} #The Harbour Bridge
+    #sub {dir|135} of the {waypoint}
     #sub Go {dir|135}
 #notes Act 8/Harbour Bridge
 ➞ {arena|The Sky Shrine}, activate {generic|Statue of the Sisters}

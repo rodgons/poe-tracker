@@ -38,6 +38,7 @@ Hand in {quest|a3q11} #Victario's Secrets
 {waypoint} ➞ {enter|1_3_5} #The Marketplace
 #notes Act 3/Marketplace
 ➞ {enter|1_3_7} #The Battlefront
+    #sub From the {waypoint}, follow the east wall
     #sub Search {dir|0}
 #notes Act 3/Battlefront
 Get {waypoint_get}
@@ -55,6 +56,7 @@ Find and take {quest_text|Thaumetic Sulphite}
 {waypoint} ➞ {enter|1_3_7} #The Battlefront
 #notes Act 3/Battlefront
 ➞ {enter|1_3_8_1} #The Solaris Temple Level 1
+    #sub Follow the river upstream to the Solaris statue; the temple is just past it
     #sub Go {dir|45}
 #notes Act 3/Solaris Temple 1
 ➞ {enter|1_3_8_2} #The Solaris Temple Level 2
@@ -73,6 +75,7 @@ Get {waypoint_get}
 ➞ {enter|1_3_14_1} #The Lunaris Temple Level 1
 #notes Act 3/Lunaris Temple 1
 ➞ {enter|1_3_14_2} #The Lunaris Temple Level 2
+    #sub Follow the red carpet: first door facing south, exit {dir|45}; facing north, exit {dir|315}
 #notes Act 3/Lunaris Temple 2
 Find and kill {kill|Piety}, take {quest_text|Tower Key}
     #sub Follow stairs that are going up
@@ -83,6 +86,7 @@ Hand in {quest|a3q9} #Piety's Pets
 {waypoint} ➞ {enter|1_3_13} #The Ebony Barracks
 #notes Act 3/Ebony Barracks
 ➞ {enter|1_3_15} #The Imperial Gardens
+    #sub {dir|90} of the {waypoint}
     #sub Go {dir|45}
 #notes Act 3/Imperial Garden
 Get {waypoint_get}
@@ -95,6 +99,7 @@ Complete {trial}
 ➞ {enter|1_3_18_1} #The Sceptre of God
 #notes Act 3/Sceptre of God
 ➞ {enter|1_3_18_2} #The Upper Sceptre of God
+    #sub Go clockwise round the inner square; the stairs are in a corner with a door icon on the minimap
     #sub Stairs spawn in one of the corners
 #notes Act 3/Upper Sceptre of God
 ➞ {arena|Tower Rooftop}, Kill {kill|Dominus, High Templar}

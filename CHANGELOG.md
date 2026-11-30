@@ -3,6 +3,12 @@
 What changed in each version, as the app shows it once after updating. Newest first; each
 version is a `## x.y.z` heading followed by `- ` bullets written for players.
 
+## 0.16.1
+
+- Quest hand-ins in the Leveling guide now say who to hand them to ("Hand in The Cloven One **to Bestel**") and what they give: **+ 1 passive point**, **+ 2 passive points** for killing all bandits, or **↺ respec points**.
+- More directions in the guide: Act 6 after Fallen from Grace now previews the bosses ahead (Shavronne & Brutus, Abberath, Ryslatha) and explains the Ridge, the Lower Prison, Shavronne's Tower and the Prisoner's Gate, and 32 more steps across the acts now say where the exit is.
+- The Corner panel spells out which effect to pick when a mastery is among your Next points.
+
 ## 0.16.0
 
 - The Guide's full-experience line now says what it means: **Full XP at level 9–15** for the area you're in, or how many levels you're under or over that band.

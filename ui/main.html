@@ -747,7 +747,7 @@
     for (const [i, s] of v.steps.entries()) {
       if (s.act !== act) { act = s.act; rows.push(`<h2>${t('guide.act', { act })}</h2>`) }
       const state = i < v.step ? 'done' : i === v.step ? 'cur' : ''
-      const lines = s.lines.map(l => `<div class="ln${l.optional ? ' g-optional' : ''}">${GuideParts.optional(l)}${GuideParts.line(l.parts, v.level)}${l.subs.map(x => `<div class="sub">${GuideParts.line(x, v.level)}</div>`).join('')}${GuideParts.gems(l.gems)}</div>`).join('')
+      const lines = s.lines.map(l => `<div class="ln${l.optional ? ' g-optional' : ''}">${GuideParts.optional(l)}${GuideParts.line(l.parts, v.level)}${GuideParts.reward(l)}${l.subs.map(x => `<div class="sub">${GuideParts.line(x, v.level)}</div>`).join('')}${GuideParts.gems(l.gems)}</div>`).join('')
       // a link inside the step's button, so a span opened through the app rather than an <a>
       const notes = s.notes ? `<div class="gnotes"><span role="link" tabindex="0" data-link="${esc(s.notes)}" title="${t('guide.notesHint')}">${t('guide.notes')} ↗</span></div>` : ''
       rows.push(`<button class="gstep ${state}" data-step="${i}"${state === 'cur' ? ' aria-current="step"' : ''} title="${t(state === 'cur' ? 'guide.current' : 'guide.makeCurrent')}"><span class="n">${state === 'done' ? Icons.icon('check') : i + 1}</span><span>${GuideParts.town(s)}${lines}${notes}</span></button>`)

@@ -46,6 +46,7 @@ Hand in {quest|a2q4} #Sharp and Cruel
 {waypoint} ➞ {enter|1_2_3} #The Crossroads
 #notes Act 2/Crossroads
 ➞ {enter|1_2_4} #The Broken Bridge
+    #sub {dir|45} of the {waypoint}
     #sub Go {dir|45}
 #notes Act 2/Broken Bridge
 #ifndef BANDIT_KRAITYN
@@ -60,6 +61,7 @@ Help {kill|Kraityn, Scarbearer}, take {quest_text|The Apex}
 {waypoint} ➞ {enter|1_2_7} #The Riverways
 #notes Act 2/Riverways
 ➞ {enter|1_2_12} #The Wetlands
+    #sub Follow the worn path {dir|315} from the {waypoint}
     #sub Look for 2 pillars near {waypoint}, follow the trail
 #notes Act 2/Wetlands
 #ifndef BANDIT_OAK
@@ -93,6 +95,7 @@ Hand in {quest|a1q9} #The Way Forward
 {waypoint} ➞ {enter|1_2_3} #The Crossroads
 #notes Act 2/Crossroads
 ➞ {enter|1_2_15} #The Fellshrine Ruins
+    #sub {dir|135} of the {waypoint}
     #sub Go {dir|135}
 #notes Act 2/Fellshrine Ruins
 ➞ {enter|1_2_5_1} #The Crypt Level 1
@@ -110,12 +113,14 @@ Hand in {quest|a2q5} #Through Sacred Ground
 Poison the {quest_text|Tree Roots} ➞ {enter|1_2_11} #The Vaal Ruins
 #notes Act 2/Vaal Ruins
 ➞ {enter|1_2_8} #The Northern Forest
+    #sub At each dead end or edge, turn towards the open side
     #sub S shape or L shape leads to exit
 #notes Act 2/Northern Forest
 {optional}Run the Rituals you pass: good experience and an Omen
 ➞ {enter|1_2_14_2} #The Caverns
 #notes Act 2/Cavern
 ➞ {enter|1_2_14_3} #The Ancient Pyramid
+    #sub Past the waypoint room, check the {dir|90} corner first, then {dir|0}, then {dir|270}
 #notes Act 2/Ancient Pyramid
 ➞ {arena|Pyramid Apex}, kill {kill|Vaal Oversoul}
     #sub First floor exit will be in one of the 3 corners

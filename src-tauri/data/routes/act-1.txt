@@ -21,6 +21,7 @@ Find 3x{quest_text|Glyph} to open the passage
 {waypoint} ➞ {enter|1_1_2} #The Coast
 #notes Act 1/Coast
 ➞ {enter|1_1_2a} #The Tidal Island
+    #sub Follow the coast {dir|45}; exits sit at water level
 #notes Act 1/Tidal Island
 Find and kill {kill|Hailrake}, take {quest_text|Medicine Chest}
 {level|4} before you leave
@@ -35,8 +36,10 @@ Hand in {quest|a1q5} #Mercy Mission
 ➞ {enter|1_1_5} #The Ledge
 #notes Act 1/Ledge
 ➞ {enter|1_1_6} #The Climb
+    #sub Hug the mountain wall through the goat passage, then the water side to stay clear of Kuduku's totems
 #notes Act 1/Climb
 ➞ {enter|1_1_7_1} #The Lower Prison
+    #sub Follow the west edge: the exit comes after five slopes, with the Legion Monolith before the last two
 #notes Act 1/Lower Prison
 Get {waypoint_get}
 {waypoint} ➞ {enter|1_1_town} #Lioneye's Watch
@@ -65,6 +68,7 @@ Hand in {quest|a1q2|a1q2} #The Caged Brute
 {waypoint} ➞ {enter|1_1_8} #Prisoner's Gate
 #notes Act 1/Prisoners Gate
 ➞ {enter|1_1_9} #The Ship Graveyard
+    #sub The exit is always lower down: take the slopes and ledges down, keeping to the ledge side
 #notes Act 1/Ship Graveyard
 {portal|set} at the cave entrance
 ➞ {enter|1_1_11_1} #The Cavern of Wrath
@@ -75,6 +79,7 @@ Hand in {quest|a1q3} #The Siren's Cadence
 {portal} back to the cave entrance ➞ {enter|1_1_9} #The Ship Graveyard
 #notes Act 1/Ship Graveyard
 ➞ {enter|1_1_9a} #The Ship Graveyard Cave
+    #sub Follow the cliff side; the cave is nearly always along it
 #notes Act 1/Ship Graveyard Cave
 Take the {quest_text|Allflame}
 ➞ {enter|1_1_9} #The Ship Graveyard
@@ -86,6 +91,7 @@ Hand in {quest|a1q6} #The Marooned Mariner
 {waypoint} ➞ {enter|1_1_11_1} #The Cavern of Wrath
 #notes Act 1/Cavern of Wrath
 ➞ {enter|1_1_11_2} #The Cavern of Anger
+    #sub Follow the river the way the water flows
 #notes Act 1/Cavern of Anger
 {level|11.5} before the fight
 ➞ {arena|Merveil's Lair}, kill {kill|Merveil, the Siren}
