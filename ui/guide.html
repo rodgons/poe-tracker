@@ -35,13 +35,12 @@
 <script src="keys.js"></script>
 <script src="icons.js"></script>
 <script src="guide-parts.js"></script>
-<script src="layout-parts.js"></script>
 <script type="module">
   await I18n.ready
   const { invoke } = window.__TAURI__.core
   const { listen } = window.__TAURI__.event
   const { esc, line, optional, town, gems, exp } = GuideParts
-  document.querySelector('style').textContent += GuideParts.css + LayoutParts.css
+  document.querySelector('style').textContent += GuideParts.css
   const panel = document.getElementById('panel')
   let hotkey = KeyLabel.format({ code: 'KeyL', alt: true })
   let view = null
@@ -59,7 +58,7 @@
     }
     const s = v.steps[v.step]
     const rows = s.lines.map((l, i) => `<li class="${i === s.lines.length - 1 && s.to ? 'last' : ''}${l.optional ? ' g-optional' : ''}">${optional(l)}${line(l.parts, v.level)}${l.subs.map(x => `<div class="sub">${line(x, v.level)}</div>`).join('')}${gems(l.gems)}</li>`).join('')
-    panel.innerHTML = `${town(s)}<ol>${rows}</ol>${LayoutParts.section(v.layout)}<footer><span>${t('guidepanel.where', { act: s.act, step: v.step + 1, total })}</span>${keys}${exp(v)}${nav}</footer>`
+    panel.innerHTML = `${town(s)}<ol>${rows}</ol><footer><span>${t('guidepanel.where', { act: s.act, step: v.step + 1, total })}</span>${keys}${exp(v)}${nav}</footer>`
   }
 
   const load = () => invoke('guide_view').then(v => { view = v; render() })
@@ -72,7 +71,6 @@
 
   I18n.onChange(render)
   GuideParts.copyOnClick(panel)
-  LayoutParts.onClick(panel, invoke, render)
   panel.addEventListener('click', e => {
     const b = e.target.closest('button[data-go]')
     if (b && view) invoke('guide_jump', { step: Math.max(0, view.step + Number(b.dataset.go)) })
