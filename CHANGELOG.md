@@ -3,6 +3,12 @@
 What changed in each version, as the app shows it once after updating. Newest first; each
 version is a `## x.y.z` heading followed by `- ` bullets written for players.
 
+## 0.16.2
+
+- Taking a mastery in game now moves the tree tracker on to your next point; before, it waited for a Re-sync.
+- Act 8 in the Leveling guide follows the main road: Grain Gate, Imperial Fields, Solaris Temple, then back through the Solaris Concourse and the Hidden Underbelly to the Bath House. It used to send you into the Underbelly first and got stuck when you took the road.
+- Act 10 reminds you to talk to Bannon in Oriath Docks: that's what makes him Innocence, who opens the Canals.
+
 ## 0.16.1
 
 - Quest hand-ins in the Leveling guide now say who to hand them to ("Hand in The Cloven One **to Bestel**") and what they give: **+ 1 passive point**, **+ 2 passive points** for killing all bandits, or **↺ respec points**.
