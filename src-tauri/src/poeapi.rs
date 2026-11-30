@@ -192,7 +192,7 @@ fn parse_items(body: &str) -> Result<(Vec<OwnedGem>, Option<u32>, Option<String>
         #[serde(rename = "baseTypeName", default)]
         base: String,
     }
-    let parsed: Items = serde_json::from_str(body).map_err(|_| NOT_FOUND.to_string())?;
+    let parsed: Items = serde_json::from_str(body).map_err(|_| not_found())?;
     // "21 (Max)" → 21, "+23%" → 23; a missing Quality is 0
     let number = |p: &[Property], name: &str| -> u32 {
         p.iter()
@@ -227,29 +227,33 @@ fn parse_items(body: &str) -> Result<(Vec<OwnedGem>, Option<u32>, Option<String>
 
 fn get(url: &str) -> Result<String, String> {
     match ureq::get(url).set("User-Agent", USER_AGENT).timeout(TIMEOUT).call() {
-        Ok(resp) => resp.into_string().map_err(|e| format!("Couldn't read pathofexile.com's answer: {e}")),
-        Err(ureq::Error::Status(429, resp)) => Err(format!(
-            "pathofexile.com asked us to slow down. Try again in {} seconds.",
-            resp.header("Retry-After").unwrap_or("60")
-        )),
+        Ok(resp) => resp.into_string().map_err(|e| crate::i18n::tr("msg.poeRead", &[("error", &e)])),
+        Err(ureq::Error::Status(429, resp)) => Err(crate::i18n::tr("msg.slowDown", &[("seconds", &resp.header("Retry-After").unwrap_or("60"))])),
         Err(ureq::Error::Status(403, _)) => {
-            Err("That profile is private. Make your Characters tab public on pathofexile.com (My Account → Privacy), or set the points by hand.".into())
+            Err(crate::i18n::tr("msg.private", &[]))
         }
-        Err(ureq::Error::Status(404, _)) => Err("Account or character not found. Check the spelling and the #1234 tag.".into()),
-        Err(ureq::Error::Status(code, _)) => Err(format!("pathofexile.com answered with an error ({code}). Try again later.")),
-        Err(e) => Err(format!("Couldn't reach pathofexile.com: {e}")),
+        Err(ureq::Error::Status(404, _)) => Err(crate::i18n::tr("msg.notFound", &[])),
+        Err(ureq::Error::Status(code, _)) => Err(crate::i18n::tr("msg.poeError", &[("code", &code)])),
+        Err(e) => Err(crate::i18n::tr("msg.poeUnreachable", &[("error", &e)])),
     }
 }
 
 /// An unknown account answers with the site's HTML page, not JSON.
-const NOT_FOUND: &str = "Account not found. Use the full name with its tag, like Name#1234.";
+fn not_found() -> String {
+    crate::i18n::tr("msg.accountNotFound", &[])
+}
+
+/// Whether an import failed on a private profile (the player must change a setting on the site).
+pub fn is_private(error: &str) -> bool {
+    error == crate::i18n::tr("msg.private", &[])
+}
 
 fn parse_characters(body: &str) -> Result<Vec<Character>, String> {
-    serde_json::from_str(body).map_err(|_| NOT_FOUND.to_string())
+    serde_json::from_str(body).map_err(|_| not_found())
 }
 
 fn parse_passives(body: &str) -> Result<Passives, String> {
-    serde_json::from_str(body).map_err(|_| NOT_FOUND.to_string())
+    serde_json::from_str(body).map_err(|_| not_found())
 }
 
 #[cfg(test)]
@@ -270,7 +274,7 @@ mod tests {
             parse_characters(body).unwrap(),
             vec![Character { name: "shiefire".into(), class: "Chieftain".into(), league: "Covens".into(), level: 75, current: false }]
         );
-        assert_eq!(parse_characters("<!DOCTYPE html><html>").unwrap_err(), NOT_FOUND);
+        assert_eq!(parse_characters("<!DOCTYPE html><html>").unwrap_err(), not_found());
     }
 
     #[test]

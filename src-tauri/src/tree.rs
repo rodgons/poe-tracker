@@ -425,7 +425,7 @@ impl Plan {
             .iter()
             .find(|(_, n)| n.class_start == Some(spec.class_id))
             .map(|(id, _)| *id)
-            .ok_or("The build's class isn't on the passive tree.")?;
+            .ok_or_else(|| crate::i18n::tr("msg.classNotOnTree", &[]))?;
         let mut nodes = HashSet::new();
         let mut asc = Vec::new();
         let (mut missing, mut clusters) = (0, 0);
@@ -595,16 +595,16 @@ impl Plan {
 
         let mut notices = Vec::new();
         if self.missing > 0 && self.tree_version != tree.version {
-            notices.push(format!(
-                "Built on {}, shown on {}: {} nodes not in this tree",
-                self.tree_version, tree.version, self.missing
+            notices.push(crate::i18n::tr(
+                "msg.otherTree",
+                &[("built", &self.tree_version), ("shown", &tree.version), ("count", &self.missing)],
             ));
         }
         if self.clusters > 0 {
-            notices.push(format!("{} cluster nodes not shown", self.clusters));
+            notices.push(crate::i18n::tr("msg.clusters", &[("count", &self.clusters)]));
         }
         if let Some((a, other)) = self.asc.as_ref().and_then(|a| Some((a, a.other(tree, allocated)?))) {
-            notices.push(format!("Your Character is a {other}, but this tree spec is for a {}", a.name));
+            notices.push(crate::i18n::tr("msg.otherAscendancy", &[("other", &other), ("ascendancy", &a.name)]));
         }
 
         PanelView {

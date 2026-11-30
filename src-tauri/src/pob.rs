@@ -104,12 +104,12 @@ pub fn code_from_input(input: &str) -> Result<String, String> {
         Some(url) => ureq::get(&url)
             .timeout(crate::poeapi::TIMEOUT)
             .call()
-            .map_err(|e| format!("Couldn't fetch the build link: {e}"))?
+            .map_err(|e| crate::i18n::tr("msg.linkFetch", &[("error", &e)]))?
             .into_string()
             .map(|s| s.trim().to_string())
-            .map_err(|e| format!("Couldn't read the build link: {e}")),
+            .map_err(|e| crate::i18n::tr("msg.linkRead", &[("error", &e)])),
         None if input.starts_with("http") => {
-            Err("Only pobb.in and pastebin.com links are supported. Paste the build code instead.".into())
+            Err(crate::i18n::tr("msg.linkUnsupported", &[]))
         }
         None => Ok(input.to_string()),
     }
@@ -123,7 +123,7 @@ fn link_id(input: &str, host: &str) -> Option<String> {
 }
 
 pub fn decode(code: &str) -> Result<Build, String> {
-    let bad = || "That doesn't look like a Path of Building code.".to_string();
+    let bad = || crate::i18n::tr("msg.notACode", &[]);
     let cleaned: String = code.chars().filter(|c| !c.is_whitespace()).collect();
     let cleaned = cleaned.replace('+', "-").replace('/', "_");
     let padded = format!("{}{}", cleaned.trim_end_matches('='), "=".repeat((4 - cleaned.trim_end_matches('=').len() % 4) % 4));
@@ -134,15 +134,15 @@ pub fn decode(code: &str) -> Result<Build, String> {
 }
 
 pub fn parse(xml: &str) -> Result<Build, String> {
-    let doc = roxmltree::Document::parse(xml).map_err(|e| format!("The build is damaged: {e}"))?;
+    let doc = roxmltree::Document::parse(xml).map_err(|e| crate::i18n::tr("msg.damaged", &[("error", &e)]))?;
     let tree = doc
         .descendants()
         .find(|n| n.has_tag_name("Tree"))
-        .ok_or("The build has no passive tree.")?;
+        .ok_or_else(|| crate::i18n::tr("msg.noTree", &[]))?;
     let mut specs = Vec::new();
     for s in tree.children().filter(|n| n.has_tag_name("Spec")) {
         let Some(nodes) = s.attribute("nodes") else {
-            return Err("This build is too old: open it in Path of Building and re-export.".into());
+            return Err(crate::i18n::tr("msg.tooOld", &[]));
         };
         let raw = s.attribute("title").unwrap_or("Tree");
         specs.push(Spec {
@@ -161,7 +161,7 @@ pub fn parse(xml: &str) -> Result<Build, String> {
         });
     }
     if specs.is_empty() {
-        return Err("The build has no tree specs.".into());
+        return Err(crate::i18n::tr("msg.noSpecs", &[]));
     }
     let active = tree
         .attribute("activeSpec")

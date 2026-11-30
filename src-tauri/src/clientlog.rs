@@ -40,12 +40,57 @@ pub fn parse(line: &str) -> Option<Event> {
         let seed = rest.trim().strip_prefix("with seed ").and_then(|s| s.trim().parse().ok()).unwrap_or(0);
         return Some(Event::Entered { area: area.to_string(), level: level.parse().ok()?, seed });
     }
+    // ": YourChar (Inquisitor) is now level 80", in the game client's language
     let rest = msg.strip_prefix(": ")?;
-    // ": YourChar (Inquisitor) is now level 80"
-    let (who, level) = rest.rsplit_once(" is now level ")?;
-    let level = level.parse().ok()?;
-    let character = who.rsplit_once(" (").map_or(who, |(name, _)| name).trim().to_string();
-    (!character.is_empty() && !character.contains(' ')).then_some(Event::LevelUp { character, level })
+    level_up_templates().iter().find_map(|t| level_up(rest, t))
+}
+
+/// The level-up line in every game client language (data/log-phrases.json), whatever the app's
+/// own Language: the game's language is the player's choice in the game.
+fn level_up_templates() -> &'static [String] {
+    static ALL: std::sync::OnceLock<Vec<String>> = std::sync::OnceLock::new();
+    ALL.get_or_init(|| {
+        let data: serde_json::Value = serde_json::from_str(include_str!("../data/log-phrases.json")).expect("bundled log phrases");
+        data["levelUp"].as_object().expect("levelUp").values().filter_map(|v| v.as_str().map(String::from)).collect()
+    })
+}
+
+/// Matches `rest` against one template: literal text with {name}, {class} and {level} slots.
+fn level_up(rest: &str, template: &str) -> Option<Event> {
+    let (mut character, mut level) = (None, None);
+    let mut text = rest;
+    let mut tpl = template;
+    while !tpl.is_empty() {
+        // the text after the last slot must end the line
+        let Some(open) = tpl.find('{') else {
+            text = text.strip_prefix(tpl)?;
+            break;
+        };
+        let literal = &tpl[..open];
+        text = text.strip_prefix(literal)?;
+        let close = open + tpl[open..].find('}')?;
+        let slot = &tpl[open + 1..close];
+        tpl = &tpl[close + 1..];
+        // a slot runs to the next literal (or the line's end)
+        let next = tpl.find('{').map_or(tpl, |i| &tpl[..i]);
+        let end = if slot == "level" {
+            text.find(|c: char| !c.is_ascii_digit()).unwrap_or(text.len())
+        } else if next.is_empty() {
+            text.len()
+        } else {
+            text.find(next)?
+        };
+        let value = &text[..end];
+        match slot {
+            "name" if !value.is_empty() && !value.contains(' ') => character = Some(value.to_string()),
+            "level" => level = Some(value.parse().ok()?),
+            "class" => {}
+            _ => return None,
+        }
+        text = &text[end..];
+    }
+    text.is_empty().then_some(())?;
+    Some(Event::LevelUp { character: character?, level: level? })
 }
 
 /// Where the game usually writes Client.txt, most likely first.
@@ -147,6 +192,32 @@ mod tests {
             parse(&format!("{HEAD}: Some_Char (Inquisitor) is now level 80")),
             Some(Event::LevelUp { character: "Some_Char".into(), level: 80 })
         );
+    }
+
+    #[test]
+    fn reads_level_ups_on_every_client_language() {
+        // real lines from each game client (poe-log-events' test fixtures)
+        for (line, name) in [
+            (": gagasw (Templário) chegou no nível 2", "gagasw"),
+            (": asdsagqwgyx (Templario) es ahora nivel 2", "asdsagqwgyx"),
+            (": Testitestis (Adelstochter) hat Stufe 2 erreicht.", "Testitestis"),
+            (": gsdfewa (Héritière) a atteint le niveau 2.", "gsdfewa"),
+            (": asdaok (Жрец) достигает 2 уровня", "asdaok"),
+            (": ตอนนี้ lkaspdp (Templar) เข้าสู่เลเวล 2 แล้ว", "lkaspdp"),
+            (": oooasda(템플러) 님이 2레벨이 되었습니다.", "oooasda"),
+            // a class name with a space, as some translations have
+            (": Ana (Chefe Guerreiro) chegou no nível 31", "Ana"),
+        ] {
+            let level = if name == "Ana" { 31 } else { 2 };
+            assert_eq!(parse(&format!("{HEAD}{line}\r")), Some(Event::LevelUp { character: name.into(), level }), "{line}");
+        }
+    }
+
+    #[test]
+    fn ignores_chat_that_looks_like_a_level_up() {
+        assert_eq!(parse(&format!("{HEAD}: Some Char (Witch) is now level 3")), None);
+        assert_eq!(parse(&format!("{HEAD}: Some_Char (Witch) is now level 3 lol")), None);
+        assert_eq!(parse(&format!("{HEAD}: Some_Char (Witch) is now level x")), None);
     }
 
     #[test]

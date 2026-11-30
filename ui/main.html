@@ -307,20 +307,20 @@
 <body>
 <nav>
   <p class="brand">POE Tracker</p>
-  <button class="go" data-go="tree">Tree</button>
-  <button class="go" data-go="gems">Gems</button>
-  <button class="go" data-go="items">Items</button>
-  <button class="go" data-go="guide">Guide</button>
-  <button class="go" data-go="build">Build <i class="dot" id="draftDot" hidden title="Not saved"></i></button>
-  <button class="go" data-go="settings">Settings</button>
+  <button class="go" data-go="tree" data-i18n="section.tree"></button>
+  <button class="go" data-go="gems" data-i18n="section.gems"></button>
+  <button class="go" data-go="items" data-i18n="section.items"></button>
+  <button class="go" data-go="guide" data-i18n="section.guide"></button>
+  <button class="go" data-go="build"><span data-i18n="section.build"></span> <i class="dot" id="draftDot" hidden data-i18n-title="nav.notSaved"></i></button>
+  <button class="go" data-go="settings" data-i18n="section.settings"></button>
   <footer>
-    <button class="cur-lo" id="curLoadout" hidden title="The loadout you're following · click to change"><small>Following</small><b id="curName"></b><span id="curWho"></span></button>
+    <button class="cur-lo" id="curLoadout" hidden data-i18n-title="nav.followingHint"><small data-i18n="nav.following"></small><b id="curName"></b><span id="curWho"></span></button>
     <div class="sync" id="sync" hidden>
-      <button class="ghost" id="resync" title="Import the Character's taken points from pathofexile.com again">Re-sync character</button>
+      <button class="ghost" id="resync" data-i18n-title="nav.resyncHint" data-i18n="nav.resync"></button>
       <span id="synced" role="status"></span>
     </div>
     <div class="upd" id="updBox" hidden>
-      <small id="updHead">New version</small>
+      <small id="updHead" data-i18n="nav.newVersion"></small>
       <span id="updText"></span>
       <button id="update"></button>
       <span class="upd-err" id="updErr"></span>
@@ -331,87 +331,93 @@
 <div id="content">
   <div id="banners"></div>
 
-  <section class="view" id="tree" hidden><p class="empty">Loading…</p></section>
+  <section class="view" id="tree" hidden><p class="empty"></p></section>
 
-  <section class="view" id="gems" hidden><p class="empty">Loading…</p></section>
+  <section class="view" id="gems" hidden><p class="empty"></p></section>
 
-  <section class="view" id="items" hidden><p class="empty">Loading…</p></section>
+  <section class="view" id="items" hidden><p class="empty"></p></section>
 
-  <section class="view" id="guide" hidden><p class="empty">Loading…</p></section>
+  <section class="view" id="guide" hidden><p class="empty"></p></section>
 
   <section class="view" id="build" hidden>
     <div class="form" id="loList"><div>
-      <div class="lo-top"><h1>Loadouts</h1><button id="loNew">New loadout</button></div>
-      <p class="hint" style="margin:-8px 0 14px">Each loadout pairs a Character with a Path of Building build. Click one to follow it.</p>
+      <div class="lo-top"><h1 data-i18n="build.loadouts"></h1><button id="loNew" data-i18n="build.newLoadout"></button></div>
+      <p class="hint" style="margin:-8px 0 14px" data-i18n="build.listHint"></p>
       <div id="loRows"></div>
       <p class="err" id="loErr"></p>
     </div></div>
     <div class="form" id="loEdit" hidden><div>
-      <div class="lo-top"><button class="ghost" id="loBack">‹ Loadouts</button><h1 id="loTitle" style="flex:1">New loadout</h1></div>
+      <div class="lo-top"><button class="ghost" id="loBack">‹ <span data-i18n="build.loadouts"></span></button><h1 id="loTitle" style="flex:1"></h1></div>
       <fieldset>
-        <label for="loName">Name <small>(how this loadout shows in the list and the sidebar)</small></label>
-        <input id="loName" spellcheck="false" autocomplete="off" placeholder="e.g. RF Juggernaut">
+        <label for="loName" data-i18n="build.name"></label>
+        <input id="loName" spellcheck="false" autocomplete="off" data-i18n-placeholder="build.namePlaceholder">
       </fieldset>
       <fieldset>
-        <label for="input">Path of Building build <small>(export code, pobb.in or pastebin link)</small></label>
+        <label for="input" data-i18n="build.input"></label>
         <textarea id="input" spellcheck="false" placeholder="https://pobb.in/… or eNrtvW…"></textarea>
-        <div class="row"><button class="ghost" id="load">Load build</button><span class="hint" id="loaded" style="margin:0"></span></div>
+        <div class="row"><button class="ghost" id="load" data-i18n="build.load"></button><span class="hint" id="loaded" style="margin:0"></span></div>
         <p class="err" id="loadErr"></p>
       </fieldset>
       <fieldset id="pick" class="off">
-        <label for="spec">Tree spec</label>
+        <label for="spec" data-i18n="build.spec"></label>
         <select id="spec"></select>
-        <label for="account" class="gap">pathofexile.com account <small>(Name#1234, to import your taken points)</small></label>
-        <div class="row"><input id="account" spellcheck="false" autocomplete="off" placeholder="Name#1234"><button class="ghost" id="find">Find characters</button></div>
-        <div class="row"><p class="hint" id="found" style="flex:1;margin:0"></p><label class="opt" style="margin:0"><input type="checkbox" id="currentOnly" checked> Current league only</label></div>
-        <label for="character" class="gap">Character name <small>(the character this build is for)</small></label>
+        <label for="account" class="gap" data-i18n="build.account"></label>
+        <div class="row"><input id="account" spellcheck="false" autocomplete="off" placeholder="Name#1234"><button class="ghost" id="find" data-i18n="build.find"></button></div>
+        <div class="row"><p class="hint" id="found" style="flex:1;margin:0"></p><label class="opt" style="margin:0"><input type="checkbox" id="currentOnly" checked> <span data-i18n="build.currentOnly"></span></label></div>
+        <label for="character" class="gap" data-i18n="build.character"></label>
         <div class="row" style="margin-top:0">
           <input id="character" spellcheck="false" autocomplete="off">
           <select id="charPick" hidden style="flex:1"></select>
         </div>
-        <label class="gap">Points already taken</label>
-        <label class="opt" id="keepOpt" hidden><input type="radio" name="seed" value="keep"> Keep the points the app already tracks for this character</label>
-        <label class="opt"><input type="radio" name="seed" value="import"> Import from pathofexile.com <small class="hint" style="margin:0">(your Characters tab must be public)</small></label>
-        <label class="opt"><input type="radio" name="seed" value="hand"> Set by hand</label>
+        <label class="gap" data-i18n="build.seed"></label>
+        <label class="opt" id="keepOpt" hidden><input type="radio" name="seed" value="keep"> <span data-i18n="build.seedKeep"></span></label>
+        <label class="opt"><input type="radio" name="seed" value="import"> <span data-i18n="build.seedImport"></span></label>
+        <label class="opt"><input type="radio" name="seed" value="hand"> <span data-i18n="build.seedHand"></span></label>
         <div class="row indent"><input type="number" id="taken" min="0" value="0"><span class="hint" id="takenHint" style="margin:0"></span></div>
-        <div class="row indent" id="ascRow" hidden><input type="number" id="ascTaken" min="0" value="0" aria-label="Ascendancy points taken"><span class="hint" id="ascHint" style="margin:0"></span></div>
+        <div class="row indent" id="ascRow" hidden><input type="number" id="ascTaken" min="0" value="0" data-i18n-aria-label="build.ascTaken"><span class="hint" id="ascHint" style="margin:0"></span></div>
       </fieldset>
-      <div class="actions"><p class="err" id="saveErr"></p><button class="ghost" id="loCancel">Cancel</button><button id="save" disabled>Save</button></div>
+      <div class="actions"><p class="err" id="saveErr"></p><button class="ghost" id="loCancel" data-i18n="common.cancel"></button><button id="save" disabled data-i18n="common.save"></button></div>
     </div></div>
   </section>
 
   <section class="view" id="settings" hidden>
     <div class="form"><div>
-      <h1>Settings</h1>
+      <h1 data-i18n="section.settings"></h1>
       <fieldset>
-        <label for="points">Next points <small>(how many the Corner panel numbers)</small></label>
+        <label for="language" data-i18n="settings.language"></label>
+        <div class="row"><select id="language"></select><span class="saved" id="languageSaved"></span></div>
+      </fieldset>
+      <fieldset>
+        <label for="points" data-i18n="settings.points"></label>
         <div class="row"><input type="number" id="points" min="1" max="15" value="5"><span class="saved" id="pointsSaved"></span></div>
-        <label class="gap">Game log <small>(Client.txt, read only, so points tick off as you take them)</small></label>
-        <div class="row"><span class="hint path" id="logPath">Looking…</span><button class="ghost" id="chooseLog">Choose…</button></div>
+        <label class="gap" data-i18n="settings.log"></label>
+        <div class="row"><span class="hint path" id="logPath" data-i18n="settings.looking"></span><button class="ghost" id="chooseLog" data-i18n="settings.choose"></button></div>
         <p class="err" id="logErr"></p>
       </fieldset>
       <fieldset>
-        <label>Key binds <small>(click one, then press the new keys)</small></label>
+        <label data-i18n="settings.binds"></label>
         <div class="binds" id="binds"></div>
         <p class="hint" id="bindHint"></p>
-        <div class="row"><button class="ghost" id="resetBinds">Reset to defaults</button><p class="err" id="bindErr" style="flex:1;margin:0"></p></div>
+        <div class="row"><button class="ghost" id="resetBinds" data-i18n="settings.resetBinds"></button><p class="err" id="bindErr" style="flex:1;margin:0"></p></div>
       </fieldset>
     </div></div>
   </section>
 </div>
 <div id="tip"></div>
 <dialog id="whatsNew" aria-labelledby="wnTitle">
-  <div class="wn-hd"><h2 id="wnTitle">What's new</h2><button class="wn-x" id="wnX" aria-label="Close">×</button></div>
+  <div class="wn-hd"><h2 id="wnTitle" data-i18n="whatsnew.title"></h2><button class="wn-x" id="wnX" data-i18n-aria-label="common.close">×</button></div>
   <div class="wn-body" id="wnBody"></div>
-  <div class="wn-ft"><button id="wnOk">Got it</button></div>
+  <div class="wn-ft"><button id="wnOk" data-i18n="whatsnew.ok"></button></div>
 </dialog>
 
+<script src="i18n.js"></script>
 <script src="minitree.js"></script>
 <script src="keys.js"></script>
 <script src="gem-icons.js"></script>
 <script src="icons.js"></script>
 <script src="guide-parts.js"></script>
-<script>
+<script type="module">
+  await I18n.ready
   const { invoke } = window.__TAURI__.core
   const { listen } = window.__TAURI__.event
   const esc = MiniTree.esc
@@ -424,14 +430,14 @@
   let binds = null
 
   // ---- sections ----
-  const names = { tree: 'Tree', gems: 'Gems', items: 'Items', guide: 'Guide', build: 'Build', settings: 'Settings' }
+  const names = { tree: 1, gems: 1, items: 1, guide: 1, build: 1, settings: 1 }
   let current = null
   function show(name) {
     if (!names[name]) return
     current = name
     for (const id of Object.keys(names)) $(id).hidden = id !== name
     document.querySelectorAll('nav button.go').forEach(b => b.dataset.go === name ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'))
-    document.title = `POE Tracker · ${names[name]}`
+    document.title = `POE Tracker · ${t(`section.${name}`)}`
     remember('section', name)
     if (name === 'tree') drawTree()
     if (name === 'gems') { loadGems(); invoke('refresh_gems') }
@@ -450,13 +456,13 @@
   function banners() {
     const out = []
     if (permission.includes('NOT')) {
-      const key = binds ? KeyLabel.format(binds.toggle) : 'the Panel hotkey'
-      out.push(`<div class="banner">${icon.warn}<span>Input Monitoring is off, so ${esc(key)} can't show the panel. Allow POE Tracker there, then reopen the app.</span><button class="ghost" data-fix="permission">Open System Settings</button></div>`)
+      const key = binds ? esc(KeyLabel.format(binds.toggle)) : t('banner.thePanelHotkey')
+      out.push(`<div class="banner">${icon.warn}<span>${t('banner.inputMonitoring', { key })}</span><button class="ghost" data-fix="permission">${t('banner.openSystemSettings')}</button></div>`)
     }
     const v = data?.view
     if (v?.stopped) {
-      const fix = v.stopped_fix === 'resync' ? '<button class="ghost" data-fix="resync">Re-sync character</button>'
-        : v.stopped_fix === 'log' ? '<button class="ghost" data-fix="log">Choose Client.txt</button>' : ''
+      const fix = v.stopped_fix === 'resync' ? `<button class="ghost" data-fix="resync">${t('nav.resync')}</button>`
+        : v.stopped_fix === 'log' ? `<button class="ghost" data-fix="log">${t('banner.chooseLog')}</button>` : ''
       out.push(`<div class="banner">${icon.pause}<span>${esc(v.stopped)}</span>${fix}</div>`)
     }
     $('banners').innerHTML = out.join('')
@@ -484,18 +490,18 @@
   function renderTree() {
     const el = $('tree')
     if (!data) {
-      el.innerHTML = '<p class="empty"><b>No build yet.</b><br>Paste your Path of Building build in the Build section.<br><button data-go="build">Go to Build</button></p>'
+      el.innerHTML = `<p class="empty">${t('main.noBuild')}<br><button data-go="build">${t('main.goToBuild')}</button></p>`
       return
     }
     const v = data.view
     const top = `<div class="treebar">
       ${data.character ? `<span class="who">${esc(data.character)}</span>` : ''}
-      <select id="treeSpec" aria-label="Tree spec">${data.specs.map((s, i) => `<option value="${i}"${i === data.spec ? ' selected' : ''}>${esc(specLabel(s))}</option>`).join('')}</select>
+      <select id="treeSpec" aria-label="${t('build.spec')}">${data.specs.map((s, i) => `<option value="${i}"${i === data.spec ? ' selected' : ''}>${esc(specLabel(s))}</option>`).join('')}</select>
       <div class="progress"><div class="bar"><i style="width:${v.total ? 100 * v.done / v.total : 0}%"></i></div><span>${v.done} / ${v.total}</span></div></div>`
     if (v.error) {
-      el.innerHTML = `${top}<p class="empty"><b>Can't draw ${esc(v.spec)}.</b><br>${esc(v.error)}<br>Pick another tree spec above, or paste the build again in Build.</p>`
+      el.innerHTML = `${top}<p class="empty">${t('tree.cantDraw', { spec: esc(v.spec), why: esc(v.error) })}</p>`
     } else if (!v.total) {
-      el.innerHTML = `${top}<p class="empty"><b>${esc(v.spec)} has no points to show.</b><br>Pick another tree spec above.</p>`
+      el.innerHTML = `${top}<p class="empty">${t('tree.noPoints', { spec: esc(v.spec) })}</p>`
     } else {
       let n = 0
       const items = data.points.map(p => {
@@ -505,20 +511,20 @@
       // the Refunds as drawn on the tree, so clicking one finds it like any point
       const refunded = v.nodes.filter(x => x.s === 'refund').sort((a, b) => a.n.localeCompare(b.n))
       const refunds = refunded.length
-        ? `<h2>Refund (${refunded.length})</h2><ol>${refunded.map(r => `<li class="refund" data-id="${r.id}"><b>✕</b><span>${esc(r.n)}</span></li>`).join('')}</ol>`
+        ? `<h2>${t('tree.refunds', { count: refunded.length })}</h2><ol>${refunded.map(r => `<li class="refund" data-id="${r.id}"><b>✕</b><span>${esc(r.n)}</span></li>`).join('')}</ol>`
         : ''
       // the Ascendancy's points, numbered on their own
       const a = v.asc
       let m = 0
       const ascItems = a ? data.asc_points.map(p => `<li class="${p.taken ? 'taken' : 'next'}" data-id="${p.id}"><b>${p.taken ? Icons.icon('check') : ++m}</b><span>${esc(p.name)}</span></li>`).join('') : ''
-      const ascList = a ? `<h2>${esc(a.name)} (${a.done} taken, ${a.total - a.done} to go)</h2><ol>${ascItems}</ol>` : ''
-      const notices = (v.pending_note ? `<p class="note pending">${MiniTree.swatch('pending')}<span>Pending refund: ${esc(v.pending_note)}</span></p>` : '')
-        + v.notices.map(t => `<p class="note">${esc(t)}</p>`).join('')
+      const ascList = a ? `<h2>${t('tree.progress', { name: esc(a.name), done: a.done, left: a.total - a.done })}</h2><ol>${ascItems}</ol>` : ''
+      const notices = (v.pending_note ? `<p class="note pending">${MiniTree.swatch('pending')}<span>${t('corner.pendingRefund', { nodes: esc(v.pending_note) })}</span></p>` : '')
+        + v.notices.map(x => `<p class="note">${esc(x)}</p>`).join('')
       // a tick redraws everything: keep the list where the player scrolled it
       const scrolled = el.querySelector('aside')?.scrollTop ?? 0
       el.innerHTML = `${top}<div class="treebody">
-        <div id="stage"><span id="hint">scroll to zoom · drag to move · click a point in the list to find it</span></div>
-        <aside>${notices}${refunds}<h2>Points (${v.done} taken, ${v.total - v.done} to go)</h2><ol>${items}</ol>${ascList}</aside></div>`
+        <div id="stage"><span id="hint">${t('tree.hint')}</span></div>
+        <aside>${notices}${refunds}<h2>${t('tree.progress', { name: t('tree.points'), done: v.done, left: v.total - v.done })}</h2><ol>${items}</ol>${ascList}</aside></div>`
       el.querySelector('aside').scrollTop = scrolled
       drawTree()
       MiniTree.attach($('stage'), cam, drawTree)
@@ -553,11 +559,8 @@
 
   // ---- Gems ----
   let gems = null
-  const marks = {
-    had: ['check', 'Had'], missing: ['plus', 'Missing'], unlinked: ['unlink', 'Unlinked'],
-    remove: ['minus', 'Remove'], optional: ['ring', 'Optional'],
-  }
-  const mark = st => `<span class="mark ${st}">${Icons.icon(marks[st][0])}${marks[st][1]}</span>`
+  const marks = { had: 'check', missing: 'plus', unlinked: 'unlink', remove: 'minus', optional: 'ring' }
+  const mark = st => `<span class="mark ${st}">${Icons.icon(marks[st])}${t(`gemState.${st}`)}</span>`
   const lq = (l, q) => l == null ? '—' : `${l}/${q}`
   // the socketed gem's own picture, else GGG's picture for the gem's name (transfigured gems show their base's)
   const gemKey = n => n.trim().toLowerCase().replace(/ support$/, '')
@@ -570,9 +573,9 @@
   }
   function ago(secs) {
     const m = Math.floor((Date.now() / 1000 - secs) / 60)
-    return m < 1 ? 'just now' : m === 1 ? '1 min ago' : m < 60 ? `${m} min ago` : `${Math.floor(m / 60)} h ago`
+    return m < 1 ? t('time.justNow') : m < 60 ? t('time.minAgo', { count: m }) : t('time.hoursAgo', { count: Math.floor(m / 60) })
   }
-  const copyName = n => `<span class="gcopy" role="button" tabindex="0" data-copy="${esc(n)}" title="Click to copy">${esc(n)}</span>`
+  const copyName = n => `<span class="gcopy" role="button" tabindex="0" data-copy="${esc(n)}" title="${t('guide.clickToCopy')}">${esc(n)}</span>`
   async function copy(text) {
     try { await navigator.clipboard.writeText(text); return true } catch {}
     // older webviews: copy through a hidden field
@@ -587,7 +590,7 @@
   async function copyGem(el) {
     const ok = await copy(el.dataset.copy)
     el.parentElement.querySelector('.copied')?.remove()
-    el.insertAdjacentHTML('afterend', `<span class="copied" role="status">${ok ? 'Copied' : "Couldn't copy"}</span>`)
+    el.insertAdjacentHTML('afterend', `<span class="copied" role="status">${t(ok ? 'guide.copied' : 'guide.copyFailed')}</span>`)
     const badge = el.nextElementSibling
     setTimeout(() => badge?.remove(), 1400)
   }
@@ -603,18 +606,18 @@
     if (current !== 'gems') return
     const v = gems
     if (!v) {
-      el.innerHTML = '<p class="empty"><b>No build yet.</b><br>Paste your Path of Building build in the Build section.<br><button data-go="build">Go to Build</button></p>'
+      el.innerHTML = `<p class="empty">${t('main.noBuild')}<br><button data-go="build">${t('main.goToBuild')}</button></p>`
       return
     }
-    const how = v.chosen === 'paired' ? `goes with ${v.spec}` : v.chosen === 'active' ? `no Skill set pairs with ${v.spec}: the build's own` : 'picked by you'
-    const options = v.skill_sets.map((t, i) => `<option value="${i}"${i === v.skill_set ? ' selected' : ''}>${esc(t)}</option>`).join('')
-    const follow = v.chosen === 'picked' ? '<button class="ghost" id="followSpec" style="padding:6px 12px;font-size:13px">Follow Tree spec</button>' : ''
-    const asof = v.busy ? 'Importing gems…' : v.as_of ? `Gems as of ${ago(v.as_of)}` : ''
+    const how = t(`gems.how.${v.chosen}`, { spec: v.spec })
+    const options = v.skill_sets.map((x, i) => `<option value="${i}"${i === v.skill_set ? ' selected' : ''}>${esc(x)}</option>`).join('')
+    const follow = v.chosen === 'picked' ? `<button class="ghost" id="followSpec" style="padding:6px 12px;font-size:13px">${t('common.followSpec')}</button>` : ''
+    const asof = v.busy ? t('gems.importingGems') : v.as_of ? t('gems.gemsAsOf', { when: ago(v.as_of) }) : ''
     const old = v.as_of && Date.now() / 1000 - v.as_of > 600
     const top = `<div class="treebar gemsbar">
       ${v.character ? `<span class="who">${esc(v.character)}</span>` : ''}
-      ${v.skill_sets.length ? `<select id="skillSet" aria-label="Skill set">${options}</select><span class="who how">${esc(how)}</span>` : ''}
-      ${follow}<span style="flex:1"></span><span class="asof${old ? ' old' : ''}" title="Gems come from your pathofexile.com profile">${asof}</span></div>`
+      ${v.skill_sets.length ? `<select id="skillSet" aria-label="${t('gems.skillSet')}">${options}</select><span class="who how">${esc(how)}</span>` : ''}
+      ${follow}<span style="flex:1"></span><span class="asof${old ? ' old' : ''}" title="${t('gems.source')}">${asof}</span></div>`
     const c = v.comparison
     const groups = c ? c.groups : v.groups
     const parts = []
@@ -622,7 +625,7 @@
     if (c) {
       const n = c.counts
       parts.push(n.missing + n.unlinked + n.remove === 0
-        ? `<p class="gnote ok">${mark('had')} All gems match this Skill set.</p>`
+        ? `<p class="gnote ok">${mark('had')} ${t('gems.allMatchSet')}</p>`
         : `<div class="tally">${mark('missing')}<b>${n.missing}</b>${mark('unlinked')}<b>${n.unlinked}</b>${mark('remove')}<b>${n.remove}</b></div>`)
     }
     for (const g of groups) {
@@ -630,15 +633,15 @@
       const rows = g.gems.map(r => {
         const st = r.status === 'optional' ? 'optional' : r.status
         const name = gemIcon(r.have_name || r.name, r.have_icon) + `<span>${copyName(r.name)}${r.have_name ? ` <small>(${esc(r.have_name)})</small>` : ''}</span>`
-        const shown = c ? mark(st) + (st === 'optional' && r.socketed ? ' <small class="hint" style="margin:0">socketed</small>' : '') : (r.status === 'optional' ? mark('optional') : '')
+        const shown = c ? mark(st) + (st === 'optional' && r.socketed ? ` <small class="hint" style="margin:0">${t('gems.socketed')}</small>` : '') : (r.status === 'optional' ? mark('optional') : '')
         return `<div class="grow${r.support ? ' support' : ''}${st === 'optional' ? ' optional' : ''}${c && st === 'missing' ? ' missing' : ''}"><span>${shown}</span><span class="gname">${name}</span>
           <span class="lv">${lq(r.want_level, r.want_quality)}</span><span class="lv">${c ? lq(r.have_level, r.have_quality) : ''}</span></div>`
       }).join('')
       parts.push(`<div class="gcard"><h3><span>${esc(g.title)}</span><small>${esc(g.slot)}</small></h3>
-        <div class="grow"><span></span><span></span><span class="lv head">Build</span><span class="lv head">${c ? 'Yours' : ''}</span></div>${rows}</div>`)
+        <div class="grow"><span></span><span></span><span class="lv head">${t('section.build')}</span><span class="lv head">${c ? t('gems.yours') : ''}</span></div>${rows}</div>`)
     }
     if (c && c.remove.length) {
-      parts.push(`<div class="gcard remove"><h3><span>Remove</span><small>socketed, not in this Skill set</small></h3>${c.remove.map(x =>
+      parts.push(`<div class="gcard remove"><h3><span>${t('gemState.remove')}</span><small>${t('gems.removeHint')}</small></h3>${c.remove.map(x =>
         `<div class="grow"><span>${mark('remove')}</span><span class="gname">${gemIcon(x.name, x.icon)}<span>${copyName(x.name)} <small>· ${esc(x.slot)}</small></span></span><span class="lv"></span><span class="lv">${lq(x.level, x.quality)}</span></div>`).join('')}</div>`)
     }
     const scrolled = el.querySelector('.gemsbody')?.scrollTop ?? 0
@@ -652,34 +655,34 @@
   // "as of" keeps counting while the section is open
   setInterval(() => {
     const el = current === 'gems' && !gems?.busy && gems?.as_of && document.querySelector('#gems .asof')
-    if (el) { el.textContent = `Gems as of ${ago(gems.as_of)}`; el.classList.toggle('old', Date.now() / 1000 - gems.as_of > 600) }
+    if (el) { el.textContent = t('gems.gemsAsOf', { when: ago(gems.as_of) }); el.classList.toggle('old', Date.now() / 1000 - gems.as_of > 600) }
   }, 30000)
 
   // ---- Items ----
   let items = null
   const loadItems = () => invoke('items_view').then(v => { items = v; renderItems() })
   const imods = (lines) => `<ul class="imods">${lines.map(m => {
-    const tag = m.kind === 'crafted' ? ' <small>crafted</small>' : m.kind === 'enchant' ? ' <small>enchant</small>' : m.kind === 'fractured' ? ' <small>fractured</small>' : ''
-    const off = m.searched === false ? ' <small>· not searched</small>' : ''
+    const tag = ['crafted', 'enchant', 'fractured'].includes(m.kind) ? ` <small>${t(`items.kind.${m.kind}`)}</small>` : ''
+    const off = m.searched === false ? ` <small>· ${t('items.notSearched')}</small>` : ''
     return `<li class="${m.kind ? 'k-' + m.kind : ''}${m.searched === false ? ' off' : ''}">${esc(m.text)}${tag}${off}</li>`
   }).join('')}</ul>`
   function irow(r) {
     const shown = r.mods.filter(m => m.searched !== false)
     const gist = r.rarity === 'unique'
-      ? (r.mods.length ? r.mods.map(m => esc(m.text)).join(' <i>·</i> ') : '<i>buy by name</i>')
-      : shown.slice(0, 3).map(m => esc(m.text)).join(' <i>·</i> ') + (shown.length > 3 ? ` <i>+${shown.length - 3} more</i>` : '')
-    const extra = [...r.influences.map(x => [x + ' item', 'infl']), ...r.flags.map(f => [f, ''])]
+      ? (r.mods.length ? r.mods.map(m => esc(m.text)).join(' <i>·</i> ') : `<i>${t('items.byName')}</i>`)
+      : shown.slice(0, 3).map(m => esc(m.text)).join(' <i>·</i> ') + (shown.length > 3 ? ` <i>${t('items.more', { count: shown.length - 3 })}</i>` : '')
+    const extra = [...r.influences.map(x => [t('items.influence', { name: x }), 'infl']), ...r.flags.map(f => [f, ''])]
     const cols = []
-    if (r.implicits.length) cols.push(`<div><h4>Implicit</h4>${imods(r.implicits)}</div>`)
-    cols.push(`<div><h4>${r.rarity === 'unique' ? (r.mods.length ? 'Picked mods' : 'Unique') : 'Mods'}</h4>${r.mods.length ? imods(r.mods) : '<p class="inote">Nothing to choose: the Trade search looks for it by name.</p>'}${extra.map(([f, c]) => `<div class="iflag ${c}">${esc(f)}</div>`).join('')}</div>`)
-    if (r.notes.length) cols.push(`<div><h4>Author’s notes</h4><div class="inotes">${r.notes.map(n => `<p>${esc(n)}</p>`).join('')}</div></div>`)
+    if (r.implicits.length) cols.push(`<div><h4>${t('items.implicit')}</h4>${imods(r.implicits)}</div>`)
+    cols.push(`<div><h4>${t(r.rarity === 'unique' ? (r.mods.length ? 'items.pickedMods' : 'items.unique') : 'items.mods')}</h4>${r.mods.length ? imods(r.mods) : `<p class="inote">${t('items.nothingToChoose')}</p>`}${extra.map(([f, c]) => `<div class="iflag ${c}">${esc(f)}</div>`).join('')}</div>`)
+    if (r.notes.length) cols.push(`<div><h4>${t('items.notes')}</h4><div class="inotes">${r.notes.map(n => `<p>${esc(n)}</p>`).join('')}</div></div>`)
     return `<details class="irow"><summary>
       <span class="sn">${esc(r.slot)}${r.copies > 1 ? `<span class="copies">×${r.copies}</span>` : ''}</span>
-      <span class="it"><b class="r-${r.rarity}">${esc(r.title)}${r.notes.length ? '<span class="hasnotes" title="The guide’s author left notes on this item">notes</span>' : ''}</b><span>${esc(r.subtitle)}${r.flags.length ? ' · ' + esc(r.flags.join(', ')) : ''}</span></span>
+      <span class="it"><b class="r-${r.rarity}">${esc(r.title)}${r.notes.length ? `<span class="hasnotes" title="${t('items.hasNotesHint')}">${t('items.hasNotes')}</span>` : ''}</b><span>${esc(r.subtitle)}${r.flags.length ? ' · ' + esc(r.flags.join(', ')) : ''}</span></span>
       <span class="gist">${gist}</span>
       <span class="trades">
-        <button class="ghost trade" data-trade="${esc(r.trade)}" title="${r.rarity === 'unique' ? 'Search the trade site for this unique' : 'Search the trade site for this base with these mods'}">Trade ↗</button>
-        ${r.trade_any ? `<button class="ghost trade any" data-trade="${esc(r.trade_any)}" title="The same search, any base of this kind">Any base ↗</button>` : ''}
+        <button class="ghost trade" data-trade="${esc(r.trade)}" title="${t(r.rarity === 'unique' ? 'items.tradeUnique' : 'items.tradeBase')}">${t('items.trade')} ↗</button>
+        ${r.trade_any ? `<button class="ghost trade any" data-trade="${esc(r.trade_any)}" title="${t('items.anyBaseHint')}">${t('items.anyBase')} ↗</button>` : ''}
       </span>
     </summary><div class="full">${cols.join('')}</div></details>`
   }
@@ -688,24 +691,24 @@
     if (current !== 'items') return
     const v = items
     if (!v) {
-      el.innerHTML = '<p class="empty"><b>No build yet.</b><br>Paste your Path of Building build in the Build section.<br><button data-go="build">Go to Build</button></p>'
+      el.innerHTML = `<p class="empty">${t('main.noBuild')}<br><button data-go="build">${t('main.goToBuild')}</button></p>`
       return
     }
-    const how = v.chosen === 'paired' ? `goes with ${v.spec}` : v.chosen === 'active' ? `no Item set pairs with ${v.spec}: the build's own` : 'picked by you'
-    const options = v.item_sets.map((t, i) => `<option value="${i}"${i === v.item_set ? ' selected' : ''}>${esc(t)}</option>`).join('')
-    const follow = v.chosen === 'picked' ? '<button class="ghost" id="followSpecItems" style="padding:6px 12px;font-size:13px">Follow Tree spec</button>' : ''
+    const how = t(v.chosen === 'active' ? 'items.howActive' : `gems.how.${v.chosen}`, { spec: v.spec })
+    const options = v.item_sets.map((x, i) => `<option value="${i}"${i === v.item_set ? ' selected' : ''}>${esc(x)}</option>`).join('')
+    const follow = v.chosen === 'picked' ? `<button class="ghost" id="followSpecItems" style="padding:6px 12px;font-size:13px">${t('common.followSpec')}</button>` : ''
     const top = `<div class="treebar">
-      ${v.item_sets.length ? `<select id="itemSet" aria-label="Item set">${options}</select><span class="who how">${esc(how)}</span>` : ''}
-      ${follow}<span style="flex:1"></span><span class="who how" title="Trade links search this league">${v.league ? `Trade in ${esc(v.league)}` : ''}</span></div>`
+      ${v.item_sets.length ? `<select id="itemSet" aria-label="${t('items.itemSet')}">${options}</select><span class="who how">${esc(how)}</span>` : ''}
+      ${follow}<span style="flex:1"></span><span class="who how" title="${t('items.leagueHint')}">${v.league ? t('items.tradeIn', { league: esc(v.league) }) : ''}</span></div>`
     const g = v.groups
     const group = (title, rows, none) => `<div class="igroup"><h2>${title}</h2>${rows.length ? rows.map(irow).join('') : `<div class="iempty">${none}</div>`}</div>`
     const parts = []
     if (v.notice) parts.push(`<p class="inote">${esc(v.notice)}</p>`)
     if (v.item_sets.length) {
-      parts.push(group('Gear', g.gear, 'No gear in this Item set.'))
-      parts.push(group('Flasks', g.flasks, 'No flasks in this Item set.'))
-      parts.push(group('Tree jewels', g.jewels, `${esc(v.spec)} has no jewels.`))
-      parts.push('<p class="inote">Trade ↗ searches for the item’s exact base; Any base ↗ runs the same search for any base of its kind. A rare needs its life, resistance and attribute totals, plus all but one of its other mods. Mods marked “not searched” aren’t ones the trade site knows. Advice the guide’s author typed among the mods is under “Author’s notes”.</p>')
+      parts.push(group(t('items.gear'), g.gear, t('items.noGear')))
+      parts.push(group(t('items.flasks'), g.flasks, t('items.noFlasks')))
+      parts.push(group(t('items.jewels'), g.jewels, t('items.noJewels', { spec: esc(v.spec) })))
+      parts.push(`<p class="inote">${t('items.help')}</p>`)
     }
     const scrolled = el.querySelector('.itemsbody')?.scrollTop ?? 0
     const open = [...el.querySelectorAll('details.irow[open]')].map(d => d.dataset.k)
@@ -716,8 +719,8 @@
     if ($('followSpecItems')) $('followSpecItems').onclick = () => invoke('set_item_set', { itemSet: null })
   }
   $('items').addEventListener('click', e => {
-    const t = e.target.closest('[data-trade]')
-    if (t) { e.preventDefault(); invoke('open_link', { url: t.dataset.trade }); return }
+    const link = e.target.closest('[data-trade]')
+    if (link) { e.preventDefault(); invoke('open_link', { url: link.dataset.trade }); return }
     const go = e.target.closest('[data-go]'); if (go) show(go.dataset.go)
   })
   listen('items', loadItems)
@@ -733,27 +736,26 @@
     if (current !== 'guide' || !guide) return
     const v = guide, total = v.steps.length, done = Math.min(v.step, total)
     const o = v.options
-    const bandits = [['kill', 'Kill all three'], ['oak', 'Help Oak'], ['kraityn', 'Help Kraityn'], ['alira', 'Help Alira']]
+    const bandits = ['kill', 'oak', 'kraityn', 'alira'].map(b => [b, t(`guide.bandit.${b}`)])
     const top = `<div class="treebar guidebar">
       ${v.character ? `<span class="who">${esc(v.character)}</span>` : ''}
       <div class="progress"><div class="bar"><i style="width:${total ? 100 * done / total : 0}%"></i></div><span>${done} / ${total}</span></div>
       ${GuideParts.exp(v)}
-      <select id="bandit" aria-label="Act 2 bandits">${bandits.map(([k, t]) => `<option value="${k}"${o.bandit === k ? ' selected' : ''}>${t}</option>`).join('')}</select></div>`
+      <select id="bandit" aria-label="${t('guide.bandits')}">${bandits.map(([b, label]) => `<option value="${b}"${o.bandit === b ? ' selected' : ''}>${label}</option>`).join('')}</select></div>`
     let act = 0
     const rows = []
     for (const [i, s] of v.steps.entries()) {
-      if (s.act !== act) { act = s.act; rows.push(`<h2>Act ${act}</h2>`) }
+      if (s.act !== act) { act = s.act; rows.push(`<h2>${t('guide.act', { act })}</h2>`) }
       const state = i < v.step ? 'done' : i === v.step ? 'cur' : ''
       const lines = s.lines.map(l => `<div class="ln${l.optional ? ' g-optional' : ''}">${GuideParts.optional(l)}${GuideParts.line(l.parts, v.level)}${l.subs.map(x => `<div class="sub">${GuideParts.line(x, v.level)}</div>`).join('')}${GuideParts.gems(l.gems)}</div>`).join('')
       // a link inside the step's button, so a span opened through the app rather than an <a>
-      const notes = s.notes ? `<div class="gnotes"><span role="link" tabindex="0" data-link="${esc(s.notes)}" title="Open this zone in Cyclon's Definitiv Guide">Cyclon's notes ↗</span></div>` : ''
-      rows.push(`<button class="gstep ${state}" data-step="${i}"${state === 'cur' ? ' aria-current="step"' : ''} title="${state === 'cur' ? 'The current step' : 'Make this the current step'}"><span class="n">${state === 'done' ? Icons.icon('check') : i + 1}</span><span>${GuideParts.town(s)}${lines}${notes}</span></button>`)
+      const notes = s.notes ? `<div class="gnotes"><span role="link" tabindex="0" data-link="${esc(s.notes)}" title="${t('guide.notesHint')}">${t('guide.notes')} ↗</span></div>` : ''
+      rows.push(`<button class="gstep ${state}" data-step="${i}"${state === 'cur' ? ' aria-current="step"' : ''} title="${t(state === 'cur' ? 'guide.current' : 'guide.makeCurrent')}"><span class="n">${state === 'done' ? Icons.icon('check') : i + 1}</span><span>${GuideParts.town(s)}${lines}${notes}</span></button>`)
     }
-    if (v.step >= total) rows.push('<p class="gdone">Campaign done: Acts 1–10.</p>')
+    if (v.step >= total) rows.push(`<p class="gdone">${t('guide.done')}</p>`)
     const ours = Object.keys(v.cyclon || {}).length
-    const route = ours === 10 ? 'Route after Cyclon’s Definitiv Guide, in our own words'
-      : `Route after Cyclon’s Definitiv Guide in ${ours} acts (our own words), the rest from exile-leveling by HeartofPhos (MIT)`
-    const credit = `<p class="credit">${route}. Area, quest and gem data from exile-leveling, with quest data from poewiki. Entering each step's last area moves the guide on; click a step to move it by hand. ${v.gems ? '★ Take and $ Buy are the Build’s gems (✓ already socketed); click a gem name to copy it.' : 'Load a Build to see which gems to take and buy.'}</p>`
+    const route = ours === 10 ? t('guide.credit.ours') : t('guide.credit.some', { count: ours })
+    const credit = `<p class="credit">${t('guide.credit', { route })} ${t(v.gems ? 'guide.credit.gems' : 'guide.credit.noGems')}</p>`
     const body = el.querySelector('.guidebody')
     const scrolled = body?.scrollTop ?? 0
     el.innerHTML = `${top}<div class="guidebody"><div>${rows.join('')}${credit}</div></div>`
@@ -786,7 +788,7 @@
   let order = []
   let specs = []
   let hasBuild = false
-  const specLabel = s => `${s.title} · ${s.points} points${s.ascendancy ? ` · ${s.ascendancy} ${s.asc_points}` : ''}`
+  const specLabel = s => `${s.title} · ${t('build.specPoints', { count: s.points })}${s.ascendancy ? ` · ${s.ascendancy} ${s.asc_points}` : ''}`
   // the chosen spec's Ascendancy points, 0 when it has none
   const ascMax = () => specs[Number($('spec').value)]?.asc_points ?? 0
   const ascTaken = () => Math.max(0, Math.min(ascMax(), Number($('ascTaken').value) || 0))
@@ -813,19 +815,19 @@
   function hint() {
     const n = Math.max(0, Math.min(order.length, Number($('taken').value) || 0))
     $('takenHint').innerHTML = n === 0
-      ? `Nothing yet. First point: <b>${esc(order[0] ?? '—')}</b>`
-      : n === order.length ? 'The whole spec is taken'
-      : `Up to ${esc(order[n - 1])}. Next: <b>${esc(order[n])}</b>`
+      ? t('build.takenNone', { first: esc(order[0] ?? '—') })
+      : n === order.length ? t('build.takenAll')
+      : t('build.takenUpTo', { last: esc(order[n - 1]), next: esc(order[n]) })
     const asc = specs[Number($('spec').value)]
-    if (asc?.ascendancy) $('ascHint').innerHTML = `of ${asc.asc_points} <b>${esc(asc.ascendancy)}</b> points taken`
+    if (asc?.ascendancy) $('ascHint').innerHTML = t('build.ascOf', { total: asc.asc_points, name: esc(asc.ascendancy) })
   }
   $('loEdit').addEventListener('input', e => { if (e.target.id !== 'currentOnly') setDraft(true) })
 
   $('load').onclick = async () => {
-    $('loadErr').textContent = ''; $('loaded').textContent = 'Loading…'; $('load').disabled = true
+    $('loadErr').textContent = ''; $('loaded').textContent = t('common.loading'); $('load').disabled = true
     try {
       const b = await invoke('load_build', { input: $('input').value })
-      $('loaded').textContent = `${b.specs.length} tree specs`
+      $('loaded').textContent = t('build.specCount', { count: b.specs.length })
       $('taken').value = 0
       $('ascTaken').value = 0
       setDraft(true)
@@ -871,8 +873,8 @@
     $('charPick').hidden = !list.length; $('character').hidden = !!list.length
     const leagues = [...new Set(current.map(c => c.league))].join(', ')
     $('found').textContent = $('currentOnly').checked
-      ? `${shown.length} in ${leagues || 'the current league'}, ${chars.length} in all`
-      : `${shown.length} characters`
+      ? t('build.foundIn', { shown: shown.length, leagues: esc(leagues) || t('build.theCurrentLeague'), count: chars.length })
+      : t('build.foundAll', { count: shown.length })
     $('found').style.color = ''
     keepChoice(false)
   }
@@ -880,8 +882,8 @@
   $('currentOnly').checked = recall('currentOnly') !== 'false'
 
   $('find').onclick = async () => {
-    if (!$('account').value.trim()) { $('found').textContent = 'Type your account name first, like Name#1234.'; $('found').style.color = 'var(--refund)'; return }
-    $('found').textContent = 'Looking…'; $('find').disabled = true
+    if (!$('account').value.trim()) { $('found').textContent = t('build.typeAccount'); $('found').style.color = 'var(--refund)'; return }
+    $('found').textContent = t('settings.looking'); $('find').disabled = true
     try {
       chars = await invoke('find_characters', { account: $('account').value })
       showChars()
@@ -894,11 +896,11 @@
 
   $('save').onclick = async () => {
     $('saveErr').textContent = ''
-    if (!$('loName').value.trim()) { $('saveErr').textContent = 'Give this loadout a name.'; $('loName').focus(); return }
-    if (!$('character').value.trim()) { $('saveErr').textContent = 'Type your character name.'; return }
+    if (!$('loName').value.trim()) { $('saveErr').textContent = t('build.nameIt'); $('loName').focus(); return }
+    if (!$('character').value.trim()) { $('saveErr').textContent = t('build.typeCharacter'); return }
     const importing = seed() === 'import'
-    if (importing && !$('account').value.trim()) { $('saveErr').textContent = 'Type your account name, or set the points by hand.'; return }
-    $('save').disabled = true; $('save').textContent = importing ? 'Importing…' : 'Save'
+    if (importing && !$('account').value.trim()) { $('saveErr').textContent = t('build.typeAccountOrHand'); return }
+    $('save').disabled = true; $('save').textContent = t(importing ? 'build.importing' : 'common.save')
     try {
       const keep = seed() === 'keep'
       await invoke('save_setup', {
@@ -914,28 +916,28 @@
       setDraft(false)
       showList()
     } catch (e) {
-      $('saveErr').textContent = importing && !String(e).includes('by hand') ? `${e} Or set the points by hand.` : e
+      $('saveErr').textContent = e
     } finally {
-      $('save').disabled = false; $('save').textContent = 'Save'
+      $('save').disabled = false; $('save').textContent = t('common.save')
     }
   }
   // ---- Re-sync (sidebar) ----
   function synced(text, bad) {
     $('synced').textContent = text; $('synced').classList.toggle('bad', !!bad)
-    $('resync').disabled = false; $('resync').textContent = 'Re-sync character'
+    $('resync').disabled = false; $('resync').textContent = t('nav.resync')
   }
   $('resync').onclick = () => {
     $('saveErr').textContent = ''
-    $('resync').disabled = true; $('resync').textContent = 'Re-syncing…'; $('synced').textContent = ''
+    $('resync').disabled = true; $('resync').textContent = t('nav.resyncing'); $('synced').textContent = ''
     invoke('resync_character')
   }
   listen('resynced', e => synced(e.payload))
   // a Re-sync that needs the account opens the followed loadout's editor to type it
   listen('resync_error', async e => {
-    synced(String(e.payload).startsWith('Re-sync needs') ? 'Needs your account' : 'Re-sync failed', true)
+    synced(t(e.payload.needs_account ? 'nav.needsAccount' : 'nav.resyncFailed'), true)
     show('build')
     if (editing?.mode !== 'edit') await openEditor('edit', activeLoadout())
-    setSeed('import'); $('saveErr').textContent = e.payload
+    setSeed('import'); $('saveErr').textContent = e.payload.message
   })
 
   // the saved build as it stands, into the Build section (unless there's a draft) and Settings
@@ -962,11 +964,11 @@
   function showLoadouts(list) {
     loadoutList = list
     $('loRows').innerHTML = list.map((l, i) => `<div class="lo-row${l.active ? ' active' : ''}">
-        <button class="lo-use" data-use="${i}" title="${l.active ? 'You are following this loadout' : 'Follow this loadout'}"><b>${esc(l.name)}</b><span>${esc(l.character || 'no character yet')} · ${esc(l.spec || 'no build yet')}</span></button>
-        ${l.active ? '<span class="tag">Following</span>' : ''}
-        <button class="ghost" data-edit="${i}">Edit</button>
-        <button class="ghost" data-copy="${i}"${l.spec ? '' : ' disabled title="No build to copy yet"'}>Duplicate</button>
-        <button class="ghost" data-del="${i}"${list.length < 2 ? ' disabled title="Your only loadout"' : ''}>Delete</button>
+        <button class="lo-use" data-use="${i}" title="${t(l.active ? 'build.followingThis' : 'build.followThis')}"><b>${esc(l.name)}</b><span>${l.character ? esc(l.character) : t('build.noCharacter')} · ${l.spec ? esc(l.spec) : t('build.noBuild')}</span></button>
+        ${l.active ? `<span class="tag">${t('nav.following')}</span>` : ''}
+        <button class="ghost" data-edit="${i}">${t('build.edit')}</button>
+        <button class="ghost" data-copy="${i}"${l.spec ? '' : ` disabled title="${t('build.nothingToCopy')}"`}>${t('build.duplicate')}</button>
+        <button class="ghost" data-del="${i}"${list.length < 2 ? ` disabled title="${t('build.onlyOne')}"` : ''}>${t('build.delete')}</button>
       </div>`).join('')
     const cur = list[activeLoadout()]
     $('curLoadout').hidden = !cur
@@ -1002,18 +1004,18 @@
     $('taken').value = s.taken; $('ascTaken').value = s.asc_taken
     keepChoice(true)
     if (s.specs.length) {
-      $('loaded').textContent = `${s.specs.length} tree specs · shown on tree ${s.tree_version}`
+      $('loaded').textContent = `${t('build.specCount', { count: s.specs.length })} · ${t('build.shownOn', { version: esc(s.tree_version) })}`
       await showSpecs(s.specs, s.spec)
     }
   }
   async function openEditor(mode, index) {
-    if (draft && editing && !confirm('Your unsaved changes will be lost. Continue?')) return
+    if (draft && editing && !confirm(t('build.confirmContinue'))) return
     try {
       const s = await invoke('open_editor', { mode, index })
       editing = { mode, index }
       setDraft(false)
       resetBuildForm()
-      $('loTitle').textContent = mode === 'edit' ? `Edit ${s.name}` : mode === 'copy' ? 'Duplicate loadout' : 'New loadout'
+      $('loTitle').textContent = mode === 'edit' ? t('build.editTitle', { name: s.name }) : t(mode === 'copy' ? 'build.duplicateTitle' : 'build.newLoadout')
       $('loList').hidden = true; $('loEdit').hidden = false
       await fillEditor(s)
       // a copy is new until saved
@@ -1023,7 +1025,7 @@
     } catch (e) { $('loErr').textContent = String(e) }
   }
   function leaveEditor() {
-    if (draft && !confirm('Your unsaved changes will be lost. Leave anyway?')) return
+    if (draft && !confirm(t('build.confirmLeave'))) return
     invoke('close_editor')
     setDraft(false)
     showList()
@@ -1041,7 +1043,7 @@
     if (d.copy !== undefined) openEditor('copy', Number(d.copy))
     if (d.del !== undefined) {
       const i = Number(d.del)
-      if (!confirm(`Delete the loadout "${loadoutList[i]?.name}"? The Character's progress stays.`)) return
+      if (!confirm(t('build.confirmDelete', { name: loadoutList[i]?.name ?? '' }))) return
       try { await invoke('delete_loadout', { index: i }) } catch (err) { $('loErr').textContent = String(err) }
     }
   }
@@ -1063,13 +1065,39 @@
       if (!n) return
       try {
         $('points').value = await invoke('set_points', { points: n })
-        $('pointsSaved').textContent = 'Saved'
+        $('pointsSaved').textContent = t('settings.saved')
         setTimeout(() => { $('pointsSaved').textContent = '' }, 1500)
       } catch (e) { $('pointsSaved').textContent = String(e) }
     }, 400)
   }
+  // Language: saved at once, and every window redraws in it
+  function showLanguages() {
+    const system = I18n.languages.find(l => l.tag === I18n.system)?.name ?? 'English'
+    $('language').innerHTML = `<option value="">${esc(t('settings.followSystem', { name: system }))}</option>`
+      + I18n.languages.map(l => `<option value="${esc(l.tag)}" lang="${esc(l.tag)}">${esc(l.name)}</option>`).join('')
+    $('language').value = I18n.setting ?? ''
+  }
+  $('language').onchange = async () => {
+    try {
+      await invoke('set_language', { language: $('language').value || null })
+      $('languageSaved').textContent = t('settings.saved')
+      setTimeout(() => { $('languageSaved').textContent = '' }, 1500)
+    } catch (e) { $('languageSaved').textContent = String(e) }
+  }
+  showLanguages()
+  I18n.onChange(() => {
+    showLanguages()
+    if (current) document.title = `POE Tracker · ${t(`section.${current}`)}`
+    renderTree(); renderGems(); renderItems(); renderGuide(false)
+    showLoadouts(loadoutList)
+    if (binds) showBinds()
+    if (editing) { hint(); $('loTitle').textContent = editing.mode === 'edit' ? t('build.editTitle', { name: $('loName').value }) : t(editing.mode === 'copy' ? 'build.duplicateTitle' : 'build.newLoadout') }
+    const kind = updateKind; updateKind = null
+    if (kind === 'ready') showUpdate(updateNext); else if (kind === 'available') showAvailable(updateNext)
+  })
+
   function showLog(path) {
-    $('logPath').textContent = path ?? 'Client.txt not found. Choose it from your Path of Exile folder (logs/Client.txt).'
+    $('logPath').textContent = path ?? t('settings.logMissing')
     $('logPath').classList.toggle('missing', !path)
   }
   $('chooseLog').onclick = async () => {
@@ -1078,19 +1106,16 @@
   }
 
   // Key binds: saved and listened for as soon as they're recorded
-  const actions = [
-    ['toggle', 'Show / hide the Corner panel'], ['gem_toggle', 'Show / hide the Gem panel'], ['guide_toggle', 'Show / hide the Guide panel'],
-    ['zoom_in', 'Zoom in'], ['zoom_out', 'Zoom out'], ['zoom_whole', 'Zoom to the whole spec'],
-    ['pan_left', 'Move view left'], ['pan_right', 'Move view right'], ['pan_up', 'Move view up'], ['pan_down', 'Move view down'],
-  ]
+  const actions = ['toggle', 'gem_toggle', 'guide_toggle', 'zoom_in', 'zoom_out', 'zoom_whole', 'pan_left', 'pan_right', 'pan_up', 'pan_down']
+    .map(id => [id, () => t(`bind.${id}`)])
   let recording = null
   function showBinds() {
     $('binds').innerHTML = actions.map(([id, label]) =>
-      `<span>${label}</span><button class="ghost${recording === id ? ' rec' : ''}" data-bind="${id}">${recording === id ? 'Press keys…' : esc(KeyLabel.format(binds[id]))}</button>`).join('')
+      `<span>${label()}</span><button class="ghost${recording === id ? ' rec' : ''}" data-bind="${id}">${recording === id ? t('settings.pressKeys') : esc(KeyLabel.format(binds[id]))}</button>`).join('')
     const bare = actions.filter(([id]) => !['alt', 'ctrl', 'shift', 'meta'].some(m => binds[id][m]))
     $('bindHint').textContent = bare.length
-      ? `While Path of Exile is in front these keys go to the app, not the game. ${bare.map(([, l]) => l).join(', ')} has no modifier, so the game loses that key then.`
-      : 'While Path of Exile is in front these keys go to the app, not the game. Every other key, Esc included, reaches the game.'
+      ? t('settings.bindsBare', { actions: bare.map(([, l]) => l()).join(', ') })
+      : t('settings.bindsHint')
     banners()
   }
   $('binds').onclick = e => {
@@ -1119,47 +1144,45 @@
   let version = ''
   // downloaded at launch while a panel showed: only a restart is left
   let updateKind = null   // 'ready' | 'available'
+  let updateNext = null
   function showUpdate(next) {
     if (!next) return
-    updateKind = 'ready'
-    $('updHead').textContent = 'Update ready'
+    updateKind = 'ready'; updateNext = next
+    $('updHead').textContent = t('update.ready')
     $('updText').textContent = `v${version} → v${next}`
-    $('update').textContent = 'Restart to update'
+    $('update').textContent = t('update.restart')
     $('update').disabled = false
     $('updBox').hidden = false
   }
   // found while the app runs: downloaded only when the player asks
   function showAvailable(next) {
     if (!next || updateKind === 'ready') return
-    updateKind = 'available'
-    $('updHead').textContent = 'New version'
-    $('updText').textContent = `v${next} is out (you have v${version})`
-    $('update').textContent = 'Update now'
+    updateKind = 'available'; updateNext = next
+    $('updHead').textContent = t('nav.newVersion')
+    $('updText').textContent = t('update.isOut', { next, version })
+    $('update').textContent = t('update.now')
     $('update').disabled = false
     $('updErr').textContent = ''
     $('updBox').hidden = false
   }
   $('update').onclick = async () => {
     if (updateKind === 'ready') return invoke('restart_to_update')
-    $('update').disabled = true; $('update').textContent = 'Downloading…'; $('updErr').textContent = ''
+    $('update').disabled = true; $('update').textContent = t('update.downloading', { version: updateNext }); $('updErr').textContent = ''
     try { await invoke('install_update') } catch (e) {
       $('updErr').textContent = String(e)
-      $('update').disabled = false; $('update').textContent = 'Try again'
+      $('update').disabled = false; $('update').textContent = t('update.tryAgain')
     }
   }
   listen('update_ready', e => showUpdate(e.payload))
   listen('update_available', e => showAvailable(e.payload))
-  listen('update_progress', e => {
-    const t = String(e.payload)
-    if (t.startsWith('The update failed')) { $('updErr').textContent = t; $('update').disabled = false; $('update').textContent = 'Try again' }
-    else { $('update').disabled = true; $('update').textContent = t }
-  })
+  listen('update_progress', e => { $('update').disabled = true; $('update').textContent = t('update.downloading', { version: e.payload }) })
+  listen('update_error', e => { $('updErr').textContent = String(e.payload); $('update').disabled = false; $('update').textContent = t('update.tryAgain') })
 
   // What's new: the changes since the version last run here, once per update
   async function whatsNew() {
     const entries = await invoke('whats_new')
     if (!entries.length) return
-    $('wnTitle').textContent = `What's new in v${entries[0].version}`
+    $('wnTitle').textContent = t('whatsnew.titleIn', { version: entries[0].version })
     $('wnBody').innerHTML = entries.map(e =>
       `${entries.length > 1 ? `<h3>v${esc(e.version)}</h3>` : ''}<ul>${e.changes.map(c => `<li>${esc(c)}</li>`).join('')}</ul>`).join('')
     $('whatsNew').showModal()

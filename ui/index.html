@@ -54,10 +54,12 @@
 </style>
 </head>
 <body>
-<div class="panel" id="panel"><p class="empty">Loading…</p></div>
+<div class="panel" id="panel"><p class="empty"></p></div>
+<script src="i18n.js"></script>
 <script src="minitree.js"></script>
 <script src="keys.js"></script>
-<script>
+<script type="module">
+  await I18n.ready
   const { invoke } = window.__TAURI__.core
   const { listen } = window.__TAURI__.event
   const esc = MiniTree.esc
@@ -72,46 +74,46 @@
     pause: '<svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2.5" y="2" width="2.5" height="8" rx=".5" fill="var(--refund)"/><rect x="7" y="2" width="2.5" height="8" rx=".5" fill="var(--refund)"/></svg>',
     warn: '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M6 1.2 11 10.4H1z" fill="none" stroke="var(--refund)" stroke-width="1.3" stroke-linejoin="round"/><path d="M6 4.6v2.8" stroke="var(--refund)" stroke-width="1.3" stroke-linecap="round"/><circle cx="6" cy="8.9" r=".7" fill="var(--refund)"/></svg>',
   }
-  const pointsTo = (where) => `Open POE Tracker from the menu bar / tray icon and go to <b>${where}</b>.`
+  const pointsTo = (where) => t('corner.goTo', { section: t(`section.${where}`) })
   function render(v) {
     const panel = document.getElementById('panel')
     const warn = permission.includes('NOT')
-      ? `<div class="banner">${icon.warn}<span>${esc(permission)}: the hotkey won't work. Allow POE Tracker in System Settings → Privacy &amp; Security → Input Monitoring.</span></div>`
+      ? `<div class="banner">${icon.warn}<span>${t('corner.noInputMonitoring')}</span></div>`
       : ''
     if (loadError) {
-      panel.innerHTML = `${warn}<p class="empty"><b>Couldn't load the build.</b> ${esc(loadError.replace(/\.?$/, "."))} Quit POE Tracker from the menu bar / tray icon and open it again.</p>`
+      panel.innerHTML = `${warn}<p class="empty">${t('corner.loadFailed', { why: esc(loadError.replace(/\.?$/, '.')) })}</p>`
       return
     }
     if (!v) {
-      panel.innerHTML = `${warn}<p class="empty"><b>No build yet.</b> ${pointsTo('Build')}</p>`
+      panel.innerHTML = `${warn}<p class="empty"><b>${t('corner.noBuild')}</b> ${pointsTo('build')}</p>`
       return
     }
     if (v.error) {
-      panel.innerHTML = `${warn}<p class="empty"><b>Can't draw ${esc(v.spec)}.</b> ${esc(v.error)} Pick another tree spec in the <b>Tree</b> section, or paste the build again in <b>Build</b>.</p>`
+      panel.innerHTML = `${warn}<p class="empty">${t('corner.cantDraw', { spec: esc(v.spec), why: esc(v.error) })}</p>`
       return
     }
     if (!v.total) {
-      panel.innerHTML = `${warn}<p class="empty"><b>${esc(v.spec)} has no points to show.</b> Pick another tree spec in the <b>Tree</b> section.</p>`
+      panel.innerHTML = `${warn}<p class="empty">${t('corner.noPoints', { spec: esc(v.spec) })}</p>`
       return
     }
     const sw = MiniTree.swatch
     const pending = (v.pending || []).length > 0
     const mark = (kind, text) => `<span>${sw(kind)}${text}</span>`
     const legend = v.next.length
-      ? `<div class="legend">${mark('next', `next ${v.next.length}`)}${mark('taken', 'taken')}${v.refunds.length ? mark('refund', 'refund') : ''}${pending ? mark('pending', 'pending refund') : ''}${mark('later', 'later')}</div>`
-      : `<span style="color:var(--alloc)">Spec complete${v.next_spec ? ` — next: ${esc(v.next_spec)}. Switch in the Tree section.` : ''}</span>`
-    const refunds = v.refunds.length ? `<span class="refund">${sw('refund')}Refund: ${v.refunds.map(esc).join(', ')}</span>` : ''
-    const pendingNote = v.pending_note ? `<span class="pending">${sw('pending')}Pending refund: ${esc(v.pending_note)}</span>` : ''
+      ? `<div class="legend">${mark('next', t('legend.next', { count: v.next.length }))}${mark('taken', t('legend.taken'))}${v.refunds.length ? mark('refund', t('legend.refund')) : ''}${pending ? mark('pending', t('legend.pending')) : ''}${mark('later', t('legend.later'))}</div>`
+      : `<span style="color:var(--alloc)">${v.next_spec ? t('corner.completeNext', { spec: esc(v.next_spec) }) : t('corner.complete')}</span>`
+    const refunds = v.refunds.length ? `<span class="refund">${sw('refund')}${t('corner.refunds', { nodes: v.refunds.map(esc).join(', ') })}</span>` : ''
+    const pendingNote = v.pending_note ? `<span class="pending">${sw('pending')}${t('corner.pendingRefund', { nodes: esc(v.pending_note) })}</span>` : ''
     const notes = v.notices.length ? `<span class="note">${v.notices.map(esc).join(' · ')}</span>` : ''
     const stopped = v.stopped ? `<div class="banner">${icon.pause}<span>${esc(v.stopped)}</span></div>` : ''
     const who = v.character ? `<b>${esc(v.character)}</b> · ` : ''
     const tree = MiniTree.draw(v, 392, 0.72, cam)
     panel.innerHTML = `
-      <div class="hd" title="${esc(v.spec)} · drag to move the panel"><h1>${esc(v.spec)}</h1><span>${who}${v.done} / ${v.total}<i class="zm">${zoomText()}</i></span></div>
+      <div class="hd" title="${t('corner.titleHint', { spec: esc(v.spec) })}"><h1>${esc(v.spec)}</h1><span>${who}${v.done} / ${v.total}<i class="zm">${zoomText()}</i></span></div>
       <div class="bar"><i style="width:${v.total ? 100 * v.done / v.total : 0}%"></i></div>
       ${stopped}${warn}
       <div class="stage${v.stopped ? ' stopped' : ''}">${tree}${v.asc ? MiniTree.inset(v.asc, 140, { pending: v.pending }) : ''}</div>
-      <div class="meta">${legend}${refunds}${pendingNote}${notes}<span class="keys">${hotkey} hide · scroll to zoom, drag to move · drag the title to move the panel</span></div>`
+      <div class="meta">${legend}${refunds}${pendingNote}${notes}<span class="keys">${t('corner.keys', { key: hotkey })}</span></div>`
   }
 
   const zoomText = () => cam.zoom > 1 ? ` · ×${cam.zoom.toFixed(1)}` : ''
@@ -142,11 +144,12 @@
   let loaded = false, loadError = ''
   const failed = why => { loaded = true; loadError = why; render(view) }
   invoke('panel_view').then(v => { loaded = true; loadError = ''; view = v; render(view) }, e => failed(String(e)))
-  setTimeout(() => { if (!loaded) failed('It is taking too long.') }, 8000)
+  setTimeout(() => { if (!loaded) failed(t('corner.tooLong')) }, 8000)
   listen('plan', e => { loaded = true; loadError = ''; view = e.payload; render(view) })
   const useBinds = b => { hotkey = KeyLabel.format(b.toggle); render(view) }
   invoke('key_binds').then(useBinds)
   listen('binds', e => useBinds(e.payload))
+  I18n.onChange(() => render(view))
   listen('zoom', e => { MiniTree.key(cam, e.payload); keepZoom(); redrawTree() })
   listen('pan', e => { MiniTree.pan(cam, e.payload); redrawTree() })
   MiniTree.attach(panel, cam, redrawTree, keepZoom)

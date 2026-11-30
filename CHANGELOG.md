@@ -3,6 +3,11 @@
 What changed in each version, as the app shows it once after updating. Newest first; each
 version is a `## x.y.z` heading followed by `- ` bullets written for players.
 
+## 0.15.0
+
+- The app now speaks **Português (Brasil)** and **Español** as well as English: the Main window, the in-game panels, the tray menu and the app's messages. It follows your computer's language; pick another under **Settings → Language**, and every window switches at once. The Leveling guide's steps and game names stay in English for now.
+- Playing with the game itself in Portuguese, Spanish, French, German, Russian, Thai or Korean? The app now reads your Character's level-ups there too, so it knows who is playing, switches loadouts by itself and keeps the Guide's level current.
+
 ## 0.14.1
 
 - Fixed: the Corner panel said “No build yet” after saving a loadout or taking a point, until the app was restarted.

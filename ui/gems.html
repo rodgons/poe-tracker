@@ -23,7 +23,11 @@
   .hd span .old { color: var(--refund); font-weight: 600; }
   .grp h2 { margin: 0 0 3px; font: 700 13.5px var(--body); color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .grp h2 small { font-weight: 400; color: var(--dim); }
-  .row { display: grid; grid-template-columns: 80px 1fr; gap: 4px; align-items: center; padding: 1px 0; }
+  /* one grid per group, so the state column fits its longest word in any Language and stays aligned */
+  .grp { display: grid; grid-template-columns: minmax(80px, max-content) minmax(0, 1fr); column-gap: 8px; align-items: center; }
+  .grp h2 { grid-column: 1 / -1; }
+  .row { display: contents; }
+  .row > * { padding: 1px 0; }
   .row .name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .row .name small { color: var(--dim); }
   .mark { display: inline-flex; align-items: center; gap: 4px; font: 700 12px var(--body); white-space: nowrap; }
@@ -42,11 +46,13 @@
 </style>
 </head>
 <body>
-<div class="panel" id="panel"><p class="note">Loading…</p></div>
+<div class="panel" id="panel"><p class="note"></p></div>
+<script src="i18n.js"></script>
 <script src="minitree.js"></script>
 <script src="keys.js"></script>
 <script src="icons.js"></script>
-<script>
+<script type="module">
+  await I18n.ready
   const { invoke } = window.__TAURI__.core
   const { listen } = window.__TAURI__.event
   const esc = MiniTree.esc
@@ -54,30 +60,30 @@
   let hotkey = KeyLabel.format({ code: 'KeyG', alt: true })
   let view = null
 
-  const marks = { missing: ['plus', 'Missing'], unlinked: ['unlink', 'Unlinked'], remove: ['minus', 'Remove'], had: ['check', ''] }
-  const mark = st => `<span class="mark ${st}">${Icons.icon(marks[st][0])}${marks[st][1]}</span>`
+  const marks = { missing: 'plus', unlinked: 'unlink', remove: 'minus', had: 'check' }
+  const mark = st => `<span class="mark ${st}">${Icons.icon(marks[st])}${st === 'had' ? '' : t(`gemState.${st}`)}</span>`
   const ago = secs => {
     const m = Math.floor((Date.now() / 1000 - secs) / 60)
-    return m < 1 ? 'just now' : m === 1 ? '1 min ago' : m < 60 ? `${m} min ago` : `${Math.floor(m / 60)} h ago`
+    return m < 1 ? t('time.justNow') : m < 60 ? t('time.minAgo', { count: m }) : t('time.hoursAgo', { count: Math.floor(m / 60) })
   }
   const stale = v => v.as_of && Date.now() / 1000 - v.as_of > 600
 
   function render() {
     const v = view
-    const keys = `<span class="keys">${esc(hotkey)} or Esc hides · drag the title to move</span>`
+    const keys = `<span class="keys">${t('gempanel.keys', { key: esc(hotkey) })}</span>`
     if (!v) {
-      panel.innerHTML = `<p class="note"><b>No build yet.</b> Open POE Tracker from the menu bar / tray icon and go to <b>Build</b>.</p>${keys}`
+      panel.innerHTML = `<p class="note"><b>${t('corner.noBuild')}</b> ${t('corner.goTo', { section: t('section.build') })}</p>${keys}`
       return
     }
     const c = v.comparison
     const left = c ? c.counts.missing + c.counts.unlinked + c.counts.remove : 0
-    const title = v.skill_set != null ? v.skill_sets[v.skill_set] : 'Gems'
-    const when = v.busy ? 'importing…' : v.as_of ? `<em class="${stale(v) ? 'old' : ''}" style="font-style:normal">as of ${ago(v.as_of)}</em>` : ''
-    const head = `<div class="hd" title="${esc(title)} · drag to move the panel"><h1>${esc(title)}</h1>
-      <span><b style="font-weight:500">${c ? (left ? `${left} to sort out` : 'all set') : ''}</b>${when}</span></div>`
+    const title = v.skill_set != null ? v.skill_sets[v.skill_set] : t('section.gems')
+    const when = v.busy ? t('gems.importingShort') : v.as_of ? `<em class="${stale(v) ? 'old' : ''}" style="font-style:normal">${t('gems.asOf', { when: ago(v.as_of) })}</em>` : ''
+    const head = `<div class="hd" title="${t('corner.titleHint', { spec: esc(title) })}"><h1>${esc(title)}</h1>
+      <span><b style="font-weight:500">${c ? (left ? t('gems.toSortOut', { count: left }) : t('gems.allSet')) : ''}</b>${when}</span></div>`
     const parts = []
     if (v.notice) parts.push(`<p class="note">${esc(v.notice)}</p>`)
-    if (c && !left) parts.push(`<p class="ok">${mark('had')} All gems match</p>`)
+    if (c && !left) parts.push(`<p class="ok">${mark('had')} ${t('gems.allMatch')}</p>`)
     if (c && left) {
       for (const g of c.groups) {
         const todo = g.gems.filter(r => r.status === 'missing' || r.status === 'unlinked')
@@ -86,11 +92,11 @@
           `<div class="row">${mark(r.status)}<span class="name">${esc(r.name)}</span></div>`).join('')}</div>`)
       }
       if (c.remove.length) {
-        parts.push(`<div class="grp"><h2>Remove</h2>${c.remove.map(x =>
+        parts.push(`<div class="grp"><h2>${t('gemState.remove')}</h2>${c.remove.map(x =>
           `<div class="row">${mark('remove')}<span class="name">${esc(x.name)} <small>· ${esc(x.slot)}</small></span></div>`).join('')}</div>`)
       }
     }
-    if (!c && !v.notice) parts.push(`<p class="note">${v.busy ? 'Importing your gems…' : 'Your gems haven\'t been imported yet.'}</p>`)
+    if (!c && !v.notice) parts.push(`<p class="note">${v.busy ? t('gems.importing') : t('gems.notImported')}</p>`)
     panel.classList.toggle('stale', !!stale(v))
     panel.innerHTML = head + parts.join('') + keys
   }
@@ -101,6 +107,7 @@
   const useBinds = b => { if (b.gem_toggle) hotkey = KeyLabel.format(b.gem_toggle); render() }
   invoke('key_binds').then(useBinds)
   listen('binds', e => useBinds(e.payload))
+  I18n.onChange(render)
   setInterval(() => { if (view?.as_of) render() }, 30000)
 
   // the window follows the panel's height (plus its 8px margins)

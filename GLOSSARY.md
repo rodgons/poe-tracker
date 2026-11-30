@@ -57,6 +57,9 @@ _Avoid_: Town trip, town stop
 **Level target**: The level a Guide step advises the Character to have reached by that point (e.g. 12 before killing Merveil, fractions allowed), shown against the Character's current level as behind, on target or ahead. Advice only; it never holds back the Leveling guide.
 _Avoid_: Recommended level, level check
 
+**Language**: The language the app shows its own text in (the Main window, the in-game panels, the tray menu and its messages). It follows the computer's language unless the player picks one in Settings. Distinct from the language the game client runs in, which the player sets in the game; the app reads the Client log in either way.
+_Avoid_: Locale, translation
+
 **Optional**: A mark on a thing to do within a Guide step that the player may skip (e.g. a strongbox worth opening). A step is never Optional as a whole, since it ends by entering an area.
 _Avoid_: Side content, extra
 

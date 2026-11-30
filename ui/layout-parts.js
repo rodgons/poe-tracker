@@ -65,9 +65,9 @@ window.LayoutParts = (() => {
     return `<span class="g-dir" style="transform:rotate(${deg - 90}deg)" role="img" aria-label="${Math.round(deg)}°">➜</span>`
   }
 
-  const label = (m, L) => m.kind === 'entrance' ? '<span class="l-start">○</span> start'
-    : m.kind === 'waypoint' ? '<span class="l-wp">□</span> Waypoint'
-    : m.kind === 'exit' ? `<span class="g-enter">▲ ${esc(L.exit_name || 'exit')}</span>`
+  const label = (m, L) => m.kind === 'entrance' ? `<span class="l-start">○</span> ${t('layout.start')}`
+    : m.kind === 'waypoint' ? `<span class="l-wp">□</span> ${t('layout.waypoint')}`
+    : m.kind === 'exit' ? `<span class="g-enter">▲ ${L.exit_name ? esc(L.exit_name) : t('layout.exit')}</span>`
     : `<span class="l-obj">◆</span> ${esc(m.name)}`
 
   // where the player arrives on a start picture (or on a layout offered as a choice)
@@ -104,7 +104,7 @@ window.LayoutParts = (() => {
         else out += `<rect class="l-m-obj${dim}" x="${x - r * .8}" y="${y - r * .8}" width="${r * 1.6}" height="${r * 1.6}" transform="rotate(45 ${x} ${y})"/>`
       }
     }
-    return `<svg class="l-svg" width="${size}" height="${size}" viewBox="${vb.join(' ')}" style="--u:${u}" role="img" aria-label="Zone layout drawing">${out}</svg>`
+    return `<svg class="l-svg" width="${size}" height="${size}" viewBox="${vb.join(' ')}" style="--u:${u}" role="img" aria-label="${t('layout.drawing')}">${out}</svg>`
   }
 
   function section(L) {
@@ -113,20 +113,20 @@ window.LayoutParts = (() => {
     let node = L.pick ? find(L.nodes, L.pick) : L.nodes.length === 1 ? L.nodes[0] : null
     // a pick with only one answer needs no click
     while (node && node.children && node.children.length === 1) node = node.children[0]
-    const back = L.pick && !single ? '<button class="l-link" data-lpick="">change</button>' : ''
+    const back = L.pick && !single ? `<button class="l-link" data-lpick="">${t('layout.change')}</button>` : ''
     if (!node || node.children) {
       const choices = node ? node.children : L.nodes
-      const thumbs = choices.map((c, i) => `<button class="l-thumb" data-lpick="${esc(c.id)}" aria-label="Layout ${i + 1}" title="This one matches my minimap"><span class="l-n">${i + 1}</span>${svg(c, 110, null, L, true)}</button>`).join('')
-      const hint = node ? 'Now, which matches your minimap?' : 'Which matches your minimap where you came in? Look for the green lines.'
-      return `<div class="l-pick"><div class="l-hint">${hint} <span class="l-key"><i class="l-here">●</i> you <i class="l-green">━</i> look for this <i class="l-white">━</i> walls</span>${back ? ' ' + back : ''}</div><div class="l-thumbs">${thumbs}</div></div>`
+      const thumbs = choices.map((c, i) => `<button class="l-thumb" data-lpick="${esc(c.id)}" aria-label="${t('layout.n', { n: i + 1 })}" title="${t('layout.matches')}"><span class="l-n">${i + 1}</span>${svg(c, 110, null, L, true)}</button>`).join('')
+      const hint = t(node ? 'layout.pickNext' : 'layout.pickFirst')
+      return `<div class="l-pick"><div class="l-hint">${hint} <span class="l-key"><i class="l-here">●</i> ${t('layout.key.you')} <i class="l-green">━</i> ${t('layout.key.look')} <i class="l-white">━</i> ${t('layout.key.walls')}</span>${back ? ' ' + back : ''}</div><div class="l-thumbs">${thumbs}</div></div>`
     }
     const d = directions(L, node)
-    if (!d) return `<div class="l-row"><span class="l-hint">No start marked on this layout.</span>${back}</div>`
+    if (!d) return `<div class="l-row"><span class="l-hint">${t('layout.noStart')}</span>${back}</div>`
     const legs = [`<span>${label(d.start, L)}</span>`]
     for (let i = 1; i < d.path.length; i++) legs.push(`<span class="l-sep">${arrow(d.path[i - 1].at, d.path[i].at)}</span><span>${label(d.path[i], L)}</span>`)
-    const mini = `<button class="l-mini" data-lmap aria-expanded="${open}" title="${open ? 'Hide' : 'Show'} the large drawing">${svg(node, 70, d, L)}</button>`
+    const mini = `<button class="l-mini" data-lmap aria-expanded="${open}" title="${t(open ? 'layout.hideBig' : 'layout.showBig')}">${svg(node, 70, d, L)}</button>`
     return `<div class="l-row"><div class="l-legs">${legs.join('')}</div><span class="l-fill"></span>${mini}${back}</div>`
-      + (open ? `<div class="l-big">${svg(node, 320, d, L)}<div class="l-legend"><span><i class="l-start">○</i> you came in</span><span><i class="l-wp">□</i> waypoint</span><span><i class="l-obj">◆</i> objective</span><span><i class="g-enter">▲</i> exit</span><span><i class="g-enter">┅</i> Directions</span></div></div>` : '')
+      + (open ? `<div class="l-big">${svg(node, 320, d, L)}<div class="l-legend"><span><i class="l-start">○</i> ${t('layout.legend.in')}</span><span><i class="l-wp">□</i> ${t('layout.legend.waypoint')}</span><span><i class="l-obj">◆</i> ${t('layout.legend.objective')}</span><span><i class="g-enter">▲</i> ${t('layout.exit')}</span><span><i class="g-enter">┅</i> ${t('layout.legend.directions')}</span></div></div>` : '')
   }
 
   // clicks: a start picture picks it, "change" goes back to the first pick, the small drawing opens the large one

@@ -6,9 +6,17 @@ on:
     tags: ['v*']
 
 jobs:
+  # The translations against English (scripts/check_locales.py): a broken locale stops the release
+  locales:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: python3 -I scripts/check_locales.py
+
   # Makes the release once, before the platform builds: when each build made its own,
   # two finishing together made two releases on one tag and the third build failed.
   release:
+    needs: locales
     runs-on: ubuntu-latest
     permissions:
       contents: write
