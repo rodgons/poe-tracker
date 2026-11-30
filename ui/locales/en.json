@@ -48,6 +48,8 @@
   "guide.level.on": "Level {level}: on target",
   "guide.level.ahead": "Level {level}: ahead",
   "guide.optional": "Optional",
+  "guide.points": {"one": "{count} passive point", "other": "{count} passive points"},
+  "guide.respec": "respec points",
   "guide.townVisit": "Town visit {n}",
   "guide.take": "Take {gem}",
   "guide.buy": "Buy {gem}",

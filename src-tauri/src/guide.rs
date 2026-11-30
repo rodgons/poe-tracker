@@ -55,6 +55,12 @@ struct Quest {
     name: String,
     /// in the game's order, which decides the gem a hand-in gives
     offers: Vec<(String, Offer)>,
+    /// "skill" (a Book of Skill: passive points) or "regrets" (a Book of Regrets: respec points)
+    #[serde(default)]
+    book: Option<String>,
+    /// passive points a hand-in gives without a Book of Skill (killing all bandits: 2)
+    #[serde(default)]
+    points: u8,
 }
 
 #[derive(Deserialize)]
@@ -136,6 +142,10 @@ pub struct Line {
     pub gems: Vec<GemPick>,
     /// the player may skip it
     pub optional: bool,
+    /// passive points from this line's quest hand-ins
+    pub points: u8,
+    /// a hand-in on this line gives respec points
+    pub respec: bool,
     /// the quests handed in on this line, with the reward offers they count
     #[serde(skip)]
     quests: Vec<(String, Vec<String>)>,
@@ -251,7 +261,7 @@ pub fn steps(route: &Route, options: &Options) -> Vec<Step> {
             RawPart::Fragment(f) if f[0] == "enter" => f.get(1).cloned(),
             _ => None,
         });
-        let quests = raw
+        let quests: Vec<(String, Vec<String>)> = raw
             .parts
             .iter()
             .filter_map(|p| match p {
@@ -259,12 +269,22 @@ pub fn steps(route: &Route, options: &Options) -> Vec<Step> {
                 _ => None,
             })
             .collect();
+        // a quest's book comes with its main hand-in, not a second offer (Queen of the Sands' Bottled Storm)
+        let books: Vec<&Quest> = quests
+            .iter()
+            .filter(|(id, chosen)| chosen.is_empty() || chosen.contains(id))
+            .filter_map(|(id, _)| route.quests.get(id))
+            .collect();
+        let points = books.iter().map(|q| q.points + u8::from(q.book.as_deref() == Some("skill"))).sum();
+        let respec = books.iter().any(|q| q.book.as_deref() == Some("regrets"));
         let optional = |p: &RawPart| matches!(p, RawPart::Fragment(f) if f[0] == "optional");
         lines.push(Line {
             parts: raw.parts.iter().filter(|p| !optional(p)).map(|p| part(route, p)).collect(),
             subs: raw.subs.iter().map(|s| s.iter().map(|p| part(route, p)).collect()).collect(),
             gems: Vec::new(),
             optional: raw.parts.iter().any(optional),
+            points,
+            respec,
             quests,
         });
         if let Some(to) = enters {
@@ -495,6 +515,19 @@ mod tests {
         let oak = text(Options { bandit: Bandit::Oak });
         assert_ne!(kill, oak);
         assert!(kill.contains("Oak") && kill.contains("Kraityn") && kill.contains("Alira"));
+    }
+
+    #[test]
+    fn hand_ins_name_their_passive_and_respec_points() {
+        let all = steps(route(), &Options::default());
+        let lines: Vec<&Line> = all.iter().flat_map(|s| &s.lines).collect();
+        let line = |text: &str| *lines.iter().find(|l| l.parts.iter().any(|p| p.text == text)).unwrap_or_else(|| panic!("{text}"));
+        assert_eq!(line("The Cloven One").points, 1);
+        assert!(line("Fallen from Grace").respec && line("Fallen from Grace").points == 0);
+        // one per Book of Skill (22) and 2 for killing all bandits: the game's 24
+        assert_eq!(lines.iter().map(|l| l.points as u32).sum::<u32>(), 24);
+        let helped = steps(route(), &Options { bandit: Bandit::Oak });
+        assert_eq!(helped.iter().flat_map(|s| &s.lines).map(|l| l.points as u32).sum::<u32>(), 22);
     }
 
     fn plan(class: &str, names: &[&str]) -> GemPlan {

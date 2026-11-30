@@ -48,6 +48,8 @@
   "guide.level.on": "Nível {level}: no alvo",
   "guide.level.ahead": "Nível {level}: adiantado",
   "guide.optional": "Opcional",
+  "guide.points": {"one": "{count} ponto passivo", "other": "{count} pontos passivos"},
+  "guide.respec": "pontos de reespecialização",
   "guide.townVisit": "Visita à vila {n}",
   "guide.take": "Pegue {gem}",
   "guide.buy": "Compre {gem}",

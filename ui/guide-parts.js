@@ -25,6 +25,9 @@ window.GuideParts = (() => {
   const line = (parts, level) => parts.map(p => part(p, level)).join('')
   // the tag before an Optional line, which the pages also dim
   const optional = l => l.optional ? `<span class="g-opt">${t('guide.optional')}</span> ` : ''
+  // what a quest hand-in on the line gives the Character: passive points, respec points
+  const reward = l => (l.points ? ` <span class="g-reward">${t('guide.points', { count: l.points })}</span>` : '')
+    + (l.respec ? ` <span class="g-reward respec">${t('guide.respec')}</span>` : '')
   // the heading of a step spent in town
   const town = s => s.town_visit ? `<div class="g-town">${t('guide.townVisit', { n: s.town_visit })}</div>` : ''
   // the Build's gems at a quest hand-in: ★ take as the reward, $ buy from the NPC.
@@ -69,6 +72,10 @@ window.GuideParts = (() => {
     .g-level i { font-style: normal; margin-right: 4px; }
     .g-level.on, .g-level.ahead { color: var(--ok); }
     .g-level.behind { color: var(--refund); }
+    .g-reward { font: 600 .82em var(--body); white-space: nowrap; color: var(--ok); }
+    .g-reward::before { content: '+ '; }
+    .g-reward.respec { color: var(--plan); }
+    .g-reward.respec::before { content: '↺ '; }
     .g-opt { font: 600 .78em var(--body); letter-spacing: .04em; text-transform: uppercase; color: var(--plan);
       border: 1px solid currentColor; border-radius: 4px; padding: 0 4px; vertical-align: .08em; }
     .g-optional { opacity: .7; }
@@ -93,5 +100,5 @@ window.GuideParts = (() => {
       if (el && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.stopPropagation(); copy(el) }
     }, true)
   }
-  return { esc, line, optional, town, gems, exp, css, copyOnClick }
+  return { esc, line, optional, reward, town, gems, exp, css, copyOnClick }
 })()

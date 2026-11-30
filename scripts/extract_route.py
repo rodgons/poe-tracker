@@ -25,6 +25,7 @@ quests = json.loads((data / 'json' / 'quests.json').read_text())
 gems = json.loads((data / 'json' / 'gems.json').read_text())
 ours = Path(__file__).resolve().parent.parent / 'src-tauri' / 'data' / 'routes'
 CYCLON = 'https://www.definitivguide.com/docs/PoE1/'
+REGRETS = {'a1q8', 'a6q4', 'a9q4', 'a10q4'}
 
 FRAGMENT = re.compile(r'( *#.*)|([^{#]+)|\{(.+?)\}')
 
@@ -107,6 +108,13 @@ for qid, q in quests.items():
         offers.append([oid, {'npc': o.get('quest_npc', ''), 'take': take, 'buy': buy}])
     # a list: which gem a hand-in gives depends on the offers' order
     slim_quests[qid] = {'name': q['name'], 'offers': offers}
+    # a Book-<quest> quest item is a Book of Skill (passive points) or a Book of Regrets
+    # (respec points); the game names them, exile-leveling doesn't, so REGRETS is taken from
+    # the game's base items (RePoE). 22 Books of Skill, one point each, plus 2 for the bandits = 24.
+    if any('/Book-' in i for o in q['reward_offers'].values() for i in o.get('quest', {})):
+        slim_quests[qid]['book'] = 'regrets' if qid in REGRETS else 'skill'
+# killing all three bandits: Eramir gives 2 passive points, with no book to show for it
+slim_quests['a2q7']['points'] = 2
 
 process = (repo / 'web' / 'src' / 'state' / 'pob' / 'process.ts').read_text()
 remap_block = process[process.index('GEM_ID_REMAP'):]
