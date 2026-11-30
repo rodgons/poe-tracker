@@ -26,6 +26,7 @@
   "corner.complete": "Versão da árvore completa",
   "corner.completeNext": "Versão da árvore completa — próxima: {spec}. Troque na seção Árvore.",
   "corner.refunds": "Restituir: {nodes}",
+  "corner.masteryPick": "{mastery}: escolha “{effect}”",
   "corner.pendingRefund": "Restituição pendente: {nodes}",
   "corner.titleHint": "{spec} · arraste para mover o painel",
   "corner.keys": "{key} esconde · role para dar zoom, arraste para mover · arraste o título para mover o painel",
