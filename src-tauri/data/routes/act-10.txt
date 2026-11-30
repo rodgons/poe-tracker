@@ -41,6 +41,7 @@ Complete {trial}
 {waypoint} to the Ravaged Square ➞ {enter|2_10_5} #The Canals
 #notes Act 10/Canals
 ➞ {enter|2_10_6} #The Feeding Trough
+    #sub Follow the zone and go {dir|0} whenever you can
 #notes Act 10/Feeding Through
 Talk to {generic|Sin}
 ➞ {arena|Altar of Hunger}, kill {kill|Kitava, the Insatiable}

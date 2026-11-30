@@ -15,6 +15,7 @@ Hand in {quest|a4q2} #Breaking the Seal
 ➞ {enter|1_4_3_1} #The Mines Level 1
 #notes Act 4/Mines
 ➞ {enter|1_4_3_2} #The Mines Level 2
+    #sub Go {dir|315} whenever you can
 #notes Act 4/Mines 2
 Free {quest_text|Deshret}
 ➞ {enter|1_4_3_3} #The Crystal Veins
@@ -27,6 +28,7 @@ Hand in {quest|a4q6} #An Indomitable Spirit
 {waypoint} to the Crystal Veins ➞ {enter|1_4_5_1} #Daresso's Dream
 #notes Act 4/Daressos Dream
 ➞ {enter|1_4_5_2} #The Grand Arena
+    #sub Go {dir|90} whenever you can, {dir|180} when blocked; the exit is usually at the north end of the east edge
 #notes Act 4/Grand Arena
 ➞ {arena|The Ring of Blades}, kill {kill|Daresso, King of Swords}, take {quest_text|The Eye of Desire}
     #sub Go {dir|225} follow the exits keeping {dir|270}
@@ -35,6 +37,7 @@ Hand in {quest|a4q6} #An Indomitable Spirit
 {waypoint} to the Crystal Veins ➞ {enter|1_4_4_1} #Kaom's Dream
 #notes Act 4/Kaoms Dream
 ➞ {enter|1_4_4_3} #Kaom's Stronghold
+    #sub One S-shaped path; a movement skill can skip the lava falls
     #sub Go {dir|45}
     #sub Follow Bridges
 #notes Act 4/Kaoms Stronghold
@@ -46,6 +49,7 @@ Hand in {quest|a4q6} #An Indomitable Spirit
 Talk to {generic|Lady Dialla} ➞ {enter|1_4_6_1} #The Belly of the Beast Level 1
 #notes Act 4/Belly of the Beast
 ➞ {enter|1_4_6_2} #The Belly of the Beast Level 2
+    #sub Go {dir|270} if you can, else {dir|0}, else {dir|90}; at a dead end, turn back and repeat
 #notes Act 4/Belly of the Beast 2
 ➞ {arena|The Bowels of the Beast}, kill {kill|Piety, the Abomination}
 Talk to {generic|Piety} ➞ {enter|1_4_6_3} #The Harvest

@@ -27,23 +27,34 @@ Get {waypoint_get}
 #notes Act 6/Twilight Strand
 Kill {kill|Everything}
     #sub The countdown from Lilly shows where the last ones are
+    #sub Sweep east to west and back rather than following the edge
 {logout} ➞ {enter|2_6_town} #Lioneye's Watch
 Hand in {quest|a6q4} #Fallen from Grace
 {optional}Hand in {quest|a6q5} #Bestel's Epic
+Next: the Lower Prison's {trial}, then {kill|Shavronne the Returned} & {kill|Reassembled Brutus} on top of Shavronne's Tower, {kill|Abberath, the Cloven One} in the Prisoner's Gate and {kill|Ryslatha, the Puppet Mistress} in the Wetlands
 {waypoint} ➞ {enter|2_6_6} #The Ridge
 #notes Act 6/Ridge
 ➞ {enter|2_6_7_1} #The Lower Prison
+    #sub Follow the right wall, ignoring side passages north and south
+    #sub Spiked wheels along the way mean you're on the right path
 #notes Act 6/Lower Prison
+Get {waypoint_get}
 Complete {trial}
+    #sub Follow the right wall from the {waypoint}; check the east corner first
 ➞ {enter|2_6_7_2} #Shavronne's Tower
+    #sub Back to the exit, or keep following the right wall if you haven't seen it
 #notes Act 6/Shavronne's Tower
+Climb the floors to the roof
+    #sub Follow the left wall on each floor; the exits are {dir|315} or {dir|45}
+    #sub On the last floor, a walkway leads to the ladder
 ➞ {arena|Prison Rooftop}, kill {kill|Shavronne the Returned} & {kill|Reassembled Brutus}
 ➞ {arena|The Warden's Chambers} ➞ {enter|2_6_8} #Prisoner's Gate
 #notes Act 6/Prisoner's Gate
 ➞ {arena|Valley of the Fire Drinker}, kill {kill|Abberath, the Cloven One}
-    #sub Go down the ledge next to the road
+    #sub Go down the ledge next to the road into the side area
+    #sub The arena is on its upper part; look left of the passage first, then right
 ➞ {enter|2_6_9} #The Western Forest
-    #sub Follow the road
+    #sub Back to the road and follow it
 #notes Act 6/Western Forest
 ➞ {enter|2_6_10} #The Riverways
     #sub Follow the road
@@ -67,6 +78,8 @@ Hand in {quest|a6q6} #The Puppet Mistress
     #sub Go {dir|135}
 #notes Act 6/Southern Forest
 ➞ {enter|2_6_13} #The Cavern of Anger
+    #sub Go {dir|90} to the big wall, then {dir|135} along the mountainside; skip the first passage north
+    #sub The entrance is in the {dir|135} corner
 #notes Act 6/Cavern of Anger
 Take {quest_text|The Black Flag}
     #sub A good zone to clear for experience
