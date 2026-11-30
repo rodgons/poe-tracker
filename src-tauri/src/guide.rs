@@ -334,10 +334,13 @@ pub fn pick_gems(route: &Route, steps: &mut [Step], plan: &GemPlan) {
     }
 }
 
-/// The area levels around the Character's `level` that give full experience.
-pub fn full_exp(level: u32) -> (u32, u32) {
-    let margin = 3 + level / 16;
-    (level.saturating_sub(margin).max(1), level + margin)
+/// The Character levels that get full experience in an area of `area_level`: those within
+/// 3 + level/16 of it. The margin grows with the Character's level, so the band is unbroken.
+pub fn full_exp_levels(area_level: u32) -> (u32, u32) {
+    let ok = |level: u32| level.abs_diff(area_level) <= 3 + level / 16;
+    let lo = (1..=100).find(|&l| ok(l)).unwrap_or(1);
+    let hi = (lo..=100).take_while(|&l| ok(l)).last().unwrap_or(lo);
+    (lo, hi)
 }
 
 impl Route {
@@ -553,11 +556,11 @@ mod tests {
     }
 
     #[test]
-    fn full_experience_widens_with_level() {
-        assert_eq!(full_exp(1), (1, 4));
-        assert_eq!(full_exp(10), (7, 13));
-        assert_eq!(full_exp(32), (27, 37));
-        assert_eq!(full_exp(68), (61, 75));
+    fn full_experience_levels_widen_with_level() {
+        assert_eq!(full_exp_levels(1), (1, 4));
+        assert_eq!(full_exp_levels(10), (7, 13));
+        assert_eq!(full_exp_levels(32), (28, 37));
+        assert_eq!(full_exp_levels(68), (62, 75));
     }
 
     fn mini() -> Vec<Step> {

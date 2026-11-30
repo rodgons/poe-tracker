@@ -31,14 +31,16 @@ window.GuideParts = (() => {
   // The name copies for the game's search; ✓ when the Character already has it socketed.
   const gem = g => `<span class="g-gem ${g.buy ? 'buy' : 'take'}${g.socketed ? ' have' : ''}"><i aria-hidden="true">${g.buy ? '$' : '★'}</i>${t(g.buy ? 'guide.buy' : 'guide.take', { gem: `<span class="gcopy" role="button" tabindex="0" data-copy="${esc(g.name)}" title="${t('guide.clickToCopy')}">${esc(g.name)}</span>` })} <small>${esc(g.npc)}</small>${g.socketed ? ` <b title="${t('guide.socketed')}">✓</b>` : ''}</span>`
   const gems = list => list.length ? `<div class="g-gems">${list.map(gem).join('')}</div>` : ''
-  // full experience in area levels L ± (3 + L/16): the area's place in that band
+  // the Character levels that get full experience in this area (within 3 + level/16 of it),
+  // and where the Character's level sits: under it, in it or over it
   function exp(v) {
-    if (v.area_level == null || !v.full_exp) return ''
-    const [lo, hi] = v.full_exp, a = v.area_level
-    const title = t('guide.exp.title', { level: v.level, lo, hi })
-    if (a < lo) return `<span class="g-exp off" title="${title}">▼ ${t('guide.exp.low', { count: lo - a, area: a })}</span>`
-    if (a > hi) return `<span class="g-exp off" title="${title}">▲ ${t('guide.exp.high', { count: a - hi, area: a })}</span>`
-    return `<span class="g-exp" title="${title}">● ${lo} | ${a} | ${hi}</span>`
+    if (v.area_level == null || !v.exp_levels) return ''
+    const [lo, hi] = v.exp_levels, L = v.level
+    const title = t('guide.exp.title', { area: v.area_level, lo, hi })
+    if (L == null) return `<span class="g-exp unknown" title="${title}">${t('guide.exp.ok', { lo, hi })}</span>`
+    if (L < lo) return `<span class="g-exp off" title="${title}">▼ ${t('guide.exp.under', { count: lo - L, lo })}</span>`
+    if (L > hi) return `<span class="g-exp off" title="${title}">▲ ${t('guide.exp.over', { count: L - hi, hi })}</span>`
+    return `<span class="g-exp" title="${title}">● ${t('guide.exp.ok', { lo, hi })}</span>`
   }
   // the shared look of the fragments, in each page's own tokens
   const css = `
@@ -62,6 +64,7 @@ window.GuideParts = (() => {
     .g-copied { margin-left: 6px; font: 600 12px var(--body); color: var(--alloc); }
     .g-exp { font: 600 12.5px var(--body); font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--ok); }
     .g-exp.off { color: var(--refund); }
+    .g-exp.unknown { color: inherit; opacity: .8; }
     .g-level { font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
     .g-level i { font-style: normal; margin-right: 4px; }
     .g-level.on, .g-level.ahead { color: var(--ok); }
