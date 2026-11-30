@@ -202,6 +202,23 @@ pub struct Step {
     pub town_visit: Option<u32>,
 }
 
+/// A part, and after a quest hand-in, who to hand it to ("to Bestel"), from the offers the
+/// line counts. Quests with no reward offer (Corpus Malachus) name nobody.
+fn with_npc(route: &Route, raw: &RawPart) -> Vec<Part> {
+    let mut out = vec![part(route, raw)];
+    if let RawPart::Fragment(f) = raw {
+        if let (Some("quest"), Some(quest)) = (f.first().map(String::as_str), f.get(1).and_then(|id| route.quests.get(id))) {
+            let chosen = &f[2..];
+            let npc = quest.offers.iter().filter(|(id, _)| chosen.is_empty() || chosen.contains(id)).map(|(_, o)| &o.npc).find(|n| !n.is_empty());
+            if let Some(npc) = npc {
+                out.push(Part { kind: "text".into(), text: " to ".into() });
+                out.push(Part { kind: "npc".into(), text: npc.clone() });
+            }
+        }
+    }
+    out
+}
+
 fn part(route: &Route, raw: &RawPart) -> Part {
     let area = |id: &str| route.areas.get(id).map_or_else(|| id.to_string(), |a| a.name.clone());
     let (kind, text) = match raw {
@@ -279,7 +296,7 @@ pub fn steps(route: &Route, options: &Options) -> Vec<Step> {
         let respec = books.iter().any(|q| q.book.as_deref() == Some("regrets"));
         let optional = |p: &RawPart| matches!(p, RawPart::Fragment(f) if f[0] == "optional");
         lines.push(Line {
-            parts: raw.parts.iter().filter(|p| !optional(p)).map(|p| part(route, p)).collect(),
+            parts: raw.parts.iter().filter(|p| !optional(p)).flat_map(|p| with_npc(route, p)).collect(),
             subs: raw.subs.iter().map(|s| s.iter().map(|p| part(route, p)).collect()).collect(),
             gems: Vec::new(),
             optional: raw.parts.iter().any(optional),
@@ -523,6 +540,9 @@ mod tests {
         let lines: Vec<&Line> = all.iter().flat_map(|s| &s.lines).collect();
         let line = |text: &str| *lines.iter().find(|l| l.parts.iter().any(|p| p.text == text)).unwrap_or_else(|| panic!("{text}"));
         assert_eq!(line("The Cloven One").points, 1);
+        let npc = |l: &Line| l.parts.iter().find(|p| p.kind == "npc").map(|p| p.text.clone());
+        assert_eq!(npc(line("The Cloven One")).as_deref(), Some("Bestel"));
+        assert_eq!(npc(line("Corpus Malachus")), None);
         assert!(line("Fallen from Grace").respec && line("Fallen from Grace").points == 0);
         // one per Book of Skill (22) and 2 for killing all bandits: the game's 24
         assert_eq!(lines.iter().map(|l| l.points as u32).sum::<u32>(), 24);

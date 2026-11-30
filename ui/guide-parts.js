@@ -51,6 +51,7 @@ window.GuideParts = (() => {
     .g-enter { color: var(--alloc); font-weight: 600; }
     .g-quest { color: var(--next); font-weight: 600; }
     .g-waypoint, .g-waypoint_get, .g-logout, .g-portal, .g-trial, .g-ascend, .g-crafting, .g-area { font-weight: 600; }
+    .g-npc { font-weight: 600; }
     .g-quest_text, .g-generic, .g-arena { color: var(--item); font-style: italic; }
     .g-dir { display: inline-block; color: var(--alloc); }
     .g-new { font-weight: 700; margin-left: -1px; }
