@@ -33,7 +33,7 @@ const MiniTree = (() => {
   /** SVG for view `v`, `width` CSS pixels wide with height = width × `ratio`. Options: `cls` the SVG's
    *  class (the mouse only zooms and drags 'minitree'), `all` frames every node rather than the spec's,
    *  `names` false draws the numbers without names, `size` scales the nodes, `label` for screen readers. */
-  function draw(v, width, ratio, cam, { cls = 'minitree', all = false, names: named = true, size = 1, label = 'Passive tree' } = {}) {
+  function draw(v, width, ratio, cam, { cls = 'minitree', all = false, names: named = true, size = 1, label = t('tree.passiveTree') } = {}) {
     const by = Object.fromEntries(v.nodes.map(n => [n.id, n]))
     const mine = all ? v.nodes : v.nodes.filter(n => n.s !== 'other'), pad = 160
     // nothing to frame (an empty spec): an empty stage, not a NaN viewBox
@@ -118,8 +118,8 @@ const MiniTree = (() => {
   function inset(a, width, { names = false, pending = [] } = {}) {
     const [x0, y0, x1, y1] = a.bounds
     const ratio = Math.min(1.2, Math.max(.6, (y1 - y0) / Math.max(1, x1 - x0)))
-    const svg = draw({ ...a, pending }, width, ratio, camera(1), { cls: 'asctree', all: true, names, size: .5, label: `${a.name} Ascendancy` })
-    const tip = 'click to minimize or show the Ascendancy'
+    const svg = draw({ ...a, pending }, width, ratio, camera(1), { cls: 'asctree', all: true, names, size: .5, label: t('tree.ascendancyLabel', { name: a.name }) })
+    const tip = t('tree.ascToggle')
     return `<div class="asc${ascMin ? ' min' : ''}" style="width:${width}px"><div class="asc-hd" role="button" aria-expanded="${!ascMin}" title="${tip}"><span><i>▾</i>${esc(a.name)}</span><b>${a.done} / ${a.total}</b></div>${svg}</div>`
   }
 

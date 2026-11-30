@@ -23,6 +23,7 @@ mod foreground;
 mod gamewin;
 mod gems;
 mod guide;
+mod i18n;
 mod items;
 mod keys;
 mod layouts;
@@ -284,15 +285,15 @@ fn gems_view_of(app: &App) -> Option<GemsView> {
         _ => Vec::new(),
     };
     let notice = if build.skill_sets.is_empty() {
-        Some("This build has no gems. Paste it again in Build if it was saved before v0.6.".into())
+        Some(i18n::tr("msg.noGems", &[]))
     } else if s.account.is_empty() {
-        Some("Add your pathofexile.com account in Build to compare your gems.".into())
+        Some(i18n::tr("msg.gemsNeedAccount", &[]))
     } else {
         app.gems.error.as_ref().map(|e| {
-            if e.contains("private") {
-                "Make your Characters tab public on pathofexile.com (My Account → Privacy) to compare your gems.".to_string()
+            if poeapi::is_private(e) {
+                i18n::tr("msg.gemsPrivate", &[])
             } else {
-                format!("Couldn't import your gems: {e}")
+                i18n::tr("msg.gemsFailed", &[("error", e)])
             }
         })
     };
@@ -355,9 +356,9 @@ fn items_view_of(app: &App) -> Option<ItemsView> {
     let league = if s.league.is_empty() { app.season_league.clone().unwrap_or_default() } else { s.league.clone() };
     let groups = chosen.map(|(i, _)| items::groups(build, i, s.spec, if league.is_empty() { "Standard" } else { &league })).unwrap_or_default();
     let notice = if !build.has_items {
-        Some("Reading this build's items… If they don't appear, paste the build again in Build.".into())
+        Some(i18n::tr("msg.readingItems", &[]))
     } else if build.item_sets.is_empty() {
-        Some("This build has no items.".into())
+        Some(i18n::tr("msg.noItems", &[]))
     } else {
         None
     };
@@ -712,22 +713,19 @@ fn panel_view_of(app: &App) -> Option<tree::PanelView> {
         view.notices.insert(0, note.clone());
     }
     if let Some(other) = app.paused_for() {
-        view.stopped = Some(format!(
-            "Ticking paused: the game log shows {other} playing, not {}. Re-sync character to resume.",
-            saved.character
-        ));
+        view.stopped = Some(i18n::tr("msg.paused", &[("other", &other), ("character", &saved.character)]));
         view.stopped_fix = Some("resync");
     } else if app.watching.is_none() {
-        view.stopped = Some("Client.txt not found, so points won't tick. Pick it in Settings.".into());
+        view.stopped = Some(i18n::tr("msg.noLog", &[]));
         view.stopped_fix = Some("log");
     }
     if !app.refunding.is_empty() {
         let t = tree::tree();
         let names: Vec<&str> = app.refunding.iter().filter_map(|n| t.node(*n)).map(|n| n.name.as_str()).collect();
         let when = if app.refund_unchecked || app.saved.account.is_empty() {
-            "Re-sync character once applied"
+            i18n::tr("msg.refundResync", &[])
         } else {
-            "checked when you change area"
+            i18n::tr("msg.refundChecked", &[])
         };
         view.pending_note = Some(format!("{} ({when})", names.join(", ")));
         view.pending = app.refunding.clone();
@@ -862,6 +860,15 @@ fn settle_refunds(handle: &AppHandle, (account, character, spec): (String, Strin
 /// Main window fetches what it shows. The Gem and Guide panels have events of their own.
 /// The two events need different names: a page's global `listen` hears an event sent to any
 /// window, so a shared name let the Main window's empty one blank the Corner panel.
+/// Sends every view again, so text Rust wrote into them follows a new Language.
+fn refresh_views(app: &AppHandle) {
+    let view = app.try_state::<AppState>().and_then(|st| panel_view_of(&st.lock().unwrap()));
+    emit_plan(app, view);
+    for event in ["gems", "items", "guide"] {
+        let _ = app.emit(event, ());
+    }
+}
+
 fn emit_plan(handle: &AppHandle, view: Option<tree::PanelView>) {
     let _ = handle.emit_to("corner", "plan", view);
     let _ = handle.emit_to("main", "points_changed", ());
@@ -917,8 +924,8 @@ async fn load_build(input: String, state: State<'_, AppState>) -> Result<Loaded,
 #[tauri::command(async)]
 fn spec_order(spec: usize, state: State<'_, AppState>) -> Result<Vec<String>, String> {
     let app = state.lock().unwrap();
-    let build = app.pending.as_ref().map(|(_, b)| b).or(app.saved.build.as_ref()).ok_or("No build loaded.")?;
-    let plan = tree::Plan::cached(build.specs.get(spec).ok_or("No such tree spec.")?)?;
+    let build = app.pending.as_ref().map(|(_, b)| b).or(app.saved.build.as_ref()).ok_or_else(|| i18n::tr("msg.noBuild", &[]))?;
+    let plan = tree::Plan::cached(build.specs.get(spec).ok_or_else(|| i18n::tr("msg.noSuchSpec", &[]))?)?;
     let t = tree::tree();
     Ok(plan.order(t, &HashSet::new()).iter().map(|id| t.nodes[id].name.clone()).collect())
 }
@@ -969,7 +976,7 @@ fn set_binds(binds: Option<keys::Binds>, app: AppHandle, state: State<'_, AppSta
 #[tauri::command]
 async fn choose_log(app: AppHandle, state: State<'_, AppState>) -> Result<Option<String>, String> {
     use tauri_plugin_dialog::DialogExt;
-    let picked = app.dialog().file().set_title("Find Path of Exile's Client.txt").blocking_pick_file();
+    let picked = app.dialog().file().set_title(i18n::tr("msg.findLog", &[])).blocking_pick_file();
     let Some(path) = picked.and_then(|p| p.into_path().ok()) else { return Ok(None) };
     let mut guard = state.lock().unwrap();
     guard.saved.log_path = Some(path.clone());
@@ -985,11 +992,11 @@ fn import_allocated(account: &str, character: &str, spec: &pob::Spec) -> Result<
     let plan = tree::Plan::cached(spec)?;
     let passives = poeapi::passives(account, character)?;
     if passives.class_id != spec.class_id {
-        let class = |id: u32| CLASSES.get(id as usize).copied().unwrap_or("another class");
-        return Err(format!(
-            "{character} is a {}, but this tree spec is for a {}.",
-            class(passives.class_id),
-            class(spec.class_id)
+        let other = i18n::tr("msg.anotherClass", &[]);
+        let class = |id: u32| CLASSES.get(id as usize).copied().unwrap_or(&other).to_string();
+        return Err(i18n::tr(
+            "msg.otherClass",
+            &[("character", &character), ("class", &class(passives.class_id)), ("spec_class", &class(spec.class_id))],
         ));
     }
     let mut allocated: Vec<u32> = plan.from_import(t, &passives.hashes).into_iter().collect();
@@ -1003,8 +1010,9 @@ async fn find_characters(account: String) -> Result<Vec<poeapi::Character>, Stri
     tauri::async_runtime::spawn_blocking(move || poeapi::characters(&account)).await.map_err(|e| e.to_string())?
 }
 
-const SWITCHED_UNDER: &str =
-    "Another loadout became active while you were editing (the game log showed another character), so nothing was saved. Open the editor again.";
+fn switched_under() -> String {
+    i18n::tr("msg.switchedUnder", &[])
+}
 
 /// Saves the setup. With `taken` the Seed is the first points in order (and the first
 /// `asc_taken` Ascendancy points); without, it's imported from pathofexile.com.
@@ -1025,19 +1033,19 @@ async fn save_setup(
     let (account, character) = (account.trim().to_string(), character.trim().to_string());
     let name = name.trim().to_string();
     if name.is_empty() {
-        return Err("Give this loadout a name.".into());
+        return Err(i18n::tr("build.nameIt", &[]));
     }
     let (chosen, kept, tracked, epoch) = {
         let st = state.lock().unwrap();
         if st.editor_epoch.is_some_and(|e| e != st.epoch) {
-            return Err(SWITCHED_UNDER.into());
+            return Err(switched_under());
         }
         // a new Loadout has only the build loaded for it, never the active one's
         let saved_build = if create { None } else { st.saved.build.as_ref() };
-        let build = st.pending.as_ref().map(|(_, b)| b).or(saved_build).ok_or("Load a build first.")?;
+        let build = st.pending.as_ref().map(|(_, b)| b).or(saved_build).ok_or_else(|| i18n::tr("msg.loadFirst", &[]))?;
         let tracked = st.saved.tracked(&character);
         if keep && tracked.is_none() {
-            return Err(format!("The app has no points for {character} yet: import them or set them by hand."));
+            return Err(i18n::tr("msg.noPointsFor", &[("character", &character)]));
         }
         // re-saving the same spec with the taken count as it stands (say, to fix the
         // character name) keeps the exact points, not the first ones in order
@@ -1048,7 +1056,7 @@ async fn save_setup(
             && taken == view.as_ref().map(|v| v.done)
             && asc_taken.unwrap_or(0) == view.and_then(|v| v.asc).map_or(0, |a| a.done);
         let kept = if keep { tracked.as_ref().map(|t| t.allocated.clone()) } else { unchanged.then(|| st.saved.allocated.clone()) };
-        (build.specs.get(spec).ok_or("Pick a tree spec.")?.clone(), kept, tracked, st.epoch)
+        (build.specs.get(spec).ok_or_else(|| i18n::tr("msg.pickSpec", &[]))?.clone(), kept, tracked, st.epoch)
     };
     let allocated = match (kept, taken) {
         (Some(kept), _) => kept,
@@ -1062,14 +1070,15 @@ async fn save_setup(
             let (a, c) = (account.clone(), character.clone());
             tauri::async_runtime::spawn_blocking(move || import_allocated(&a, &c, &chosen))
                 .await
-                .map_err(|e| e.to_string())??
+                .map_err(|e| e.to_string())?
+                .map_err(|e| if poeapi::is_private(&e) { e } else { i18n::tr("msg.orByHand", &[("error", &e)]) })?
         }
     };
     let mut guard = state.lock().unwrap();
     let st = &mut *guard;
     // the game log switched Loadouts while importing: these points are for the one being edited
     if st.epoch != epoch {
-        return Err("The loadout changed while importing, so nothing was saved. Save again.".into());
+        return Err(i18n::tr("msg.changedWhileImporting", &[]));
     }
     st.epoch += 1;
     st.editor_epoch = None;
@@ -1124,6 +1133,30 @@ fn set_points(points: usize, app: AppHandle, state: State<'_, AppState>) -> Resu
     Ok(st.saved.points)
 }
 
+/// Every page's strings in the current Language, and the choices for the Settings picker.
+#[tauri::command]
+fn i18n(state: State<'_, AppState>) -> i18n::Strings {
+    i18n::strings(state.lock().unwrap().saved.language.clone())
+}
+
+/// The Settings Language picker: a language's tag, or None to follow the system. Saved at once;
+/// every window and the tray switch straight away.
+#[tauri::command]
+fn set_language(language: Option<String>, app: AppHandle, state: State<'_, AppState>) -> Result<String, String> {
+    let lang = {
+        let mut guard = state.lock().unwrap();
+        let st = &mut *guard;
+        st.saved.language = language;
+        store::save(&st.path, &st.saved)?;
+        i18n::apply(st.saved.language.as_deref())
+    };
+    translate_tray(&app);
+    let _ = app.emit("language", &lang);
+    // messages Rust wrote into the panels' views come again in the new language
+    refresh_views(&app);
+    Ok(lang)
+}
+
 /// The Main window's Re-sync character button.
 #[tauri::command]
 fn resync_character(app: AppHandle) {
@@ -1169,10 +1202,9 @@ fn whats_new_seen(app: AppHandle, state: State<'_, AppState>) -> Result<(), Stri
 /// into it. (On Windows the installer closes the app itself.)
 #[tauri::command]
 async fn install_update(app: AppHandle) -> Result<(), String> {
-    let update = app.state::<AppState>().lock().unwrap().update_offer.clone().ok_or("No update to install.")?;
-    let _ = app.emit("update_progress", format!("Downloading v{}…", update.version));
-    update.download_and_install(|_, _| {}, || {}).await.map_err(|e| format!("The update failed: {e}"))?;
-    let _ = app.emit("update_progress", "Restarting…");
+    let update = app.state::<AppState>().lock().unwrap().update_offer.clone().ok_or_else(|| i18n::tr("msg.noUpdate", &[]))?;
+    let _ = app.emit("update_progress", &update.version);
+    update.download_and_install(|_, _| {}, || {}).await.map_err(|e| i18n::tr("msg.updateFailed", &[("error", &e)]))?;
     app.restart();
 }
 
@@ -1190,7 +1222,7 @@ fn open_link(url: String) -> Result<(), String> {
         .find_map(|prefix| url.strip_prefix(prefix))
         .is_some_and(|rest| rest.chars().all(|c| c.is_ascii_alphanumeric() || "-_.~%/".contains(c)));
     if !ok {
-        return Err("Not a link the app opens.".into());
+        return Err(i18n::tr("msg.notALink", &[]));
     }
     #[cfg(target_os = "macos")]
     let mut cmd = std::process::Command::new("open");
@@ -1202,7 +1234,7 @@ fn open_link(url: String) -> Result<(), String> {
     };
     #[cfg(target_os = "linux")]
     let mut cmd = std::process::Command::new("xdg-open");
-    cmd.arg(&url).spawn().map(|_| ()).map_err(|e| format!("Couldn't open your browser: {e}"))
+    cmd.arg(&url).spawn().map(|_| ()).map_err(|e| i18n::tr("msg.noBrowser", &[("error", &e)]))
 }
 
 /// Opens System Settings at Input Monitoring, where the player allows the key hook.
@@ -1218,6 +1250,13 @@ fn open_input_monitoring() -> Result<(), String> {
 
 /// Re-sync character: imports again when there's an account; without one, or
 /// when the import fails, opens the Main window's Build section instead.
+/// Why a Re-sync failed; `needs_account` sends the player to type it.
+#[derive(Serialize, Clone)]
+struct ResyncError {
+    message: String,
+    needs_account: bool,
+}
+
 fn resync(app: &AppHandle) {
     let job = {
         let st = app.state::<AppState>();
@@ -1236,11 +1275,7 @@ fn resync(app: &AppHandle) {
     let Some((account, character, spec, epoch)) = job else {
         let has_build = app.state::<AppState>().lock().unwrap().saved.build.is_some();
         if has_build {
-            let _ = app.emit_to(
-                "main",
-                "resync_error",
-                "Re-sync needs your pathofexile.com account: type it below, find your Character and Save.",
-            );
+            let _ = app.emit_to("main", "resync_error", ResyncError { message: i18n::tr("msg.resyncNeedsAccount", &[]), needs_account: true });
         }
         return open_main(app, Some("build"));
     };
@@ -1252,20 +1287,20 @@ fn resync(app: &AppHandle) {
             // another Loadout became active while importing: these points aren't its
             if st.epoch != epoch {
                 drop(st);
-                let _ = app.emit_to("main", "resynced", "Re-sync stopped: another loadout became active");
+                let _ = app.emit_to("main", "resynced", i18n::tr("msg.resyncStopped", &[]));
                 return;
             }
             st.saved.allocated = allocated;
             st.playing = None;
             st.refunding.clear();
             st.refund_unchecked = false;
-            st.synced = Some(format!("Re-synced {character} from pathofexile.com"));
+            st.synced = Some(i18n::tr("msg.resyncedFrom", &[("character", &character)]));
             let _ = store::save(&st.path, &st.saved);
             emit_plan(&app, panel_view_of(&st));
-            let _ = app.emit_to("main", "resynced", format!("Re-synced {character}"));
+            let _ = app.emit_to("main", "resynced", i18n::tr("msg.resynced", &[("character", &character)]));
         }
         Err(e) => {
-            let _ = app.emit_to("main", "resync_error", format!("Re-sync failed: {e}"));
+            let _ = app.emit_to("main", "resync_error", ResyncError { message: i18n::tr("msg.resyncFailed", &[("error", &e)]), needs_account: false });
             let handle = app.clone();
             let _ = app.run_on_main_thread(move || open_main(&handle, Some("build")));
         }
@@ -1509,7 +1544,7 @@ fn build_view(state: State<'_, AppState>) -> Option<BuildView> {
 #[tauri::command]
 fn set_spec(spec: usize, app: AppHandle, state: State<'_, AppState>) -> Result<(), String> {
     let mut st = state.lock().unwrap();
-    let title = st.saved.build.as_ref().and_then(|b| b.specs.get(spec)).ok_or("No such tree spec.")?.title.clone();
+    let title = st.saved.build.as_ref().and_then(|b| b.specs.get(spec)).ok_or_else(|| i18n::tr("msg.noSuchSpec", &[]))?.title.clone();
     st.saved.spec = spec;
     st.saved.skill_set = None;
     // imports for the old spec land nowhere; the editor open on this Loadout stays good
@@ -1523,7 +1558,7 @@ fn set_spec(spec: usize, app: AppHandle, state: State<'_, AppState>) -> Result<(
         .saved
         .account
         .is_empty()
-        .then(|| format!("Switched to {title}: Re-sync character so your taken points count"));
+        .then(|| i18n::tr("msg.switchedSpec", &[("spec", &title)]));
     loadouts_changed(&app, &mut st)?;
     emit_plan(&app, panel_view_of(&st));
     drop(st);
@@ -1546,7 +1581,7 @@ fn switched(handle: &AppHandle, st: &mut App) {
     st.refunding.clear();
     st.refund_unchecked = false;
     let name = st.saved.loadouts.get(st.saved.active).map(store::loadout_name).unwrap_or_default();
-    st.synced = Some(format!("Switched to {name}"));
+    st.synced = Some(i18n::tr("msg.switched", &[("name", &name)]));
     let _ = store::save(&st.path, &st.saved);
     emit_plan(handle, panel_view_of(st));
     for event in ["gems", "items", "guide"] {
@@ -1609,8 +1644,8 @@ fn open_editor(mode: String, index: usize, app: AppHandle) -> Result<Setup, Stri
         }
         "copy" => {
             st.saved.stash();
-            let l = st.saved.loadouts.get(index).ok_or("No such loadout.")?.clone();
-            let build = l.build.clone().ok_or("That loadout has no build to copy.")?;
+            let l = st.saved.loadouts.get(index).ok_or_else(|| i18n::tr("msg.noSuchLoadout", &[]))?.clone();
+            let build = l.build.clone().ok_or_else(|| i18n::tr("msg.nothingToCopy", &[]))?;
             setup.name = format!("{} copy", l.name);
             setup.input = l.input.clone();
             setup.account = l.account.clone();
@@ -1621,7 +1656,7 @@ fn open_editor(mode: String, index: usize, app: AppHandle) -> Result<Setup, Stri
             setup.asc_taken = 0;
             st.pending = Some((l.input, build));
         }
-        _ => return Err("Unknown editor mode.".into()),
+        _ => return Err("Unknown editor mode.".into()), // never: the page only sends the three
     }
     Ok(setup)
 }
@@ -1726,7 +1761,7 @@ async fn update(app: AppHandle, menu: Menu<tauri::Wry>) {
             st.update_offer = Some(update);
         }
         let _ = app.emit("update_available", &version);
-        let label = format!("Update to v{version} now");
+        let label = i18n::tr("tray.updateNow", &[("version", &version)]);
         match &item {
             Some(i) => {
                 let _ = i.set_text(label);
@@ -1738,6 +1773,34 @@ async fn update(app: AppHandle, menu: Menu<tauri::Wry>) {
                 }
                 Err(e) => eprintln!("update menu item: {e}"),
             },
+        }
+    }
+}
+
+/// The tray menu, kept so its items can take a new Language.
+struct Tray(Menu<tauri::Wry>);
+
+/// Puts the tray menu's items in the current Language.
+fn translate_tray(app: &AppHandle) {
+    let Some(tray) = app.try_state::<Tray>() else { return };
+    let (ready, offer) = match app.try_state::<AppState>() {
+        Some(st) => {
+            let st = st.lock().unwrap();
+            (st.update_ready.clone(), st.update_offer.as_ref().map(|u| u.version.clone()))
+        }
+        None => (None, None),
+    };
+    let mut items: Vec<(&str, String)> =
+        vec![("open", i18n::tr("tray.open", &[])), ("settings", i18n::tr("tray.settings", &[])), ("quit", i18n::tr("tray.quit", &[]))];
+    if let Some(v) = ready {
+        items.push(("update", i18n::tr("tray.restartToUpdate", &[("version", &v)])));
+    }
+    if let Some(v) = offer {
+        items.push(("update_now", i18n::tr("tray.updateNow", &[("version", &v)])));
+    }
+    for (id, text) in items {
+        if let Some(item) = tray.0.get(id).as_ref().and_then(|i| i.as_menuitem()) {
+            let _ = item.set_text(text);
         }
     }
 }
@@ -1754,7 +1817,7 @@ fn downloaded(app: &AppHandle, menu: &Menu<tauri::Wry>, version: &str) {
         st.lock().unwrap().update_ready = Some(version.to_string());
     }
     let _ = app.emit_to("main", "update_ready", version);
-    let label = format!("Restart to update to v{version}");
+    let label = i18n::tr("tray.restartToUpdate", &[("version", &version)]);
     match MenuItem::with_id(app, "update", label, true, None::<&str>) {
         Ok(item) => {
             let _ = menu.insert(&item, 0);
@@ -1826,6 +1889,8 @@ pub fn run() {
             build_view,
             set_spec,
             set_points,
+            i18n,
+            set_language,
             resync_character,
             gems_view,
             refresh_gems,
@@ -1856,6 +1921,7 @@ pub fn run() {
             let mut saved = store::load(&path);
             saved.ensure_loadout();
             keys::set(saved.binds.clone());
+            i18n::apply(saved.language.as_deref());
             let first_run = saved.build.is_none();
             // what's new since the last version run here; a fresh install starts with nothing to show
             let current = app.package_info().version.to_string();
@@ -1917,11 +1983,12 @@ pub fn run() {
 
             let (tx, rx) = mpsc::channel();
             app.manage(KeyTx(Mutex::new(tx.clone())));
-            let open_item = MenuItem::with_id(app, "open", "Open POE Tracker", true, None::<&str>)?;
-            let settings_item = MenuItem::with_id(app, "settings", "Settings…", true, None::<&str>)?;
+            let open_item = MenuItem::with_id(app, "open", i18n::tr("tray.open", &[]), true, None::<&str>)?;
+            let settings_item = MenuItem::with_id(app, "settings", i18n::tr("tray.settings", &[]), true, None::<&str>)?;
             let separator = PredefinedMenuItem::separator(app)?;
-            let quit = MenuItem::with_id(app, "quit", "Quit POE Tracker", true, None::<&str>)?;
+            let quit = MenuItem::with_id(app, "quit", i18n::tr("tray.quit", &[]), true, None::<&str>)?;
             let menu = Menu::with_items(app, &[&open_item, &settings_item, &separator, &quit])?;
+            app.manage(Tray(menu.clone()));
             TrayIconBuilder::new()
                 .icon(app.default_window_icon().unwrap().clone())
                 .tooltip("POE Tracker")
@@ -1934,7 +2001,7 @@ pub fn run() {
                         let h = app.clone();
                         tauri::async_runtime::spawn(async move {
                             if let Err(e) = install_update(h.clone()).await {
-                                let _ = h.emit("update_progress", e);
+                                let _ = h.emit("update_error", e);
                             }
                         });
                     }

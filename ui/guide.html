@@ -30,12 +30,14 @@
 </style>
 </head>
 <body>
-<div class="panel" id="panel"><p class="note">Loading…</p></div>
+<div class="panel" id="panel"><p class="note"></p></div>
+<script src="i18n.js"></script>
 <script src="keys.js"></script>
 <script src="icons.js"></script>
 <script src="guide-parts.js"></script>
 <script src="layout-parts.js"></script>
-<script>
+<script type="module">
+  await I18n.ready
   const { invoke } = window.__TAURI__.core
   const { listen } = window.__TAURI__.event
   const { esc, line, optional, town, gems, exp } = GuideParts
@@ -48,16 +50,16 @@
     const v = view
     if (!v) return
     const total = v.steps.length
-    const keys = `<span class="keys">${esc(hotkey)} hides · drag here to move</span>`
-    const nav = `<span class="nav"><button data-go="-1" aria-label="Previous step" ${v.step === 0 ? 'disabled' : ''}>‹</button><button data-go="1" aria-label="Next step" ${v.step >= total ? 'disabled' : ''}>›</button></span>`
+    const keys = `<span class="keys">${t('guidepanel.keys', { key: esc(hotkey) })}</span>`
+    const nav = `<span class="nav"><button data-go="-1" aria-label="${t('guide.prev')}" ${v.step === 0 ? 'disabled' : ''}>‹</button><button data-go="1" aria-label="${t('guide.next')}" ${v.step >= total ? 'disabled' : ''}>›</button></span>`
     if (v.step >= total) {
-      panel.innerHTML = `<p class="note"><b>Campaign done.</b> The whole route is in the Guide section (Open POE Tracker from the menu bar / tray icon).</p>
-        <footer><span>Acts 1–10 done</span>${keys}${nav}</footer>`
+      panel.innerHTML = `<p class="note">${t('guidepanel.done')}</p>
+        <footer><span>${t('guidepanel.actsDone')}</span>${keys}${nav}</footer>`
       return
     }
     const s = v.steps[v.step]
     const rows = s.lines.map((l, i) => `<li class="${i === s.lines.length - 1 && s.to ? 'last' : ''}${l.optional ? ' g-optional' : ''}">${optional(l)}${line(l.parts, v.level)}${l.subs.map(x => `<div class="sub">${line(x, v.level)}</div>`).join('')}${gems(l.gems)}</li>`).join('')
-    panel.innerHTML = `${town(s)}<ol>${rows}</ol>${LayoutParts.section(v.layout)}<footer><span>Act ${s.act} · step ${v.step + 1}/${total}</span>${keys}${exp(v)}${nav}</footer>`
+    panel.innerHTML = `${town(s)}<ol>${rows}</ol>${LayoutParts.section(v.layout)}<footer><span>${t('guidepanel.where', { act: s.act, step: v.step + 1, total })}</span>${keys}${exp(v)}${nav}</footer>`
   }
 
   const load = () => invoke('guide_view').then(v => { view = v; render() })
@@ -68,6 +70,7 @@
   invoke('key_binds').then(useBinds)
   listen('binds', e => useBinds(e.payload))
 
+  I18n.onChange(render)
   GuideParts.copyOnClick(panel)
   LayoutParts.onClick(panel, invoke, render)
   panel.addEventListener('click', e => {

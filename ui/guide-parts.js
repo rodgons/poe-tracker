@@ -8,10 +8,11 @@ window.GuideParts = (() => {
   // a Level target against the Character's level: behind below its whole level, ahead past
   // it (11.5 counts 11 and 12 as on target). Advice only.
   function target(p, level) {
-    const t = Number(p.text), lo = Math.floor(t), hi = Math.ceil(t)
-    if (level == null) return `<span class="g-level">Level target ${esc(p.text)}</span>`
-    const [cls, mark, say] = level < lo ? ['behind', '▼', 'behind'] : level > hi ? ['ahead', '▲', 'ahead'] : ['on', '●', 'on target']
-    return `<span class="g-level ${cls}" title="Level ${level}: ${say}"><i aria-hidden="true">${mark}</i>Level target ${esc(p.text)}</span>`
+    const want = Number(p.text), lo = Math.floor(want), hi = Math.ceil(want)
+    const label = t('guide.levelTarget', { level: esc(p.text) })
+    if (level == null) return `<span class="g-level">${label}</span>`
+    const [cls, mark] = level < lo ? ['behind', '▼'] : level > hi ? ['ahead', '▲'] : ['on', '●']
+    return `<span class="g-level ${cls}" title="${t(`guide.level.${cls}`, { level })}"><i aria-hidden="true">${mark}</i>${label}</span>`
   }
   function part(p, level) {
     if (p.kind === 'text') return esc(p.text)
@@ -23,20 +24,20 @@ window.GuideParts = (() => {
   // `level`: the Character's, to judge Level targets by (null when unknown)
   const line = (parts, level) => parts.map(p => part(p, level)).join('')
   // the tag before an Optional line, which the pages also dim
-  const optional = l => l.optional ? '<span class="g-opt">Optional</span> ' : ''
+  const optional = l => l.optional ? `<span class="g-opt">${t('guide.optional')}</span> ` : ''
   // the heading of a step spent in town
-  const town = s => s.town_visit ? `<div class="g-town">Town visit ${s.town_visit}</div>` : ''
+  const town = s => s.town_visit ? `<div class="g-town">${t('guide.townVisit', { n: s.town_visit })}</div>` : ''
   // the Build's gems at a quest hand-in: ★ take as the reward, $ buy from the NPC.
   // The name copies for the game's search; ✓ when the Character already has it socketed.
-  const gem = g => `<span class="g-gem ${g.buy ? 'buy' : 'take'}${g.socketed ? ' have' : ''}"><i aria-hidden="true">${g.buy ? '$' : '★'}</i>${g.buy ? 'Buy' : 'Take'} <span class="gcopy" role="button" tabindex="0" data-copy="${esc(g.name)}" title="Click to copy">${esc(g.name)}</span> <small>${esc(g.npc)}</small>${g.socketed ? ' <b title="Already socketed">✓</b>' : ''}</span>`
+  const gem = g => `<span class="g-gem ${g.buy ? 'buy' : 'take'}${g.socketed ? ' have' : ''}"><i aria-hidden="true">${g.buy ? '$' : '★'}</i>${t(g.buy ? 'guide.buy' : 'guide.take', { gem: `<span class="gcopy" role="button" tabindex="0" data-copy="${esc(g.name)}" title="${t('guide.clickToCopy')}">${esc(g.name)}</span>` })} <small>${esc(g.npc)}</small>${g.socketed ? ` <b title="${t('guide.socketed')}">✓</b>` : ''}</span>`
   const gems = list => list.length ? `<div class="g-gems">${list.map(gem).join('')}</div>` : ''
   // full experience in area levels L ± (3 + L/16): the area's place in that band
   function exp(v) {
     if (v.area_level == null || !v.full_exp) return ''
     const [lo, hi] = v.full_exp, a = v.area_level
-    const title = `Level ${v.level}: full experience in areas ${lo}–${hi}`
-    if (a < lo) return `<span class="g-exp off" title="${title}">▼ ${lo - a} too low · area ${a}</span>`
-    if (a > hi) return `<span class="g-exp off" title="${title}">▲ ${a - hi} too high · area ${a}</span>`
+    const title = t('guide.exp.title', { level: v.level, lo, hi })
+    if (a < lo) return `<span class="g-exp off" title="${title}">▼ ${t('guide.exp.low', { count: lo - a, area: a })}</span>`
+    if (a > hi) return `<span class="g-exp off" title="${title}">▲ ${t('guide.exp.high', { count: a - hi, area: a })}</span>`
     return `<span class="g-exp" title="${title}">● ${lo} | ${a} | ${hi}</span>`
   }
   // the shared look of the fragments, in each page's own tokens
@@ -76,7 +77,7 @@ window.GuideParts = (() => {
       let ok = true
       try { await window.__TAURI__.core.invoke('copy_text', { text: el.dataset.copy }) } catch { ok = false }
       el.parentElement.querySelector('.g-copied')?.remove()
-      el.insertAdjacentHTML('afterend', `<span class="g-copied" role="status">${ok ? 'Copied' : "Couldn't copy"}</span>`)
+      el.insertAdjacentHTML('afterend', `<span class="g-copied" role="status">${t(ok ? 'guide.copied' : 'guide.copyFailed')}</span>`)
       const badge = el.nextElementSibling
       setTimeout(() => badge?.remove(), 1400)
     }

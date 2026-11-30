@@ -58,6 +58,8 @@ pub struct Saved {
     pub characters: HashMap<String, CharacterState>,
     /// the app version whose changes the player last saw (the What's new pop-up), empty before
     pub seen_version: String,
+    /// the Language the player picked in Settings (a ui/locales tag); None follows the system
+    pub language: Option<String>,
 }
 
 /// A named pairing of a Character and a Build; one Character may have several.
@@ -122,6 +124,7 @@ impl Default for Saved {
             active: 0,
             characters: HashMap::new(),
             seen_version: String::new(),
+            language: None,
         }
     }
 }
@@ -191,7 +194,7 @@ impl Saved {
     /// Makes Loadout `i` the active one; its Character's state comes along.
     pub fn switch_to(&mut self, i: usize) -> Result<(), String> {
         if i >= self.loadouts.len() {
-            return Err("No such loadout.".into());
+            return Err(crate::i18n::tr("msg.noSuchLoadout", &[]));
         }
         self.stash();
         let l = &mut self.loadouts[i];
@@ -228,7 +231,7 @@ impl Saved {
     }
 
     pub fn rename_loadout(&mut self, i: usize, name: &str) -> Result<(), String> {
-        let l = self.loadouts.get_mut(i).ok_or("No such loadout.")?;
+        let l = self.loadouts.get_mut(i).ok_or_else(|| crate::i18n::tr("msg.noSuchLoadout", &[]))?;
         l.name = name.trim().to_string();
         Ok(())
     }
@@ -236,10 +239,10 @@ impl Saved {
     /// Deletes Loadout `i`, never the last one; deleting the active one switches to the latest used.
     pub fn delete_loadout(&mut self, i: usize) -> Result<(), String> {
         if i >= self.loadouts.len() {
-            return Err("No such loadout.".into());
+            return Err(crate::i18n::tr("msg.noSuchLoadout", &[]));
         }
         if self.loadouts.len() == 1 {
-            return Err("This is your only loadout.".into());
+            return Err(crate::i18n::tr("msg.onlyLoadout", &[]));
         }
         if i == self.active {
             let next = (0..self.loadouts.len()).filter(|&j| j != i).max_by_key(|&j| self.loadouts[j].used).unwrap();
@@ -283,9 +286,9 @@ pub fn loadout_name(l: &Loadout) -> String {
     }
     let build = l.build.as_ref().and_then(|b| b.specs.get(l.spec)).map(|s| s.title.clone());
     match (l.character.as_str(), build) {
-        ("", None) => "New loadout".into(),
+        ("", None) => crate::i18n::tr("build.newLoadout", &[]),
         ("", Some(b)) => b,
-        (c, None) => format!("{c} · no build yet"),
+        (c, None) => format!("{c} · {}", crate::i18n::tr("build.noBuild", &[])),
         (c, Some(b)) => format!("{c} · {b}"),
     }
 }

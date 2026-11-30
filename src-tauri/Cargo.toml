@@ -1,6 +1,6 @@
 [package]
 name = "poe-tracker"
-version = "0.14.1"
+version = "0.15.0"
 edition = "2021"
 license = "GPL-3.0-only"
 
@@ -35,6 +35,8 @@ rdev = { git = "https://github.com/Narsil/rdev", rev = "b7e201bf80be7b9632207366
 tauri-plugin-window-state = "2"
 # copies gem names from panels that never take focus
 tauri-plugin-clipboard-manager = "2"
+# the computer's language, which the app follows unless the player picks one in Settings
+sys-locale = "0.3"
 
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6"

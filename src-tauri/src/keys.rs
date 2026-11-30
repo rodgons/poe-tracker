@@ -96,10 +96,10 @@ impl Binds {
         let all = self.all();
         for (i, (a, _)) in all.iter().enumerate() {
             if a.code.is_empty() {
-                return Err("Every action needs a key.".into());
+                return Err(crate::i18n::tr("msg.bindNeeded", &[]));
             }
             if all[..i].iter().any(|(b, _)| b == a) {
-                return Err("Two actions can't share the same keys.".into());
+                return Err(crate::i18n::tr("msg.bindShared", &[]));
             }
         }
         Ok(())

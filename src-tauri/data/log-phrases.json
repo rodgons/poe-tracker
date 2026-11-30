@@ -1,0 +1,13 @@
+{
+  "_about": "The Client log's level-up line in each game client language, after the line's ': '. {name} has no spaces, {level} is digits. Adding a language: one line here plus a test in clientlog.rs with a real line. Sources: poe-log-events tests/resources/Messages.json (real lines) and docs/research/client-log-languages.md.",
+  "levelUp": {
+    "en": "{name} ({class}) is now level {level}",
+    "pt-BR": "{name} ({class}) chegou no nível {level}",
+    "es": "{name} ({class}) es ahora nivel {level}",
+    "de": "{name} ({class}) hat Stufe {level} erreicht.",
+    "fr": "{name} ({class}) a atteint le niveau {level}.",
+    "ru": "{name} ({class}) достигает {level} уровня",
+    "th": "ตอนนี้ {name} ({class}) เข้าสู่เลเวล {level} แล้ว",
+    "ko": "{name}({class}) 님이 {level}레벨이 되었습니다."
+  }
+}
