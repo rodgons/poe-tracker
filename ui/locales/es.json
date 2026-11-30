@@ -26,6 +26,7 @@
   "corner.complete": "Versión del árbol completa",
   "corner.completeNext": "Versión del árbol completa — siguiente: {spec}. Cámbiala en la sección Árbol.",
   "corner.refunds": "Reintegrar: {nodes}",
+  "corner.masteryPick": "{mastery}: elige «{effect}»",
   "corner.pendingRefund": "Reintegro pendiente: {nodes}",
   "corner.titleHint": "{spec} · arrastra para mover el panel",
   "corner.keys": "{key} oculta · rueda para hacer zoom, arrastra para mover · arrastra el título para mover el panel",
