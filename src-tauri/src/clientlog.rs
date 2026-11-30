@@ -31,6 +31,19 @@ pub fn parse(line: &str) -> Option<Event> {
             return Some(if allocated { Event::Allocated { id, name } } else { Event::Unallocated { id, name } });
         }
     }
+    // a mastery logs its chosen effect, then the mastery node's id:
+    // "Successfully allocated mastery effect id: 38814, mastery: mastery_cold59, name: Cold Mastery"
+    for (prefix, allocated) in [
+        ("Successfully allocated mastery effect id: ", true),
+        ("Successfully unallocated mastery effect id: ", false),
+    ] {
+        if let Some(rest) = msg.strip_prefix(prefix) {
+            let (_effect, rest) = rest.split_once(", mastery: ")?;
+            let (id, name) = rest.split_once(", name: ")?;
+            let (id, name) = (id.trim().to_string(), name.trim().to_string());
+            return Some(if allocated { Event::Allocated { id, name } } else { Event::Unallocated { id, name } });
+        }
+    }
     // "Generating level 2 area \"1_1_2\" with seed 2103837163" (the localised
     // "You have entered" can't tell The Coast in Act 1 from the one in Act 6)
     if let Some(rest) = msg.strip_prefix("Generating level ") {
@@ -182,6 +195,19 @@ mod tests {
             parse(&format!("{HEAD}Successfully unallocated passive skill id: melee_damage42, name: Melee Damage\r")),
             Some(Event::Unallocated { id: "melee_damage42".into(), name: "Melee Damage".into() })
         );
+    }
+
+    #[test]
+    fn reads_mastery_allocations() {
+        let line = "2026/11/13 16:22:59 3610817413 22ee3486 [INFO Client 84121] Successfully allocated mastery effect id: 38814, mastery: mastery_cold59, name: Cold Mastery";
+        let cold = Event::Allocated { id: "mastery_cold59".into(), name: "Cold Mastery".into() };
+        assert_eq!(parse(line), Some(cold));
+        assert_eq!(
+            parse(&format!("{HEAD}Successfully unallocated mastery effect id: 38814, mastery: mastery_cold59, name: Cold Mastery\r")),
+            Some(Event::Unallocated { id: "mastery_cold59".into(), name: "Cold Mastery".into() })
+        );
+        // the id names a node on the bundled tree
+        assert!(crate::tree::tree().node_for_log("mastery_cold59", "Cold Mastery", []).is_some());
     }
 
     #[test]

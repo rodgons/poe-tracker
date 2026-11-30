@@ -27,12 +27,13 @@ Hand in {quest|a10q1} #Safe Passage
 #notes Act 10/Control Blocks
 Find and kill {kill|Vilenta}
 {logout} ➞ {enter|2_10_town} #Oriath Docks
-Talk to {generic|Bannon}
+Talk to {generic|Bannon}: he reveals himself as {generic|Innocence}
+    #sub Don't skip him: until you do, Innocence won't be waiting in the Ravaged Square to open the Canals
 Hand in {quest|a10q2} #Death and Rebirth
 Hand in {quest|a10q6} #Vilenta's Vengeance
 {waypoint} ➞ {enter|2_10_2} #The Ravaged Square
 #notes Act 10/Ruined Square
-Talk to {generic|Innocence}, which opens the Canals
+Talk to {generic|Innocence} (Bannon), which opens the Canals
 ➞ {enter|2_10_9} #The Ossuary
 #notes Act 10/Ossuary
 Complete {trial}
