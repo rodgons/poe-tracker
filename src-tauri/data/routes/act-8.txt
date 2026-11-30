@@ -26,17 +26,17 @@ Find and take {quest_text|Ankh of Eternity}
 Find and kill {kill|Gemling Legionnaires}
     #sub Follow the dead guards by doorways
     #sub Look for a book icon
-➞ {enter|2_8_14} #The Hidden Underbelly
-#notes Act 8/Hidden Underbelly
-{portal|set} at the T-junction
-➞ {enter|2_8_11} #The Solaris Concourse
-#notes Act 8/Solaris Concourse
+➞ {enter|2_8_10} #The Imperial Fields
+    #sub Take the road out of the Grain Gate, not the Hidden Underbelly
+    #sub Follow the road to its end
 ➞ {enter|2_8_12_1} #The Solaris Temple Level 1
-    #sub Follow the river upstream to the fountain; the temple is behind it
 #notes Act 8/Solaris Temple 1
 Get {waypoint_get}
-{waypoint} ➞ {enter|2_8_town} #The Sarn Encampment
-{portal} to the Underbelly ➞ {enter|2_8_5} #The Bath House
+➞ {enter|2_8_11} #The Solaris Concourse
+#notes Act 8/Solaris Concourse
+➞ {enter|2_8_14} #The Hidden Underbelly
+#notes Act 8/Hidden Underbelly
+➞ {enter|2_8_5} #The Bath House
 #notes Act 8/Bathhouse
 {portal|set}
 ➞ {enter|2_8_6} #The Lunaris Concourse
