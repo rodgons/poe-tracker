@@ -3,6 +3,11 @@
 What changed in each version, as the app shows it once after updating. Newest first; each
 version is a `## x.y.z` heading followed by `- ` bullets written for players.
 
+## 0.16.0
+
+- The Guide's full-experience line now says what it means: **Full XP at level 9–15** for the area you're in, or how many levels you're under or over that band.
+- Zone layouts and Directions are gone from the Guide panel; they didn't work well enough. Something better may come later.
+
 ## 0.15.0
 
 - The app now speaks **Português (Brasil)** and **Español** as well as English: the Main window, the in-game panels, the tray menu and the app's messages. It follows your computer's language; pick another under **Settings → Language**, and every window switches at once. The Leveling guide's steps and game names stay in English for now.
