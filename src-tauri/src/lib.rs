@@ -1365,8 +1365,11 @@ fn drag_panel(
 /// The Leveling guide for the Character: every Guide step for its switches, and where it is.
 #[derive(Serialize)]
 struct GuideView {
+    /// every step, or only the current one when asked for `current` (none once done)
     steps: Vec<guide::Step>,
-    /// the current step; `steps.len()` when the campaign is done
+    /// how many steps the whole campaign has
+    total: usize,
+    /// the current step; `total` when the campaign is done
     step: usize,
     options: guide::Options,
     character: String,
@@ -1385,7 +1388,9 @@ struct GuideView {
 }
 
 #[tauri::command(async)]
-fn guide_view(state: State<'_, AppState>) -> GuideView {
+/// `current`: only the current step, for the Guide panel, which shows nothing else. The
+/// whole campaign is ~125 KB of JSON, sent again on every area change.
+fn guide_view(current: Option<bool>, state: State<'_, AppState>) -> GuideView {
     let st = state.lock().unwrap();
     let route = guide::route();
     let progress = st.saved.guide_progress();
@@ -1402,8 +1407,13 @@ fn guide_view(state: State<'_, AppState>) -> GuideView {
         Some((last, level))
     });
     let area_level = area.filter(|(id, _)| !route.is_town(id)).map(|(_, level)| level);
+    let (total, step) = (steps.len(), progress.step.min(steps.len()));
+    if current == Some(true) {
+        steps = steps.into_iter().skip(step).take(1).collect();
+    }
     GuideView {
-        step: progress.step.min(steps.len()),
+        step,
+        total,
         steps,
         options: progress.options,
         character: st.saved.character.clone(),

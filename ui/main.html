@@ -420,6 +420,16 @@
   await I18n.ready
   const { invoke } = window.__TAURI__.core
   const { listen } = window.__TAURI__.event
+  // reloads on game events (area changes, imports) wait while the window is hidden (closed
+  // to the tray, playing) and run once when it shows again
+  const deferred = new Set()
+  const whenShown = fn => () => { if (document.hidden) deferred.add(fn); else fn() }
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) return
+    const due = [...deferred]
+    deferred.clear()
+    due.forEach(fn => fn())
+  })
   const esc = MiniTree.esc
   const $ = id => document.getElementById(id)
   const remember = (k, v) => { try { localStorage.setItem(k, v) } catch {} }
@@ -651,7 +661,7 @@
     if ($('followSpec')) $('followSpec').onclick = () => invoke('set_skill_set', { skillSet: null })
   }
   $('gems').addEventListener('click', e => { const go = e.target.closest('[data-go]'); if (go) show(go.dataset.go) })
-  listen('gems', loadGems)
+  listen('gems', whenShown(loadGems))
   // "as of" keeps counting while the section is open
   setInterval(() => {
     const el = current === 'gems' && !gems?.busy && gems?.as_of && document.querySelector('#gems .asof')
@@ -723,9 +733,9 @@
     if (link) { e.preventDefault(); invoke('open_link', { url: link.dataset.trade }); return }
     const go = e.target.closest('[data-go]'); if (go) show(go.dataset.go)
   })
-  listen('items', loadItems)
+  listen('items', whenShown(loadItems))
   // a new Build or Tree spec changes the Item set
-  listen('gems', () => { if (current === 'items') loadItems() })
+  listen('gems', whenShown(() => { if (current === 'items') loadItems() }))
 
   // ---- Guide ----
   document.querySelector('style').textContent += GuideParts.css
@@ -779,7 +789,8 @@
     const b = e.target.closest('.gstep')
     if (b && !b.classList.contains('cur')) invoke('guide_jump', { step: Number(b.dataset.step) })
   })
-  listen('guide', () => loadGuide(false))
+  const reloadGuide = () => loadGuide(false)
+  listen('guide', whenShown(reloadGuide))
 
   // ---- Build ----
   // a draft: anything changed here and not saved yet. While there is one, what the

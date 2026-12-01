@@ -146,7 +146,9 @@ fn newest(paths: impl IntoIterator<Item = PathBuf>) -> Option<PathBuf> {
 /// Returns when `keep_going` says the watched file changed.
 pub fn follow(path: &Path, mut on_line: impl FnMut(&str), keep_going: impl Fn() -> bool) {
     let mut pos = std::fs::metadata(path).map(|m| m.len()).unwrap_or(0);
-    let mut partial = String::new();
+    // bytes, not text: a write can stop inside a multi-byte character (any non-English
+    // client), which must wait for the rest of it rather than turn into �
+    let mut partial: Vec<u8> = Vec::new();
     while keep_going() {
         std::thread::sleep(Duration::from_millis(500));
         let Ok(len) = std::fs::metadata(path).map(|m| m.len()) else { continue };
@@ -168,11 +170,10 @@ pub fn follow(path: &Path, mut on_line: impl FnMut(&str), keep_going: impl Fn() 
                 break;
             }
             pos += n as u64;
-            partial.push_str(&String::from_utf8_lossy(&buf));
-            buf.clear();
+            partial.append(&mut buf);
             // a line the game is still writing waits for its newline
-            if partial.ends_with('\n') {
-                on_line(partial.trim_end_matches(['\r', '\n']));
+            if partial.ends_with(b"\n") {
+                on_line(String::from_utf8_lossy(&partial).trim_end_matches(['\r', '\n']));
                 partial.clear();
             }
         }
@@ -293,17 +294,18 @@ mod tests {
                 use std::io::Write;
                 std::thread::sleep(Duration::from_millis(200));
                 let mut f = std::fs::OpenOptions::new().append(true).open(&path).unwrap();
-                f.write_all(b"first\nsec").unwrap();
+                // stops inside the two bytes of "é"
+                f.write_all(b"first\nsec\xC3").unwrap();
                 f.flush().unwrap();
                 std::thread::sleep(Duration::from_millis(700));
-                f.write_all(b"ond\n").unwrap();
+                f.write_all(b"\xA9ond\n").unwrap();
             })
         };
         let lines = std::sync::Mutex::new(Vec::new());
         let start = std::time::Instant::now();
         follow(&path, |l| lines.lock().unwrap().push(l.to_string()), || start.elapsed() < Duration::from_millis(2200));
         writer.join().unwrap();
-        assert_eq!(*lines.lock().unwrap(), vec!["first", "second"]);
+        assert_eq!(*lines.lock().unwrap(), vec!["first", "secéond"]);
         let _ = std::fs::remove_dir_all(dir);
     }
 }

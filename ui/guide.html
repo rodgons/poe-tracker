@@ -48,7 +48,7 @@
   function render() {
     const v = view
     if (!v) return
-    const total = v.steps.length
+    const total = v.total
     const keys = `<span class="keys">${t('guidepanel.keys', { key: esc(hotkey) })}</span>`
     const nav = `<span class="nav"><button data-go="-1" aria-label="${t('guide.prev')}" ${v.step === 0 ? 'disabled' : ''}>‹</button><button data-go="1" aria-label="${t('guide.next')}" ${v.step >= total ? 'disabled' : ''}>›</button></span>`
     if (v.step >= total) {
@@ -56,12 +56,12 @@
         <footer><span>${t('guidepanel.actsDone')}</span>${keys}${nav}</footer>`
       return
     }
-    const s = v.steps[v.step]
+    const s = v.steps[0]
     const rows = s.lines.map((l, i) => `<li class="${i === s.lines.length - 1 && s.to ? 'last' : ''}${l.optional ? ' g-optional' : ''}">${optional(l)}${line(l.parts, v.level)}${reward(l)}${l.subs.map(x => `<div class="sub">${line(x, v.level)}</div>`).join('')}${gems(l.gems)}</li>`).join('')
     panel.innerHTML = `${town(s)}<ol>${rows}</ol><footer><span>${t('guidepanel.where', { act: s.act, step: v.step + 1, total })}</span>${keys}${exp(v)}${nav}</footer>`
   }
 
-  const load = () => invoke('guide_view').then(v => { view = v; render() })
+  const load = () => invoke('guide_view', { current: true }).then(v => { view = v; render() })
   load()
   // also sent for another Character's progress and a new Tree spec's class
   listen('guide', load)
