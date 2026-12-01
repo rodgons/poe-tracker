@@ -35,8 +35,8 @@ How the app says each GLOSSARY term and game word in Spanish (es). Drafted from 
 | Town visit N | Visita al pueblo N |
 | Level target | Nivel objetivo |
 | Optional | Opcional |
-| Zone layout | Trazado de la zona |
-| Directions | Indicaciones |
+| Run timer / best time | Cronómetro / récord |
+| Shop search | Búsqueda de tienda |
 | Gem states: had / missing / unlinked / remove | tienes / falta / sin vincular / quitar |
 | Language | Idioma |
 

@@ -35,8 +35,8 @@ How the app says each GLOSSARY term and game word in Brazilian Portuguese (pt-BR
 | Town visit N | Visita à vila N |
 | Level target | Nível alvo |
 | Optional | Opcional |
-| Zone layout | Layout da área |
-| Directions | Direções |
+| Run timer / best time | Cronômetro / recorde |
+| Shop search | Busca da loja |
 | Gem states: had / missing / unlinked / remove | tem / falta / desconectada / remover |
 | Language | Idioma |
 
