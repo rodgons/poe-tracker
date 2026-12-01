@@ -6,6 +6,56 @@ pub fn is_poe(app: &str) -> bool {
     a.contains("pathofexile") || a.contains("steam_app_238960")
 }
 
+/// One X connection per polling thread, kept open: the poll runs twice a second, and
+/// opening a connection each time was most of its cost. Errors on these connections (the
+/// active window closing between two calls: BadWindow) are ignored; Xlib's default
+/// handler would exit the whole app. Errors on anyone else's display go to the handler
+/// that was there before.
+#[cfg(target_os = "linux")]
+pub(crate) mod xconn {
+    use std::cell::Cell;
+    use std::os::raw::c_int;
+    use std::sync::{Mutex, Once, OnceLock};
+    use x11::xlib;
+
+    type Handler = Option<unsafe extern "C" fn(*mut xlib::Display, *mut xlib::XErrorEvent) -> c_int>;
+    static PREVIOUS: OnceLock<Handler> = OnceLock::new();
+    static INSTALL: Once = Once::new();
+    /// our connections' addresses
+    static OURS: Mutex<Vec<usize>> = Mutex::new(Vec::new());
+
+    thread_local! {
+        static DISPLAY: Cell<*mut xlib::Display> = const { Cell::new(std::ptr::null_mut()) };
+    }
+
+    unsafe extern "C" fn on_error(d: *mut xlib::Display, e: *mut xlib::XErrorEvent) -> c_int {
+        if OURS.lock().map(|o| o.contains(&(d as usize))).unwrap_or(true) {
+            return 0;
+        }
+        match PREVIOUS.get().copied().flatten() {
+            Some(previous) => previous(d, e),
+            None => 0,
+        }
+    }
+
+    /// This thread's connection; null when there's no X display.
+    pub unsafe fn display() -> *mut xlib::Display {
+        DISPLAY.with(|cell| {
+            if cell.get().is_null() {
+                let d = xlib::XOpenDisplay(std::ptr::null());
+                if !d.is_null() {
+                    OURS.lock().unwrap().push(d as usize);
+                    INSTALL.call_once(|| {
+                        let _ = PREVIOUS.set(xlib::XSetErrorHandler(Some(on_error)));
+                    });
+                    cell.set(d);
+                }
+            }
+            cell.get()
+        })
+    }
+}
+
 #[cfg(target_os = "macos")]
 pub fn frontmost_app() -> String {
     use objc2::{class, msg_send, rc::autoreleasepool, runtime::AnyObject};
@@ -72,7 +122,7 @@ pub fn frontmost_app() -> String {
     use std::ffi::CStr;
     use x11::xlib;
     unsafe {
-        let d = xlib::XOpenDisplay(std::ptr::null());
+        let d = xconn::display();
         if d.is_null() {
             return String::new();
         }
@@ -99,7 +149,6 @@ pub fn frontmost_app() -> String {
                 }
             }
         }
-        xlib::XCloseDisplay(d);
         out.trim().to_string()
     }
 }

@@ -114,7 +114,7 @@ pub fn frontmost_frame() -> Option<Frame> {
 pub fn frontmost_frame() -> Option<Frame> {
     use x11::xlib;
     unsafe {
-        let d = xlib::XOpenDisplay(std::ptr::null());
+        let d = crate::foreground::xconn::display();
         if d.is_null() {
             return None;
         }
@@ -140,7 +140,6 @@ pub fn frontmost_frame() -> Option<Frame> {
                 found = Some(Frame { x: x as f64, y: y as f64, w: attrs.width as f64, h: attrs.height as f64 });
             }
         }
-        xlib::XCloseDisplay(d);
         found
     }
 }

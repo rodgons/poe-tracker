@@ -3,6 +3,14 @@
 What changed in each version, as the app shows it once after updating. Newest first; each
 version is a `## x.y.z` heading followed by `- ` bullets written for players.
 
+## 0.17.0
+
+- **Run timer** in the Leveling guide: your campaign play time from the game's log (breaks over 15 minutes don't count), how long each act took, and your best time per act. Restart it from the Guide section.
+- **Passive point check**: the guide compares the points on your tree with what your level and the quests so far give, and marks it when you're short (points to spend, or a skipped quest).
+- **Kitava resistances**: from Act 5, the guide shows your gear's resistances after Kitava's penalty (−30%, then −60% after Act 10), ahead of each fight, with anything under 75% marked.
+- **Shop searches**: when a step buys two or more gems, copy one search for the NPC's shop window that finds them all.
+- Fixed a crash on Linux when the window in front closed at the wrong moment, and garbled log lines in non-English game clients. The guide also does less work while the app is hidden.
+
 ## 0.16.3
 
 - Act 2's Crypt now has directions: which wall leads to both the trial and the way down to Level 2, and where to find the Altar room and the Golden Hand.

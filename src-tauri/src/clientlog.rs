@@ -12,12 +12,38 @@ pub enum Event {
     /// a level-up line: tells which character is playing
     LevelUp { character: String, level: u32 },
     /// the player changed area: its internal id ("1_1_2", "HideoutFelled") and level.
-    /// Logged on every area load, in English on every client.
-    Entered { area: String, level: u32 },
+    /// Logged on every area load, in English on every client. `at`: the line's time.
+    Entered { area: String, level: u32, at: Option<u64> },
+    /// the game started (a new session in the same log): time before it was a break
+    Opened,
+}
+
+/// A line's "2026/11/10 12:06:02" as seconds, for measuring time between lines. The
+/// clock is the player's local one, so only differences mean anything.
+pub fn time_of(line: &str) -> Option<u64> {
+    let b = line.as_bytes();
+    if b.len() < 19 || b[4] != b'/' || b[7] != b'/' || b[10] != b' ' || b[13] != b':' || b[16] != b':' {
+        return None;
+    }
+    let n = |r: std::ops::Range<usize>| line.get(r)?.parse::<i64>().ok();
+    let (y, m, d) = (n(0..4)?, n(5..7)?, n(8..10)?);
+    let (hh, mm, ss) = (n(11..13)?, n(14..16)?, n(17..19)?);
+    // days from 1970-01-01 for a Gregorian date (Howard Hinnant's days_from_civil)
+    let y = if m <= 2 { y - 1 } else { y };
+    let era = y.div_euclid(400);
+    let yoe = y - era * 400;
+    let doy = (153 * (m + if m > 2 { -3 } else { 9 }) + 2) / 5 + d - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    let days = era * 146097 + doe - 719468;
+    u64::try_from(days * 86400 + hh * 3600 + mm * 60 + ss).ok()
 }
 
 /// Turns one log line into an event, if it's one the app uses.
 pub fn parse(line: &str) -> Option<Event> {
+    // "2026/11/13 16:00:00 ***** LOG FILE OPENING *****", never after a "] " (chat)
+    if line.contains("***** LOG FILE OPENING *****") && !line.contains("] ") && time_of(line).is_some() {
+        return Some(Event::Opened);
+    }
     // "2026/11/10 12:06:02 3336199872 e63da844 [INFO Client 54611] message"
     let msg = &line[line.find("] ")? + 2..];
     let msg = msg.trim_end();
@@ -49,7 +75,7 @@ pub fn parse(line: &str) -> Option<Event> {
     if let Some(rest) = msg.strip_prefix("Generating level ") {
         let (level, rest) = rest.split_once(" area \"")?;
         let (area, _) = rest.split_once('"')?;
-        return Some(Event::Entered { area: area.to_string(), level: level.parse().ok()? });
+        return Some(Event::Entered { area: area.to_string(), level: level.parse().ok()?, at: time_of(line) });
     }
     // ": YourChar (Inquisitor) is now level 80", in the game client's language
     let rest = msg.strip_prefix(": ")?;
@@ -146,7 +172,9 @@ fn newest(paths: impl IntoIterator<Item = PathBuf>) -> Option<PathBuf> {
 /// Returns when `keep_going` says the watched file changed.
 pub fn follow(path: &Path, mut on_line: impl FnMut(&str), keep_going: impl Fn() -> bool) {
     let mut pos = std::fs::metadata(path).map(|m| m.len()).unwrap_or(0);
-    let mut partial = String::new();
+    // bytes, not text: a write can stop inside a multi-byte character (any non-English
+    // client), which must wait for the rest of it rather than turn into �
+    let mut partial: Vec<u8> = Vec::new();
     while keep_going() {
         std::thread::sleep(Duration::from_millis(500));
         let Ok(len) = std::fs::metadata(path).map(|m| m.len()) else { continue };
@@ -168,11 +196,10 @@ pub fn follow(path: &Path, mut on_line: impl FnMut(&str), keep_going: impl Fn() 
                 break;
             }
             pos += n as u64;
-            partial.push_str(&String::from_utf8_lossy(&buf));
-            buf.clear();
+            partial.append(&mut buf);
             // a line the game is still writing waits for its newline
-            if partial.ends_with('\n') {
-                on_line(partial.trim_end_matches(['\r', '\n']));
+            if partial.ends_with(b"\n") {
+                on_line(String::from_utf8_lossy(&partial).trim_end_matches(['\r', '\n']));
                 partial.clear();
             }
         }
@@ -245,15 +272,26 @@ mod tests {
     }
 
     #[test]
+    fn reads_line_times() {
+        assert_eq!(time_of("1970/01/01 00:00:10 x"), Some(10));
+        let a = time_of("2026/02/28 23:59:30 1 a [INFO Client 1] x").unwrap();
+        let b = time_of("2026/03/01 00:00:15 1 a [INFO Client 1] x").unwrap();
+        assert_eq!(b - a, 45, "across a month end");
+        assert_eq!(time_of("not a time at all, nope"), None);
+        assert_eq!(parse("2026/11/13 16:00:00 ***** LOG FILE OPENING *****\r"), Some(Event::Opened));
+        assert_eq!(parse(&format!("{HEAD}: Someone: ***** LOG FILE OPENING *****")), None);
+    }
+
+    #[test]
     fn reads_area_changes() {
         let debug = "2026/11/10 12:06:02 10811171 1186a8e1 [DEBUG Client 23728] ";
         assert_eq!(
             parse(&format!("{debug}Generating level 2 area \"1_1_2\" with seed 2103837163")),
-            Some(Event::Entered { area: "1_1_2".into(), level: 2 })
+            Some(Event::Entered { area: "1_1_2".into(), level: 2, at: time_of(HEAD) })
         );
         assert_eq!(
             parse(&format!("{debug}Generating level 60 area \"HideoutBattleground\" with seed 1\r")),
-            Some(Event::Entered { area: "HideoutBattleground".into(), level: 60 })
+            Some(Event::Entered { area: "HideoutBattleground".into(), level: 60, at: time_of(HEAD) })
         );
         // the localised chat line no longer counts
         assert_eq!(parse(&format!("{HEAD}: You have entered The Coast.")), None);
@@ -293,17 +331,18 @@ mod tests {
                 use std::io::Write;
                 std::thread::sleep(Duration::from_millis(200));
                 let mut f = std::fs::OpenOptions::new().append(true).open(&path).unwrap();
-                f.write_all(b"first\nsec").unwrap();
+                // stops inside the two bytes of "é"
+                f.write_all(b"first\nsec\xC3").unwrap();
                 f.flush().unwrap();
                 std::thread::sleep(Duration::from_millis(700));
-                f.write_all(b"ond\n").unwrap();
+                f.write_all(b"\xA9ond\n").unwrap();
             })
         };
         let lines = std::sync::Mutex::new(Vec::new());
         let start = std::time::Instant::now();
         follow(&path, |l| lines.lock().unwrap().push(l.to_string()), || start.elapsed() < Duration::from_millis(2200));
         writer.join().unwrap();
-        assert_eq!(*lines.lock().unwrap(), vec!["first", "second"]);
+        assert_eq!(*lines.lock().unwrap(), vec!["first", "secéond"]);
         let _ = std::fs::remove_dir_all(dir);
     }
 }

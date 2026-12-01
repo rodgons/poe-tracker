@@ -57,4 +57,5 @@ Hand in {quest|a5q7} #Kitava's Torments
     #sub Go {dir|225}
 #notes Act 5/Cathedral Rooftop
 ➞ {arena|Cathedral Apex}, kill {kill|Kitava, the Insatiable}
+    #sub Beating Kitava takes 30% from all your resistances for good: get them back up early in Act 6
 Talk to {generic|Lilly Roth}, sail to Wraeclast

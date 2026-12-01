@@ -15,6 +15,8 @@ pub struct GuideProgress {
     pub options: guide::Options,
     /// the Character's level, from the log's level-up lines and the items import
     pub level: Option<u32>,
+    /// the campaign's play time; None until the log shows an area change for the Character
+    pub timer: Option<guide::RunTimer>,
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -44,6 +46,8 @@ pub struct Saved {
     pub guide_spot: Option<(f64, f64)>,
     /// each Character's Leveling guide progress, by lowercased name ("" before one is named)
     pub guide: HashMap<String, GuideProgress>,
+    /// the fastest time each act took any Character, in seconds (`best_acts[a]` for act `a`)
+    pub best_acts: Vec<Option<u64>>,
     /// the Item set the player picked in the Items section; None follows the Tree spec
     pub item_set: Option<usize>,
     /// the Character's league, from the last items import; Trade links search it
@@ -118,6 +122,7 @@ impl Default for Saved {
             skill_set: None,
             guide_spot: None,
             guide: HashMap::new(),
+            best_acts: Vec::new(),
             item_set: None,
             league: String::new(),
             loadouts: Vec::new(),

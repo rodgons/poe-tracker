@@ -183,6 +183,8 @@
   /* Guide: the whole Leveling guide by act; done steps step back behind a check, the current one
      outlined and tinted, any step clickable to make it current */
   .guidebar select { width: auto; padding: 6px 8px; font-size: 13.5px; }
+  .guidebar { flex-wrap: wrap; row-gap: 6px; }
+  .guidebar button.ghost { padding: 5px 10px; font-size: 12.5px; white-space: nowrap; }
   .guidebody { flex: 1; overflow-y: auto; padding: 0 20px 32px; }
   .guidebody > div { max-width: 840px; margin: 0 auto; display: flex; flex-direction: column; gap: 2px; }
   .guidebody h2 { position: sticky; top: 0; z-index: 1; margin: 0; padding: 18px 6px 8px; background: var(--scene);
@@ -420,6 +422,16 @@
   await I18n.ready
   const { invoke } = window.__TAURI__.core
   const { listen } = window.__TAURI__.event
+  // reloads on game events (area changes, imports) wait while the window is hidden (closed
+  // to the tray, playing) and run once when it shows again
+  const deferred = new Set()
+  const whenShown = fn => () => { if (document.hidden) deferred.add(fn); else fn() }
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) return
+    const due = [...deferred]
+    deferred.clear()
+    due.forEach(fn => fn())
+  })
   const esc = MiniTree.esc
   const $ = id => document.getElementById(id)
   const remember = (k, v) => { try { localStorage.setItem(k, v) } catch {} }
@@ -651,7 +663,7 @@
     if ($('followSpec')) $('followSpec').onclick = () => invoke('set_skill_set', { skillSet: null })
   }
   $('gems').addEventListener('click', e => { const go = e.target.closest('[data-go]'); if (go) show(go.dataset.go) })
-  listen('gems', loadGems)
+  listen('gems', whenShown(loadGems))
   // "as of" keeps counting while the section is open
   setInterval(() => {
     const el = current === 'gems' && !gems?.busy && gems?.as_of && document.querySelector('#gems .asof')
@@ -723,9 +735,9 @@
     if (link) { e.preventDefault(); invoke('open_link', { url: link.dataset.trade }); return }
     const go = e.target.closest('[data-go]'); if (go) show(go.dataset.go)
   })
-  listen('items', loadItems)
+  listen('items', whenShown(loadItems))
   // a new Build or Tree spec changes the Item set
-  listen('gems', () => { if (current === 'items') loadItems() })
+  listen('gems', whenShown(() => { if (current === 'items') loadItems() }))
 
   // ---- Guide ----
   document.querySelector('style').textContent += GuideParts.css
@@ -741,13 +753,15 @@
       ${v.character ? `<span class="who">${esc(v.character)}</span>` : ''}
       <div class="progress"><div class="bar"><i style="width:${total ? 100 * done / total : 0}%"></i></div><span>${done} / ${total}</span></div>
       ${GuideParts.exp(v)}
+      ${GuideParts.stats(v)}
+      ${v.timer ? `<button id="timerReset" class="ghost" title="${t('guide.timer.resetHint')}">${t('guide.timer.reset')}</button>` : ''}
       <select id="bandit" aria-label="${t('guide.bandits')}">${bandits.map(([b, label]) => `<option value="${b}"${o.bandit === b ? ' selected' : ''}>${label}</option>`).join('')}</select></div>`
     let act = 0
     const rows = []
     for (const [i, s] of v.steps.entries()) {
-      if (s.act !== act) { act = s.act; rows.push(`<h2>${t('guide.act', { act })}</h2>`) }
+      if (s.act !== act) { act = s.act; rows.push(`<h2>${t('guide.act', { act })}${GuideParts.actTime(v, act)}</h2>`) }
       const state = i < v.step ? 'done' : i === v.step ? 'cur' : ''
-      const lines = s.lines.map(l => `<div class="ln${l.optional ? ' g-optional' : ''}">${GuideParts.optional(l)}${GuideParts.line(l.parts, v.level)}${GuideParts.reward(l)}${l.subs.map(x => `<div class="sub">${GuideParts.line(x, v.level)}</div>`).join('')}${GuideParts.gems(l.gems)}</div>`).join('')
+      const lines = s.lines.map(l => `<div class="ln${l.optional ? ' g-optional' : ''}">${GuideParts.optional(l)}${GuideParts.line(l.parts, v.level)}${GuideParts.reward(l)}${l.subs.map(x => `<div class="sub">${GuideParts.line(x, v.level)}</div>`).join('')}${GuideParts.gems(l.gems)}${GuideParts.shop(l)}</div>`).join('')
       // a link inside the step's button, so a span opened through the app rather than an <a>
       const notes = s.notes ? `<div class="gnotes"><span role="link" tabindex="0" data-link="${esc(s.notes)}" title="${t('guide.notesHint')}">${t('guide.notes')} ↗</span></div>` : ''
       rows.push(`<button class="gstep ${state}" data-step="${i}"${state === 'cur' ? ' aria-current="step"' : ''} title="${t(state === 'cur' ? 'guide.current' : 'guide.makeCurrent')}"><span class="n">${state === 'done' ? Icons.icon('check') : i + 1}</span><span>${GuideParts.town(s)}${lines}${notes}</span></button>`)
@@ -763,9 +777,11 @@
     list.scrollTop = scrolled
     if (jump) el.querySelector('.gstep.cur')?.scrollIntoView({ block: 'center' })
     $('bandit').onchange = setOptions
+    if ($('timerReset')) $('timerReset').onclick = () => { if (confirm(t('guide.timer.resetConfirm'))) invoke('guide_timer_reset') }
   }
   const setOptions = () => invoke('guide_options', { options: { bandit: $('bandit').value } })
   GuideParts.copyOnClick($('guide'))
+  GuideParts.runClock(() => current === 'guide' ? guide : null)
   // Cyclon's notes: open in the browser, without making the step current
   const openNotes = e => {
     const el = e.target.closest?.('[data-link]')
@@ -779,7 +795,8 @@
     const b = e.target.closest('.gstep')
     if (b && !b.classList.contains('cur')) invoke('guide_jump', { step: Number(b.dataset.step) })
   })
-  listen('guide', () => loadGuide(false))
+  const reloadGuide = () => loadGuide(false)
+  listen('guide', whenShown(reloadGuide))
 
   // ---- Build ----
   // a draft: anything changed here and not saved yet. While there is one, what the

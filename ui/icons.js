@@ -18,6 +18,8 @@ window.Icons = (() => {
     logout: '<path d="M8 2.5v6M4.4 4.6a5 5 0 1 0 7.2 0"/>',
     portal: '<ellipse cx="8" cy="8" rx="4" ry="6"/><ellipse cx="8" cy="8" rx="1.6" ry="3"/>',
     trial: '<path d="M2.5 13.5h11M4 13.5v-7M12 13.5v-7M8 13.5v-7M2.5 6.5 8 2.5l5.5 4z"/>',
+    // a stopwatch: the run timer
+    clock: '<circle cx="8" cy="9" r="5"/><path d="M8 9V6.5M6.5 2h3M8 2v2"/>',
     crafting: '<path d="M9.5 2.5 13.5 6.5 11.5 8.5 7.5 4.5z"/><path d="M8.5 7.5 2.5 13.5"/>',
   }
   const icon = name => paths[name] ? svg(paths[name]) : ''

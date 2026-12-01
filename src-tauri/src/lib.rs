@@ -78,12 +78,16 @@ struct App {
     season_league: Option<String>,
     /// that league is being learned or known; a failed lookup clears it to try again
     season_tried: bool,
+    /// seconds since 1970 when the log last moved the run timer (this session only)
+    timer_wall: Option<u64>,
 }
 
 /// The last items import from pathofexile.com, and when it can run again.
 #[derive(Default)]
 struct Gems {
     owned: Option<Vec<poeapi::OwnedGem>>,
+    /// fire, cold, lightning, chaos from the worn gear, as of `at`
+    resists: Option<[i32; 4]>,
     /// seconds since 1970 when `owned` was imported
     at: Option<u64>,
     /// why the last import failed
@@ -225,7 +229,7 @@ fn import_gems(handle: &AppHandle, asked: bool) {
             return;
         }
         match got {
-            Ok((owned, level, league)) => {
+            Ok(poeapi::Imported { gems: owned, level, league, resists }) => {
                 if let Some(league) = league.filter(|l| *l != st.saved.league) {
                     st.saved.league = league;
                     let _ = store::save(&st.path, &st.saved);
@@ -236,6 +240,7 @@ fn import_gems(handle: &AppHandle, asked: bool) {
                     let _ = store::save(&st.path, &st.saved);
                 }
                 st.gems.owned = Some(owned);
+                st.gems.resists = Some(resists);
                 st.gems.at = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).ok().map(|d| d.as_secs());
                 st.gems.error = None;
             }
@@ -788,8 +793,32 @@ fn on_log_line(handle: &AppHandle, line: &str) {
                 _ => false,
             }
         }
-        clientlog::Event::Entered { area, level } => {
+        clientlog::Event::Opened => {
+            if let Some(timer) = app.saved.guide_mut().timer.as_mut() {
+                timer.last = None;
+            }
+            false
+        }
+        clientlog::Event::Entered { area, level, at } => {
             app.area = Some((area.clone(), level));
+            if let Some(at) = at {
+                let route = guide::route();
+                let mut timer = app.saved.guide_progress().timer;
+                let finished = guide::tick(&mut timer, &area, guide::timer_act(route, &area), at);
+                for a in finished {
+                    let took = timer.as_ref().and_then(|t| t.act_time(a));
+                    let best = &mut app.saved.best_acts;
+                    if best.len() <= a as usize {
+                        best.resize(a as usize + 1, None);
+                    }
+                    if let Some(took) = took.filter(|t| best[a as usize].is_none_or(|b| *t < b)) {
+                        best[a as usize] = Some(took);
+                    }
+                }
+                app.saved.guide_mut().timer = timer;
+                app.timer_wall = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).ok().map(|d| d.as_secs());
+                let _ = store::save(&app.path, &app.saved);
+            }
             // the log handler holds the state: import once it lets go
             let h = handle.clone();
             std::thread::spawn(move || import_gems(&h, false));
@@ -1365,8 +1394,11 @@ fn drag_panel(
 /// The Leveling guide for the Character: every Guide step for its switches, and where it is.
 #[derive(Serialize)]
 struct GuideView {
+    /// every step, or only the current one when asked for `current` (none once done)
     steps: Vec<guide::Step>,
-    /// the current step; `steps.len()` when the campaign is done
+    /// how many steps the whole campaign has
+    total: usize,
+    /// the current step; `total` when the campaign is done
     step: usize,
     options: guide::Options,
     character: String,
@@ -1382,10 +1414,49 @@ struct GuideView {
     exp_levels: Option<(u32, u32)>,
     /// the Build has gems the guide can pick (false: no Build, or no gem the route gives)
     gems: bool,
+    /// passive points: on the tree against what the level and the quests so far give
+    points: Option<PointsCheck>,
+    /// resistances from the worn gear with Kitava's penalty, from Act 5 on
+    resists: Option<Resists>,
+    /// the campaign's play time
+    timer: Option<TimerView>,
+}
+
+#[derive(Serialize)]
+struct PointsCheck {
+    /// main-tree points the tracker counts as allocated (masteries included)
+    tree: usize,
+    /// one per level after the first
+    levels: u32,
+    /// from quests handed in before the current step
+    quests: u32,
+}
+
+#[derive(Serialize)]
+struct Resists {
+    /// fire, cold, lightning, chaos from the worn gear
+    gear: [i32; 4],
+    /// Kitava's penalty to every resistance at this point of the campaign
+    penalty: i32,
+    /// the penalty is the one the next Kitava fight brings (Acts 5 and 10), not yet taken
+    upcoming: bool,
+}
+
+#[derive(Serialize)]
+struct TimerView {
+    played: u64,
+    /// seconds since 1970 of the last area change, to keep counting from, while the game
+    /// runs; None after it restarted
+    since: Option<u64>,
+    /// each finished act: (act, seconds it took, the fastest it ever took)
+    acts: Vec<(u8, u64, Option<u64>)>,
+    break_secs: u64,
 }
 
 #[tauri::command(async)]
-fn guide_view(state: State<'_, AppState>) -> GuideView {
+/// `current`: only the current step, for the Guide panel, which shows nothing else. The
+/// whole campaign is ~125 KB of JSON, sent again on every area change.
+fn guide_view(current: Option<bool>, state: State<'_, AppState>) -> GuideView {
     let st = state.lock().unwrap();
     let route = guide::route();
     let progress = st.saved.guide_progress();
@@ -1402,8 +1473,37 @@ fn guide_view(state: State<'_, AppState>) -> GuideView {
         Some((last, level))
     });
     let area_level = area.filter(|(id, _)| !route.is_town(id)).map(|(_, level)| level);
+    let (total, step) = (steps.len(), progress.step.min(steps.len()));
+    let points = progress.level.filter(|_| st.saved.build.is_some()).map(|level| {
+        let t = tree::tree();
+        let tree = st.saved.allocated.iter().filter(|n| t.nodes.get(n).is_some_and(|n| n.kind != "start")).count();
+        let quests = steps[..step].iter().flat_map(|s| &s.lines).map(|l| l.points as u32).sum();
+        PointsCheck { tree, levels: level.saturating_sub(1), quests }
+    });
+    // the act the guide is in; the last one once the campaign is done
+    let act = steps.get(step).or(steps.last()).map_or(1, |s| s.act);
+    let resists = st.gems.resists.filter(|_| act >= 5).map(|gear| {
+        let (penalty, upcoming) = match act {
+            5 => (30, true),
+            6..=9 => (30, false),
+            10 => (60, true),
+            _ => (60, false),
+        };
+        Resists { gear, penalty, upcoming }
+    });
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+    let timer = progress.timer.as_ref().map(|t| TimerView {
+        played: t.played,
+        since: t.last.and(st.timer_wall).map(|wall| wall.min(now)),
+        acts: (1..=10).filter_map(|a| Some((a, t.act_time(a)?, st.saved.best_acts.get(a as usize).copied().flatten()))).collect(),
+        break_secs: guide::BREAK_SECS,
+    });
+    if current == Some(true) {
+        steps = steps.into_iter().skip(step).take(1).collect();
+    }
     GuideView {
-        step: progress.step.min(steps.len()),
+        step,
+        total,
         steps,
         options: progress.options,
         character: st.saved.character.clone(),
@@ -1413,6 +1513,9 @@ fn guide_view(state: State<'_, AppState>) -> GuideView {
         exp_levels: area_level.map(guide::full_exp_levels),
         area_level,
         gems: plan.is_some_and(|p| !p.wanted.is_empty()),
+        points,
+        resists,
+        timer,
     }
 }
 
@@ -1467,6 +1570,18 @@ fn guide_options(options: guide::Options, app: AppHandle, state: State<'_, AppSt
     let progress = st.saved.guide_mut();
     progress.options = options;
     progress.step = step;
+    store::save(&st.path, &st.saved)?;
+    drop(st);
+    let _ = app.emit("guide", ());
+    Ok(())
+}
+
+/// Starts the Character's run timer over: it begins again at the next area change.
+#[tauri::command]
+fn guide_timer_reset(app: AppHandle, state: State<'_, AppState>) -> Result<(), String> {
+    let mut st = state.lock().unwrap();
+    st.saved.guide_mut().timer = None;
+    st.timer_wall = None;
     store::save(&st.path, &st.saved)?;
     drop(st);
     let _ = app.emit("guide", ());
@@ -1875,6 +1990,7 @@ pub fn run() {
             set_item_set,
             open_link,
             guide_view,
+            guide_timer_reset,
             guide_jump,
             loadouts,
             switch_loadout,
@@ -1909,7 +2025,7 @@ pub fn run() {
                 Vec::new()
             };
             let show_whats_new = !whats_new.is_empty();
-            app.manage(Mutex::new(App { path, saved, pending: None, watching: None, playing: None, synced: None, frame: None, drag_from: None, refunding: Vec::new(), refund_unchecked: false, refund_job: None, epoch: 0, editor_epoch: None, gems_job: 0, update_ready: None, update_offer: None, whats_new, gems: Gems::default(), area: None, season_league: None, season_tried: false }));
+            app.manage(Mutex::new(App { path, saved, pending: None, watching: None, playing: None, synced: None, frame: None, drag_from: None, refunding: Vec::new(), refund_unchecked: false, refund_job: None, epoch: 0, editor_epoch: None, gems_job: 0, update_ready: None, update_offer: None, whats_new, gems: Gems::default(), area: None, season_league: None, season_tried: false, timer_wall: None }));
             upgrade_build(app.handle().clone());
 
             #[cfg(target_os = "macos")]

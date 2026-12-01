@@ -46,6 +46,7 @@ Complete {trial}
 #notes Act 10/Feeding Through
 Talk to {generic|Sin}
 ➞ {arena|Altar of Hunger}, kill {kill|Kitava, the Insatiable}
+    #sub Kitava takes another 30% from all your resistances (60% in all): cap them at 75% before maps
 Talk to {generic|Sin} ➞ {enter|2_10_town} #Oriath Docks
 Talk to {generic|Lilly Roth}, set sail from Oriath ➞ {enter|2_11_endgame_town} #Karui Shores
 #ifdef BANDIT_KILL

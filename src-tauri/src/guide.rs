@@ -146,6 +146,9 @@ pub struct Line {
     pub points: u8,
     /// a hand-in on this line gives respec points
     pub respec: bool,
+    /// searches to paste into the NPC's shop window that find every gem to buy here,
+    /// each within the game's 50 characters; empty for fewer than two gems to buy
+    pub shop: Vec<String>,
     /// the quests handed in on this line, with the reward offers they count
     #[serde(skip)]
     quests: Vec<(String, Vec<String>)>,
@@ -302,6 +305,7 @@ pub fn steps(route: &Route, options: &Options) -> Vec<Step> {
             optional: raw.parts.iter().any(optional),
             points,
             respec,
+            shop: Vec::new(),
             quests,
         });
         if let Some(to) = enters {
@@ -368,7 +372,143 @@ pub fn pick_gems(route: &Route, steps: &mut [Step], plan: &GemPlan) {
                 }
             }
         }
+        let to_buy: Vec<&str> = line.gems.iter().filter(|g| g.buy && !g.socketed).map(|g| g.name.as_str()).collect();
+        if to_buy.len() >= 2 {
+            line.shop = shop_searches(route, &to_buy);
+        }
     }
+}
+
+/// The game's search boxes take at most this many characters.
+const SEARCH_MAX: usize = 50;
+
+/// Searches for the shop window that between them find `names`: each gem by a short piece
+/// of its name no other gem's name has, joined with | (the search takes regular expressions).
+pub fn shop_searches(route: &Route, names: &[&str]) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for token in names.iter().map(|n| search_token(route, n)) {
+        match out.last_mut() {
+            Some(last) if last.len() + 1 + token.len() <= SEARCH_MAX => {
+                last.push('|');
+                last.push_str(&token);
+            }
+            _ => out.push(token),
+        }
+    }
+    out
+}
+
+/// The shortest piece of `name` that's in no other gem's name (Vaal and Awakened gems
+/// aren't sold in the campaign, so they don't count), in quotes when it holds a space.
+fn search_token(route: &Route, name: &str) -> String {
+    static CACHE: std::sync::OnceLock<std::sync::Mutex<HashMap<String, String>>> = std::sync::OnceLock::new();
+    let cache = CACHE.get_or_init(Default::default);
+    if let Some(t) = cache.lock().unwrap().get(name) {
+        return t.clone();
+    }
+    let lower = name.to_lowercase();
+    let others: Vec<String> = route
+        .gems
+        .values()
+        .map(|g| g.name.to_lowercase())
+        .filter(|n| *n != lower && !n.starts_with("vaal ") && !n.starts_with("awakened "))
+        .collect();
+    let unique = |piece: &str| !others.iter().any(|o| o.contains(piece));
+    let n = lower.len();
+    let pieces = |spaces: bool| {
+        // four letters at least, and longer across a space: short pieces turn up in the
+        // gems' description text, which the shop's search reads too
+        (4..=n).flat_map(|len| (0..=n - len).map(move |at| (at, len))).find_map(|(at, len)| {
+            let piece = lower.get(at..at + len)?;
+            let ok = !piece.starts_with(' ') && !piece.ends_with(' ') && (if piece.contains(' ') { spaces && len >= 7 } else { true });
+            (ok && unique(piece)).then(|| piece.to_string())
+        })
+    };
+    let token = match pieces(false).or_else(|| pieces(true)) {
+        Some(p) if p.contains(' ') => format!("\"{p}\""),
+        Some(p) => p,
+        None => format!("\"{lower}\""),
+    };
+    cache.lock().unwrap().insert(name.to_string(), token.clone());
+    token
+}
+
+/// A gap between two area changes longer than this was a break (AFK, the game closed),
+/// not play: the timer doesn't count it.
+pub const BREAK_SECS: u64 = 15 * 60;
+
+/// The campaign's play time for one Character, from the log's area changes.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct RunTimer {
+    /// seconds played, counted between area changes
+    pub played: u64,
+    /// the log time of the last area change; None after the game restarted
+    pub last: Option<u64>,
+    /// the last act entered
+    pub act: u8,
+    /// `ends[a]`: `played` when act `a` was finished (index 0: the run's start at the
+    /// Twilight Strand). None for acts not seen from start to end.
+    pub ends: Vec<Option<u64>>,
+}
+
+impl RunTimer {
+    /// Seconds spent in act `a`, when the timer saw all of it.
+    pub fn act_time(&self, a: u8) -> Option<u64> {
+        let a = a as usize;
+        Some(self.ends.get(a).copied().flatten()? - self.ends.get(a.checked_sub(1)?).copied().flatten()?)
+    }
+}
+
+/// The act an area counts for in the timer: the campaign's acts 1–10, and 11 for the
+/// Epilogue's Karui Shores, which ends act 10. Labyrinth trials, hideouts and maps don't count.
+pub fn timer_act(route: &Route, area: &str) -> Option<u8> {
+    if area.contains("Labyrinth") {
+        return None;
+    }
+    route.areas.get(area).map(|a| a.act).filter(|a| (1..=11).contains(a))
+}
+
+/// Moves the timer on for an area change at log time `at`. Returns the acts finished by it.
+pub fn tick(timer: &mut Option<RunTimer>, area: &str, act: Option<u8>, at: u64) -> Vec<u8> {
+    let Some(act) = act else {
+        // still time played (a trial, the hideout), just no act
+        if let Some(t) = timer {
+            count(t, at);
+        }
+        return Vec::new();
+    };
+    let t = timer.get_or_insert_with(|| {
+        let mut t = RunTimer { act, ..RunTimer::default() };
+        // the run starts at the Twilight Strand; begun anywhere else, the first act seen isn't whole
+        if area == "1_1_1" {
+            t.ends = vec![Some(0)];
+        }
+        t
+    });
+    count(t, at);
+    let mut finished = Vec::new();
+    while t.act < act {
+        let a = t.act as usize;
+        if t.ends.len() <= a {
+            t.ends.resize(a + 1, None);
+        }
+        t.ends[a] = Some(t.played);
+        finished.push(t.act);
+        t.act += 1;
+    }
+    finished.retain(|a| t.act_time(*a).is_some());
+    finished
+}
+
+fn count(t: &mut RunTimer, at: u64) {
+    if let Some(last) = t.last {
+        let gap = at.saturating_sub(last);
+        if gap <= BREAK_SECS {
+            t.played += gap;
+        }
+    }
+    t.last = Some(at);
 }
 
 /// The Character levels that get full experience in an area of `area_level`: those within
@@ -422,6 +562,48 @@ pub fn same_place(before: &[Step], current: usize, after: &[Step]) -> usize {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn shop_searches_find_each_gem_and_no_other() {
+        let r = route();
+        let names: Vec<String> = r.gems.values().map(|g| g.name.to_lowercase()).collect();
+        let want = ["Added Cold Damage Support", "Frostblink", "Faster Attacks Support", "Holy Flame Totem", "Fireball"];
+        let searches = shop_searches(r, &want);
+        assert!(searches.iter().all(|s| s.len() <= SEARCH_MAX), "{searches:?}");
+        let tokens: Vec<String> = searches.iter().flat_map(|s| s.split('|')).map(|t| t.trim_matches('"').to_string()).collect();
+        assert_eq!(tokens.len(), want.len());
+        for (token, gem) in tokens.iter().zip(want) {
+            assert!(gem.to_lowercase().contains(token.as_str()), "{token} in {gem}");
+            let hits = names.iter().filter(|n| n.contains(token.as_str()) && !n.starts_with("vaal ") && !n.starts_with("awakened ")).count();
+            assert_eq!(hits, 1, "{token} finds only {gem}");
+        }
+    }
+
+    #[test]
+    fn times_the_acts_without_breaks() {
+        let r = route();
+        let mut t = None;
+        let mut go = |area: &str, at: u64| tick(&mut t, area, timer_act(r, area), at);
+        assert!(go("1_1_1", 1000).is_empty());
+        assert!(go("1_1_2", 1060).is_empty());
+        // a night away: not counted
+        assert!(go("1_1_3", 1060 + 8 * 3600).is_empty());
+        let night = 1060 + 8 * 3600;
+        assert!(go("1_Labyrinth_boss_3", night + 30).is_empty(), "a trial is no act");
+        assert_eq!(go("1_2_town", night + 100), vec![1]);
+        drop(go);
+        let timer = t.clone().unwrap();
+        assert_eq!(timer.played, 60 + 100);
+        assert_eq!(timer.act_time(1), Some(160));
+        assert_eq!(timer.act, 2);
+
+        // begun in Act 3: Act 3 isn't whole, Act 4 is
+        let mut t = None;
+        tick(&mut t, "1_3_1", timer_act(r, "1_3_1"), 0);
+        assert!(tick(&mut t, "1_4_1", timer_act(r, "1_4_1"), 600).is_empty());
+        assert_eq!(tick(&mut t, "1_5_1", timer_act(r, "1_5_1"), 900), vec![4]);
+        assert_eq!(t.unwrap().act_time(4), Some(300));
+    }
+
     use super::*;
 
     /// a small route of our own: two zones and a town
