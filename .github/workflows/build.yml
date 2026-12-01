@@ -117,7 +117,8 @@ jobs:
           codesign --verify --deep --strict "$app"
           codesign -dvv "$app" 2>&1 | grep -E "^(Identifier|Authority|Signature|TeamIdentifier)="
           req="$(codesign -d -r- "$app" 2>&1)"; echo "$req"
-          if [ -n "$IDENTITY" ]; then echo "$req" | grep -q "certificate leaf" || { echo "::error::the app isn't signed with the certificate"; exit 1; }; fi
+          # self-signed, so the requirement names it as the root: certificate root = H"<its SHA-1>"
+          if [ -n "$IDENTITY" ]; then echo "$req" | grep -qi "certificate root = H\"$IDENTITY\"" || { echo "::error::the app isn't signed with the certificate"; exit 1; }; fi
 
   # Each build merges its part into the release's latest.json; two finishing together can
   # overwrite each other's. Fail loudly rather than ship an update one OS never sees.
