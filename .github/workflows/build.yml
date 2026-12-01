@@ -77,9 +77,29 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - if: matrix.platform == 'macos-latest'
         run: cargo test --manifest-path src-tauri/Cargo.toml --lib
+      # Signs the Mac app with the same self-signed certificate every build, so macOS keeps its
+      # Input Monitoring grant across updates (it keys the grant to the signature; ad-hoc
+      # signing changes it every build). Gatekeeper still treats the app as unidentified.
+      - if: matrix.platform == 'macos-latest'
+        env:
+          MACOS_CERTIFICATE: ${{ secrets.MACOS_CERTIFICATE }}
+          MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+        run: |
+          [ -n "$MACOS_CERTIFICATE" ] || { echo "No signing certificate: ad-hoc signing"; exit 0; }
+          kc="$RUNNER_TEMP/signing.keychain-db"; pw="$(uuidgen)"
+          echo "$MACOS_CERTIFICATE" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security create-keychain -p "$pw" "$kc"
+          security set-keychain-settings -t 3600 -u "$kc"
+          security unlock-keychain -p "$pw" "$kc"
+          security import "$RUNNER_TEMP/cert.p12" -k "$kc" -f pkcs12 -P "$MACOS_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$pw" "$kc"
+          security list-keychains -d user -s "$kc" $(security list-keychains -d user | tr -d '"')
+          rm "$RUNNER_TEMP/cert.p12"
+          security find-identity -p codesigning "$kc"
       - uses: tauri-apps/tauri-action@v1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          APPLE_SIGNING_IDENTITY: ${{ matrix.platform == 'macos-latest' && secrets.MACOS_SIGNING_IDENTITY || '' }}
           # signs the updater artifacts; tauri-action then uploads latest.json with the release
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
@@ -88,6 +108,16 @@ jobs:
           # the release job's release; each build adds its files and its part of latest.json
           releaseId: ${{ needs.release.outputs.id }}
           args: ${{ matrix.args }}
+      # The grant only survives updates if the signature names the certificate, not this build's hash
+      - if: matrix.platform == 'macos-latest'
+        env:
+          IDENTITY: ${{ secrets.MACOS_SIGNING_IDENTITY }}
+        run: |
+          app="src-tauri/target/universal-apple-darwin/release/bundle/macos/POE Tracker.app"
+          codesign --verify --deep --strict "$app"
+          codesign -dvv "$app" 2>&1 | grep -E "^(Identifier|Authority|Signature|TeamIdentifier)="
+          req="$(codesign -d -r- "$app" 2>&1)"; echo "$req"
+          if [ -n "$IDENTITY" ]; then echo "$req" | grep -q "certificate leaf" || { echo "::error::the app isn't signed with the certificate"; exit 1; }; fi
 
   # Each build merges its part into the release's latest.json; two finishing together can
   # overwrite each other's. Fail loudly rather than ship an update one OS never sees.

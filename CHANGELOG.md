@@ -3,6 +3,10 @@
 What changed in each version, as the app shows it once after updating. Newest first; each
 version is a `## x.y.z` heading followed by `- ` bullets written for players.
 
+## 0.17.2
+
+- macOS: updates no longer turn off Input Monitoring. The app is now signed the same way every time, so after allowing it once more for this update, it stays allowed through later ones.
+
 ## 0.17.1
 
 - Gem pictures in the Gems section show as one gem again: for many gems, the gold adornment was drawn apart from the gem beside it.
