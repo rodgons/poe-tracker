@@ -57,6 +57,12 @@ _Avoid_: Town trip, town stop
 **Level target**: The level a Guide step advises the Character to have reached by that point (e.g. 12 before killing Merveil, fractions allowed), shown against the Character's current level as behind, on target or ahead. Advice only; it never holds back the Leveling guide.
 _Avoid_: Recommended level, level check
 
+**Run timer**: The Character's campaign play time, counted from the Client log's area changes. A gap over 15 minutes between two area changes is a break and isn't counted. Each act's time is kept, and the fastest time any Character took for each act is the best time.
+_Avoid_: Speedrun timer, splits
+
+**Shop search**: A search for an NPC's shop window that finds every gem a Guide step's line buys, copied with a click.
+_Avoid_: Regex, vendor string
+
 **Language**: The language the app shows its own text in (the Main window, the in-game panels, the tray menu and its messages). It follows the computer's language unless the player picks one in Settings. Distinct from the language the game client runs in, which the player sets in the game; the app reads the Client log in either way.
 _Avoid_: Locale, translation
 

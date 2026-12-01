@@ -119,8 +119,19 @@ pub struct OwnedGem {
     pub icon: String,
 }
 
-/// The Character's socketed gems, and its level and league when the answer gives them.
-pub fn items(account: &str, character: &str) -> Result<(Vec<OwnedGem>, Option<u32>, Option<String>), String> {
+/// What get-items tells about the Character.
+#[derive(Debug, Default, PartialEq)]
+pub struct Imported {
+    pub gems: Vec<OwnedGem>,
+    pub level: Option<u32>,
+    pub league: Option<String>,
+    /// fire, cold, lightning and chaos resistance from the worn gear's mods (not the
+    /// passive tree, not the Kitava penalty)
+    pub resists: [i32; 4],
+}
+
+/// The Character's socketed gems, gear resistances, and its level and league when the answer gives them.
+pub fn items(account: &str, character: &str) -> Result<Imported, String> {
     let url = format!(
         "{SITE}/get-items?accountName={}&character={}&realm=pc",
         account_param(account),
@@ -132,7 +143,34 @@ pub fn items(account: &str, character: &str) -> Result<(Vec<OwnedGem>, Option<u3
 /// Slots the gem comparison ignores: weapon swap, flasks and anything not worn.
 const SKIPPED_SLOTS: [&str; 4] = ["Weapon2", "Offhand2", "Flask", "MainInventory"];
 
-fn parse_items(body: &str) -> Result<(Vec<OwnedGem>, Option<u32>, Option<String>), String> {
+/// The resistances one mod line gives: "+30% to Fire Resistance", "+12% to all Elemental
+/// Resistances", "+15% to Cold and Chaos Resistances", "-10% to Lightning Resistance".
+pub fn mod_resists(line: &str) -> [i32; 4] {
+    let mut out = [0; 4];
+    let line = line.trim();
+    let (sign, rest) = match line.as_bytes().first() {
+        Some(b'+') => (1, &line[1..]),
+        Some(b'-') => (-1, &line[1..]),
+        _ => return out,
+    };
+    let digits: String = rest.chars().take_while(|c| c.is_ascii_digit()).collect();
+    let Ok(n) = digits.parse::<i32>() else { return out };
+    let Some(what) = rest[digits.len()..].strip_prefix("% to ") else { return out };
+    if what == "all Elemental Resistances" {
+        return [sign * n, sign * n, sign * n, 0];
+    }
+    let Some(names) = what.strip_suffix(" Resistances").or_else(|| what.strip_suffix(" Resistance")) else { return out };
+    for name in names.split(" and ") {
+        match ["Fire", "Cold", "Lightning", "Chaos"].iter().position(|r| *r == name) {
+            Some(i) => out[i] += sign * n,
+            // "+10% to maximum Fire Resistance" and the like: not a resistance
+            None => return [0; 4],
+        }
+    }
+    out
+}
+
+fn parse_items(body: &str) -> Result<Imported, String> {
     #[derive(Deserialize)]
     struct Items {
         items: Vec<Item>,
@@ -154,6 +192,16 @@ fn parse_items(body: &str) -> Result<(Vec<OwnedGem>, Option<u32>, Option<String>
         sockets: Vec<Socket>,
         #[serde(rename = "socketedItems", default)]
         socketed: Vec<Socketed>,
+        #[serde(rename = "implicitMods", default)]
+        implicit: Vec<String>,
+        #[serde(rename = "explicitMods", default)]
+        explicit: Vec<String>,
+        #[serde(rename = "craftedMods", default)]
+        crafted: Vec<String>,
+        #[serde(rename = "enchantMods", default)]
+        enchant: Vec<String>,
+        #[serde(rename = "fracturedMods", default)]
+        fractured: Vec<String>,
     }
     #[derive(Deserialize)]
     struct Socket {
@@ -202,9 +250,15 @@ fn parse_items(body: &str) -> Result<(Vec<OwnedGem>, Option<u32>, Option<String>
             .unwrap_or(0)
     };
     let mut gems = Vec::new();
+    let mut resists = [0; 4];
     for (i, item) in parsed.items.iter().enumerate() {
         if SKIPPED_SLOTS.contains(&item.slot.as_str()) {
             continue;
+        }
+        for line in [&item.implicit, &item.explicit, &item.crafted, &item.enchant, &item.fractured].into_iter().flatten() {
+            for (total, r) in resists.iter_mut().zip(mod_resists(line)) {
+                *total += r;
+            }
         }
         for g in item.socketed.iter().filter(|g| !g.abyss && g.support.is_some()) {
             let name = if g.base_type.is_empty() { &g.type_line } else { &g.base_type };
@@ -222,7 +276,7 @@ fn parse_items(body: &str) -> Result<(Vec<OwnedGem>, Option<u32>, Option<String>
         }
     }
     let (level, league) = parsed.character.map(|c| (c.level, c.league)).unwrap_or_default();
-    Ok((gems, level, league))
+    Ok(Imported { gems, level, league, resists })
 }
 
 fn get(url: &str) -> Result<String, String> {
@@ -287,16 +341,17 @@ mod tests {
     #[test]
     fn reads_socketed_gems() {
         let body = r#"{"items":[
-            {"inventoryId":"Boots","sockets":[{"group":0},{"group":0},{"group":1}],"socketedItems":[
+            {"inventoryId":"Boots","implicitMods":["+8% to all Elemental Resistances"],"explicitMods":["+30% to Fire Resistance","+12% to Cold and Chaos Resistances"],"craftedMods":["-5% to Lightning Resistance"],"sockets":[{"group":0},{"group":0},{"group":1}],"socketedItems":[
               {"socket":0,"support":true,"typeLine":"More Duration Support","baseType":"More Duration Support",
                "properties":[{"name":"Duration, Support","values":[]},{"name":"Level","values":[["20 (Max)",0]]},{"name":"Quality","values":[["+23%",1]]}]},
               {"socket":1,"support":false,"typeLine":"Vaal Molten Shell","baseType":"Vaal Molten Shell",
                "properties":[{"name":"Level","values":[["21 (Max)",0]]}],"hybrid":{"isVaalGem":true,"baseTypeName":"Molten Shell"}},
               {"socket":2,"support":false,"typeLine":"Herald of Ash","icon":"https://web.poecdn.com/gen/image/x/HeraldOfAsh.png","properties":[{"name":"Level","values":[["7",0]]}]}]},
             {"inventoryId":"Belt","sockets":[{"group":0}],"socketedItems":[{"socket":0,"abyssJewel":true,"typeLine":"Murderous Eye Jewel"}]},
-            {"inventoryId":"Weapon2","sockets":[{"group":0}],"socketedItems":[{"socket":0,"support":false,"typeLine":"Dash"}]}],
+            {"inventoryId":"Weapon2","explicitMods":["+40% to Fire Resistance"],"sockets":[{"group":0}],"socketedItems":[{"socket":0,"support":false,"typeLine":"Dash"}]}],
             "character":{"name":"x","level":12,"league":"Keepers"}}"#;
-        let (gems, level, league) = parse_items(body).unwrap();
+        let Imported { gems, level, league, resists } = parse_items(body).unwrap();
+        assert_eq!(resists, [38, 20, 3, 12], "worn gear only: the weapon swap's Fire Resistance is left out");
         assert_eq!(level, Some(12));
         assert_eq!(league.as_deref(), Some("Keepers"));
         assert_eq!(gems.len(), 3, "abyss jewels and weapon swap are left out");
@@ -307,6 +362,16 @@ mod tests {
         assert_ne!(gems[1].link, gems[2].link);
         assert_eq!(gems[2].name, "Herald of Ash");
         assert_eq!(gems[2].icon, "https://web.poecdn.com/gen/image/x/HeraldOfAsh.png");
+    }
+
+    #[test]
+    fn reads_resistance_mods() {
+        assert_eq!(mod_resists("+30% to Fire Resistance"), [30, 0, 0, 0]);
+        assert_eq!(mod_resists("+12% to all Elemental Resistances"), [12, 12, 12, 0]);
+        assert_eq!(mod_resists("+15% to Fire and Lightning Resistances"), [15, 0, 15, 0]);
+        assert_eq!(mod_resists("-20% to Chaos Resistance"), [0, 0, 0, -20]);
+        assert_eq!(mod_resists("+1% to maximum Fire Resistance"), [0; 4]);
+        assert_eq!(mod_resists("+20 to maximum Life"), [0; 4]);
     }
 
     #[test]

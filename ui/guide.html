@@ -39,7 +39,7 @@
   await I18n.ready
   const { invoke } = window.__TAURI__.core
   const { listen } = window.__TAURI__.event
-  const { esc, line, optional, reward, town, gems, exp } = GuideParts
+  const { esc, line, optional, reward, town, gems, shop, exp, stats, runClock } = GuideParts
   document.querySelector('style').textContent += GuideParts.css
   const panel = document.getElementById('panel')
   let hotkey = KeyLabel.format({ code: 'KeyL', alt: true })
@@ -57,11 +57,12 @@
       return
     }
     const s = v.steps[0]
-    const rows = s.lines.map((l, i) => `<li class="${i === s.lines.length - 1 && s.to ? 'last' : ''}${l.optional ? ' g-optional' : ''}">${optional(l)}${line(l.parts, v.level)}${reward(l)}${l.subs.map(x => `<div class="sub">${line(x, v.level)}</div>`).join('')}${gems(l.gems)}</li>`).join('')
-    panel.innerHTML = `${town(s)}<ol>${rows}</ol><footer><span>${t('guidepanel.where', { act: s.act, step: v.step + 1, total })}</span>${keys}${exp(v)}${nav}</footer>`
+    const rows = s.lines.map((l, i) => `<li class="${i === s.lines.length - 1 && s.to ? 'last' : ''}${l.optional ? ' g-optional' : ''}">${optional(l)}${line(l.parts, v.level)}${reward(l)}${l.subs.map(x => `<div class="sub">${line(x, v.level)}</div>`).join('')}${gems(l.gems)}${shop(l)}</li>`).join('')
+    panel.innerHTML = `${town(s)}<ol>${rows}</ol>${stats(v)}<footer><span>${t('guidepanel.where', { act: s.act, step: v.step + 1, total })}</span>${keys}${exp(v)}${nav}</footer>`
   }
 
   const load = () => invoke('guide_view', { current: true }).then(v => { view = v; render() })
+  runClock(() => view)
   load()
   // also sent for another Character's progress and a new Tree spec's class
   listen('guide', load)
