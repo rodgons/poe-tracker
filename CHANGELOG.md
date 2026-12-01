@@ -3,6 +3,10 @@
 What changed in each version, as the app shows it once after updating. Newest first; each
 version is a `## x.y.z` heading followed by `- ` bullets written for players.
 
+## 0.17.1
+
+- Gem pictures in the Gems section show as one gem again: for many gems, the gold adornment was drawn apart from the gem beside it.
+
 ## 0.17.0
 
 - **Run timer** in the Leveling guide: your campaign play time from the game's log (breaks over 15 minutes don't count), how long each act took, and your best time per act. Restart it from the Guide section.

@@ -580,8 +580,22 @@
     const art = window.GemIcons?.[gemKey(name)]
     const src = own || (art ? `https://web.poecdn.com/image/${art}.png` : '')
     return src
-      ? `<img class="gicon" src="${esc(src)}" alt="" loading="lazy" onerror="this.classList.add('none')">`
+      ? `<img class="gicon" src="${esc(src)}" alt="" loading="lazy" onload="gemFrames(this)" onerror="this.classList.add('none')">`
       : '<span class="gicon none"></span>'
+  }
+  // Many of GGG's gem pictures are a strip of frames side by side (the adornment, an empty frame, the gem),
+  // which the game draws on top of each other: do the same instead of shrinking the whole strip
+  window.gemFrames = img => {
+    const n = Math.round(img.naturalWidth / img.naturalHeight)
+    if (n < 2) return
+    const url = `url("${img.src.replace(/"/g, '%22')}")`
+    const el = document.createElement('span')
+    el.className = img.className
+    el.style.backgroundImage = Array(n).fill(url).join(', ')
+    el.style.backgroundSize = `${n * 100}% 100%`
+    el.style.backgroundPosition = Array.from({ length: n }, (_, k) => `${(k / (n - 1)) * 100}% 0`).join(', ')
+    el.style.backgroundRepeat = 'no-repeat'
+    img.replaceWith(el)
   }
   function ago(secs) {
     const m = Math.floor((Date.now() / 1000 - secs) / 60)
