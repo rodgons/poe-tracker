@@ -3,6 +3,10 @@
 What changed in each version, as the app shows it once after updating. Newest first; each
 version is a `## x.y.z` heading followed by `- ` bullets written for players.
 
+## 0.17.3
+
+- A test of the macOS signing: Input Monitoring should stay allowed through this update.
+
 ## 0.17.2
 
 - macOS: updates no longer turn off Input Monitoring. The app is now signed the same way every time, so after allowing it once more for this update, it stays allowed through later ones.
