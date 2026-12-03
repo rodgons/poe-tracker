@@ -91,6 +91,7 @@
   "tree.ascendancyLabel": "{name} Ascendancy",
   "tree.ascToggle": "click to minimize or show the Ascendancy",
   "nav.notSaved": "Not saved",
+  "nav.chooseBuildFirst": "Choose a build first",
   "nav.followingHint": "The loadout you're following · click to change",
   "nav.following": "Following",
   "nav.resyncHint": "Import the Character's taken points from pathofexile.com again",

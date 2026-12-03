@@ -91,6 +91,7 @@
   "tree.ascendancyLabel": "Ascensão {name}",
   "tree.ascToggle": "clique para minimizar ou mostrar a Ascensão",
   "nav.notSaved": "Não salvo",
+  "nav.chooseBuildFirst": "Escolha uma build primeiro",
   "nav.followingHint": "O loadout que você está seguindo · clique para trocar",
   "nav.following": "Seguindo",
   "nav.resyncHint": "Importar de novo os pontos alocados do Personagem no pathofexile.com",

@@ -7,6 +7,7 @@ version is a `## x.y.z` heading followed by `- ` bullets written for players.
 
 - Gems import again. pathofexile.com changed how it sends item details, and the Gems section said "Account not found" even though your account was fine.
 - When pathofexile.com answers in a way the app doesn't understand, it now says so, not "Account not found".
+- Until you choose a build, the app opens on the Build section, and Tree, Gems, Items and Guide stay locked (Settings stays open).
 - Uses far less memory: the panels and the Main window are only kept while you use them. Running in the tray it now takes under 100 MB, down from over 500 MB.
 
 ## 0.17.3

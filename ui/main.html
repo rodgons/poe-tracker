@@ -22,6 +22,8 @@
   nav button.go:hover { background: var(--scene2); color: var(--ink); }
   nav button.go[aria-current="page"] { background: var(--alloc-bg); border-color: rgba(217, 180, 90, .35); color: var(--alloc); font-weight: 600; }
   nav button.go:focus-visible { outline: 2px solid var(--alloc); outline-offset: -2px; }
+  nav button.go[aria-disabled="true"] { opacity: .4; cursor: not-allowed; }
+  nav button.go[aria-disabled="true"]:hover { background: none; color: inherit; }
   /* a Build draft not saved yet */
   nav .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--next); }
   nav .dot[hidden] { display: none; }
@@ -444,8 +446,20 @@
   // ---- sections ----
   const names = { tree: 1, gems: 1, items: 1, guide: 1, build: 1, settings: 1 }
   let current = null
+  // until a build is saved only Build and Settings open (Settings holds the Language and Client.txt)
+  const locked = name => !hasBuild && name !== 'build' && name !== 'settings'
+  function lockTabs() {
+    document.querySelectorAll('nav button.go').forEach(b => {
+      const no = locked(b.dataset.go)
+      b.setAttribute('aria-disabled', String(no))
+      if (no) { b.dataset.i18nTitle = 'nav.chooseBuildFirst'; b.title = t('nav.chooseBuildFirst') }
+      else if (b.dataset.i18nTitle === 'nav.chooseBuildFirst') { delete b.dataset.i18nTitle; b.removeAttribute('title') }
+    })
+    if (current && locked(current)) show('build')
+  }
   function show(name) {
     if (!names[name]) return
+    if (locked(name)) name = 'build'
     current = name
     for (const id of Object.keys(names)) $(id).hidden = id !== name
     document.querySelectorAll('nav button.go').forEach(b => b.dataset.go === name ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'))
@@ -975,6 +989,7 @@
   async function loadSetup(first) {
     const s = await invoke('current_setup')
     hasBuild = s.specs.length > 0
+    lockTabs()
     showLog(s.log_path)
     if (document.activeElement !== $('points')) $('points').value = s.points
     $('sync').hidden = !hasBuild
