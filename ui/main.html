@@ -100,6 +100,7 @@
   .treebody { flex: 1; display: flex; min-height: 0; }
   #stage { flex: 1; position: relative; min-width: 0; }
   #stage svg { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
+  #stage canvas.treeart { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
   svg.zoomed { cursor: grab; }
   svg.dragging { cursor: grabbing; }
   #hint { position: absolute; right: 12px; bottom: 10px; color: var(--plan); font-size: 12.5px; pointer-events: none; }
@@ -416,6 +417,7 @@
 
 <script src="i18n.js"></script>
 <script src="minitree.js"></script>
+<script src="treeart.js"></script>
 <script src="keys.js"></script>
 <script src="gem-icons.js"></script>
 <script src="icons.js"></script>
@@ -508,7 +510,15 @@
     const w = Math.max(1, stage.clientWidth), h = Math.max(1, stage.clientHeight)
     stage.querySelector('svg.minitree')?.remove()
     stage.querySelector('.asc')?.remove()
-    stage.insertAdjacentHTML('afterbegin', MiniTree.draw(data.view, w, h / w, cam))
+    // GGG's tree art underneath once its sheets have loaded from their server; the plain Mini-tree until then
+    const art = TreeArt.ready()
+    stage.insertAdjacentHTML('afterbegin', MiniTree.draw(data.view, w, h / w, cam, { art }))
+    if (art) {
+      let canvas = stage.querySelector('canvas.treeart')
+      if (!canvas) { canvas = document.createElement('canvas'); canvas.className = 'treeart'; canvas.setAttribute('aria-hidden', 'true') }
+      stage.prepend(canvas) // first, so the SVG's marks sit on top of it
+      TreeArt.draw(canvas, cam.frame, new Map(data.view.nodes.map(n => [n.id, n.s])))
+    }
     const a = data.view.asc
     if (a) stage.insertAdjacentHTML('beforeend', MiniTree.inset(a, Math.round(Math.min(280, Math.max(160, w * .3))), { names: true, pending: data.view.pending }))
   }
@@ -1238,6 +1248,7 @@
 
   // ---- load ----
   const loadTree = () => invoke('build_view').then(d => { data = d; renderTree(); banners() })
+  TreeArt.load().then(ok => { if (ok) drawTree() })
   // any change to the plan (a tick, a re-sync, a new spec, new settings) reloads what shows it;
   // the gems and guide have events of their own. While the window is hidden (closed to the
   // tray, playing) the reload waits until it shows again.

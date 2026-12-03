@@ -22,7 +22,7 @@ Three things together, which a second-screen PoB or a generic overlay can't hone
 
 1. **It tracks itself.** Allocations are read from the game's own Client log, so taken points tick off with no input from the player.
 2. **It lives inside the game.** The Corner panel shows only inside the Path of Exile window, toggled by the Panel hotkey.
-3. **It stays clearly within the game's rules.** It reads the log, the clipboard and its own window only. It never reads game memory, injects code, edits game files or sends input to the game. Its only network requests are the player's own pathofexile.com profile (passives and gear), pathofexile.com's public league list (to name the current league), gem pictures from GGG's image server (web.poecdn.com) in the Main window's Gems section, and a launch-time update check against its GitHub releases. Trade links in the Items section open pathofexile.com/trade in the player's browser, and Cyclon's notes in the Guide section open definitivguide.com there; the app itself never calls either site.
+3. **It stays clearly within the game's rules.** It reads the log, the clipboard and its own window only. It never reads game memory, injects code, edits game files or sends input to the game. Its only network requests are the player's own pathofexile.com profile (passives and gear), pathofexile.com's public league list (to name the current league), gem pictures and the passive tree's sprite sheets from GGG's image server (web.poecdn.com) in the Main window's Gems and Tree sections, and a launch-time update check against its GitHub releases. Trade links in the Items section open pathofexile.com/trade in the player's browser, and Cyclon's notes in the Guide section open definitivguide.com there; the app itself never calls either site.
 
 ## Operating Context
 
@@ -52,7 +52,7 @@ Three things together, which a second-screen PoB or a generic overlay can't hone
 
 ## Brand Commitments
 
-- Colours follow Path of Exile's own palette (user's direction, 2026-11-23), so the app reads as part of the game's world. This covers colour only: never use GGG's art, textures, logos or other assets, with one exception the owner approved (2026-11-24): the Gems section shows each gem's own picture, loaded from GGG's image server rather than bundled. The in-game panels stay free of GGG art.
+- Colours follow Path of Exile's own palette (user's direction, 2026-11-23), so the app reads as part of the game's world. This covers colour only: never use GGG's art, textures, logos or other assets, with two exceptions the owner approved, both loaded from GGG's image server rather than bundled: the Gems section shows each gem's own picture (2026-11-24), and the Main window's Tree section draws the passive tree with GGG's tree sprite sheets (2026-12-02), falling back to the plain Mini-tree when they can't load. The in-game panels stay free of GGG art.
 
 ## Evidence on Hand
 
