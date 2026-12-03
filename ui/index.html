@@ -113,7 +113,7 @@
     const notes = v.notices.length ? `<span class="note">${v.notices.map(esc).join(' · ')}</span>` : ''
     const stopped = v.stopped ? `<div class="banner">${icon.pause}<span>${esc(v.stopped)}</span></div>` : ''
     const who = v.character ? `<b>${esc(v.character)}</b> · ` : ''
-    const tree = MiniTree.draw(v, 392, 0.72, cam)
+    const tree = MiniTree.draw(v, 392, 0.72, cam, { lead: true })
     panel.innerHTML = `
       <div class="hd" title="${t('corner.titleHint', { spec: esc(v.spec) })}"><h1>${esc(v.spec)}</h1><span>${who}${v.done} / ${v.total}<i class="zm">${zoomText()}</i></span></div>
       <div class="bar"><i style="width:${v.total ? 100 * v.done / v.total : 0}%"></i></div>
@@ -127,11 +127,18 @@
   function redrawTree() {
     const stage = panel.querySelector('.stage'), zm = panel.querySelector('.hd .zm')
     if (!stage || !zm || !view || view.error || !view.total) return render(view)
-    stage.innerHTML = MiniTree.draw(view, 392, 0.72, cam) + (view.asc ? MiniTree.inset(view.asc, 140, { pending: view.pending }) : '')
+    stage.innerHTML = MiniTree.draw(view, 392, 0.72, cam, { lead: true }) + (view.asc ? MiniTree.inset(view.asc, 140, { pending: view.pending }) : '')
     zm.textContent = zoomText()
   }
 
   let view = null
+  // a new Next point 1 (a point was just taken): a zoomed view moves to it, even after a drag
+  let leading = null
+  function follow(v) {
+    const first = v?.nodes?.find(n => n.i === 1)?.id ?? null
+    if (first !== leading) { leading = first; cam.center = null }
+    return v
+  }
   const panel = document.getElementById('panel')
   // the window follows the panel's height (plus its 8px margins)
   let fitted = 0
@@ -149,9 +156,9 @@
   } catch {}
   let loaded = false, loadError = ''
   const failed = why => { loaded = true; loadError = why; render(view) }
-  invoke('panel_view').then(v => { loaded = true; loadError = ''; view = v; render(view) }, e => failed(String(e)))
+  invoke('panel_view').then(v => { loaded = true; loadError = ''; view = follow(v); render(view) }, e => failed(String(e)))
   setTimeout(() => { if (!loaded) failed(t('corner.tooLong')) }, 8000)
-  listen('plan', e => { loaded = true; loadError = ''; view = e.payload; render(view) })
+  listen('plan', e => { loaded = true; loadError = ''; view = follow(e.payload); render(view) })
   const useBinds = b => { hotkey = KeyLabel.format(b.toggle); render(view) }
   invoke('key_binds').then(useBinds)
   listen('binds', e => useBinds(e.payload))

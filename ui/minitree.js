@@ -32,8 +32,11 @@ const MiniTree = (() => {
 
   /** SVG for view `v`, `width` CSS pixels wide with height = width × `ratio`. Options: `cls` the SVG's
    *  class (the mouse only zooms and drags 'minitree'), `all` frames every node rather than the spec's,
-   *  `names` false draws the numbers without names, `size` scales the nodes, `label` for screen readers. */
-  function draw(v, width, ratio, cam, { cls = 'minitree', all = false, names: named = true, size = 1, label = t('tree.passiveTree') } = {}) {
+   *  `names` false draws the numbers without names, `size` scales the nodes, `label` for screen readers.
+   *  `art` true leaves the paths and node bodies to the tree art drawn underneath (TreeArt): only the
+   *  marks show, over invisible nodes that still take the mouse. `lead` true centres a zoomed view the
+   *  mouse hasn't moved on Next point 1 alone, not on all the Next points. */
+  function draw(v, width, ratio, cam, { cls = 'minitree', all = false, names: named = true, size = 1, label = t('tree.passiveTree'), art = false, lead = false } = {}) {
     const by = Object.fromEntries(v.nodes.map(n => [n.id, n]))
     const mine = all ? v.nodes : v.nodes.filter(n => n.s !== 'other'), pad = 160
     // nothing to frame (an empty spec): an empty stage, not a NaN viewBox
@@ -42,7 +45,8 @@ const MiniTree = (() => {
     let w = Math.max(...mine.map(n => n.x)) - x0 + pad, h = Math.max(...mine.map(n => n.y)) - y0 + pad
     if (h < w * ratio) { y0 -= (w * ratio - h) / 2; h = w * ratio } else { x0 -= (h / ratio - w) / 2; w = h / ratio }
     if (cam.zoom > 1) {
-      const focus = v.nodes.filter(n => n.s === 'next').length ? v.nodes.filter(n => n.s === 'next') : mine
+      const first = lead && v.nodes.find(n => n.i === 1)
+      const focus = first ? [first] : v.nodes.filter(n => n.s === 'next').length ? v.nodes.filter(n => n.s === 'next') : mine
       const [cx, cy] = cam.center ?? [focus.reduce((a, n) => a + n.x, 0) / focus.length, focus.reduce((a, n) => a + n.y, 0) / focus.length]
       const zw = w / cam.zoom, zh = h / cam.zoom
       // stay inside the whole-spec frame
@@ -54,7 +58,7 @@ const MiniTree = (() => {
     const u = w / width
     const pending = new Set(v.pending || [])
     let g = ''
-    for (const [a, b] of v.edges) {
+    for (const [a, b] of art ? [] : v.edges) {
       const A = by[a], B = by[b]
       const taken = n => n.s === 'alloc' || n.s === 'refund'
       const s = taken(A) && taken(B) ? (A.s === 'refund' || B.s === 'refund' ? 'refund' : 'alloc')
@@ -69,10 +73,14 @@ const MiniTree = (() => {
       const r = R[n.k] * size * (n.s === 'other' ? .7 : 1)
       // taken points are solid; Next points and Refunds are hollow, told apart by the badge and the cross
       const fill = n.s === 'alloc' ? 'var(--alloc)' : n.s === 'next' || n.s === 'refund' ? 'var(--scene)' : 'var(--scene2)'
-      const attrs = `data-id="${n.id}" fill="${fill}" stroke="${col[n.s]}" stroke-width="${(n.s === 'next' ? 2.4 : 1.4) * u}"`
+      const attrs = art
+        // over the art only a Next point is ringed (its frame alone reads as "can allocate")
+        ? `data-id="${n.id}" fill="transparent"${n.s === 'next' ? ` stroke="var(--next)" stroke-width="${Math.max(2.2 * u, 12)}"` : ''}`
+        : `data-id="${n.id}" fill="${fill}" stroke="${col[n.s]}" stroke-width="${(n.s === 'next' ? 2.4 : 1.4) * u}"`
+      const ring = art && n.s === 'next' ? r * 1.15 : r
       g += n.k === 'mastery'
-        ? `<rect x="${n.x - r}" y="${n.y - r}" width="${2 * r}" height="${2 * r}" transform="rotate(45 ${n.x} ${n.y})" ${attrs}/>`
-        : `<circle cx="${n.x}" cy="${n.y}" r="${r}" ${attrs}/>`
+        ? `<rect x="${n.x - ring}" y="${n.y - ring}" width="${2 * ring}" height="${2 * ring}" transform="rotate(45 ${n.x} ${n.y})" ${attrs}/>`
+        : `<circle cx="${n.x}" cy="${n.y}" r="${ring}" ${attrs}/>`
       // the marks keep a minimum on-screen size, so they read even when the whole spec shrinks nodes to dots
       if (n.s === 'refund') g += cross(n.x, n.y, Math.max(r, 4.5 * u) * .75, u)
       if (pending.has(n.id)) g += undo(n.x, n.y, Math.max(r + 4 * u, 8 * u), u)

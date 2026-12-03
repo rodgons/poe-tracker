@@ -193,15 +193,32 @@ fn parse_items(body: &str) -> Result<Imported, String> {
         #[serde(rename = "socketedItems", default)]
         socketed: Vec<Socketed>,
         #[serde(rename = "implicitMods", default)]
-        implicit: Vec<String>,
+        implicit: Vec<Mod>,
         #[serde(rename = "explicitMods", default)]
-        explicit: Vec<String>,
+        explicit: Vec<Mod>,
         #[serde(rename = "craftedMods", default)]
-        crafted: Vec<String>,
+        crafted: Vec<Mod>,
         #[serde(rename = "enchantMods", default)]
-        enchant: Vec<String>,
+        enchant: Vec<Mod>,
         #[serde(rename = "fracturedMods", default)]
-        fractured: Vec<String>,
+        fractured: Vec<Mod>,
+    }
+    /// A mod line: a plain string, or (as get-items now answers) `{"description": …, "flags": …}`.
+    /// Anything else is skipped rather than failing the whole import.
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Mod {
+        Text(String),
+        Described { description: String },
+        Other(serde::de::IgnoredAny),
+    }
+    impl Mod {
+        fn text(&self) -> &str {
+            match self {
+                Mod::Text(t) | Mod::Described { description: t } => t,
+                Mod::Other(_) => "",
+            }
+        }
     }
     #[derive(Deserialize)]
     struct Socket {
@@ -240,7 +257,7 @@ fn parse_items(body: &str) -> Result<Imported, String> {
         #[serde(rename = "baseTypeName", default)]
         base: String,
     }
-    let parsed: Items = serde_json::from_str(body).map_err(|_| not_found())?;
+    let parsed: Items = serde_json::from_str(body).map_err(|_| unreadable(body))?;
     // "21 (Max)" → 21, "+23%" → 23; a missing Quality is 0
     let number = |p: &[Property], name: &str| -> u32 {
         p.iter()
@@ -256,7 +273,7 @@ fn parse_items(body: &str) -> Result<Imported, String> {
             continue;
         }
         for line in [&item.implicit, &item.explicit, &item.crafted, &item.enchant, &item.fractured].into_iter().flatten() {
-            for (total, r) in resists.iter_mut().zip(mod_resists(line)) {
+            for (total, r) in resists.iter_mut().zip(mod_resists(line.text())) {
                 *total += r;
             }
         }
@@ -297,17 +314,26 @@ fn not_found() -> String {
     crate::i18n::tr("msg.accountNotFound", &[])
 }
 
+/// Why `body` couldn't be read: the site's HTML page is an unknown account, but JSON
+/// in a shape we don't expect means GGG changed the answer, not that the account is wrong.
+fn unreadable(body: &str) -> String {
+    match serde_json::from_str::<serde::de::IgnoredAny>(body) {
+        Ok(_) => crate::i18n::tr("msg.poeUnexpected", &[]),
+        Err(_) => not_found(),
+    }
+}
+
 /// Whether an import failed on a private profile (the player must change a setting on the site).
 pub fn is_private(error: &str) -> bool {
     error == crate::i18n::tr("msg.private", &[])
 }
 
 fn parse_characters(body: &str) -> Result<Vec<Character>, String> {
-    serde_json::from_str(body).map_err(|_| not_found())
+    serde_json::from_str(body).map_err(|_| unreadable(body))
 }
 
 fn parse_passives(body: &str) -> Result<Passives, String> {
-    serde_json::from_str(body).map_err(|_| not_found())
+    serde_json::from_str(body).map_err(|_| unreadable(body))
 }
 
 #[cfg(test)]
@@ -329,6 +355,9 @@ mod tests {
             vec![Character { name: "shiefire".into(), class: "Chieftain".into(), league: "Covens".into(), level: 75, current: false }]
         );
         assert_eq!(parse_characters("<!DOCTYPE html><html>").unwrap_err(), not_found());
+        assert_eq!(parse_characters(r#"{"error":"changed"}"#).unwrap_err(), crate::i18n::tr("msg.poeUnexpected", &[]));
+        assert_eq!(parse_items(r#"{"items":"changed"}"#).unwrap_err(), crate::i18n::tr("msg.poeUnexpected", &[]));
+        assert_eq!(parse_passives("<html>").unwrap_err(), not_found());
     }
 
     #[test]
@@ -362,6 +391,17 @@ mod tests {
         assert_ne!(gems[1].link, gems[2].link);
         assert_eq!(gems[2].name, "Herald of Ash");
         assert_eq!(gems[2].icon, "https://web.poecdn.com/gen/image/x/HeraldOfAsh.png");
+    }
+
+    #[test]
+    fn reads_described_mods() {
+        // get-items gives mods as objects, crafted ones flagged inside explicitMods
+        let body = r#"{"items":[
+            {"inventoryId":"Boots","implicitMods":[{"description":"+12% to Fire and Cold Resistances"}],
+             "explicitMods":[{"description":"+48% to Lightning Resistance"},{"description":"+20 to maximum Life","flags":{"crafted":true}},
+               {"description":"-10% to Chaos Resistance","flags":{"crafted":true}},42]},
+            {"inventoryId":"Flask","explicitMods":[{"description":"+40% to Fire Resistance"}]}]}"#;
+        assert_eq!(parse_items(body).unwrap().resists, [12, 12, 48, -10]);
     }
 
     #[test]

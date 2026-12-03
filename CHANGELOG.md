@@ -3,6 +3,23 @@
 What changed in each version, as the app shows it once after updating. Newest first; each
 version is a `## x.y.z` heading followed by `- ` bullets written for players.
 
+## 0.18.0
+
+- Gems import again. pathofexile.com changed how it sends item details, and the Gems section said "Account not found" even though your account was fine.
+- When pathofexile.com answers in a way the app doesn't understand, it now says so, not "Account not found".
+- Until you choose a build, the app opens on the Build section, and Tree, Gems, Items and Guide stay locked (Settings stays open).
+- The Tree section shows the passive tree as it looks in game: GGG's own node icons, frames and backgrounds, with your taken points lit in gold and the next ones numbered. The art loads from GGG's image server; without internet you get the plain drawing.
+- The in-game panel's tree, when zoomed in, now follows the next point to take: take one and it moves to the next, even across the tree.
+- Uses far less memory: the panels and the Main window are only kept while you use them. Running in the tray it now takes under 100 MB, down from over 500 MB.
+
+## 0.17.3
+
+- A test of the macOS signing: Input Monitoring should stay allowed through this update.
+
+## 0.17.2
+
+- macOS: updates no longer turn off Input Monitoring. The app is now signed the same way every time, so after allowing it once more for this update, it stays allowed through later ones.
+
 ## 0.17.1
 
 - Gem pictures in the Gems section show as one gem again: for many gems, the gold adornment was drawn apart from the gem beside it.
