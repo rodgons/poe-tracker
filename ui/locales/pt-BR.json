@@ -317,6 +317,7 @@
   "msg.notFound": "Conta ou personagem não encontrado. Confira a grafia e a tag #1234.",
   "msg.poeUnreachable": "Não foi possível acessar o pathofexile.com: {error}",
   "msg.accountNotFound": "Conta não encontrada. Use o nome completo com a tag, como Nome#1234.",
+  "msg.poeUnexpected": "O pathofexile.com respondeu de um jeito que esta versão não entende. Procure uma atualização do app ou tente mais tarde.",
   "msg.onlyLoadout": "Este é o seu único loadout.",
   "msg.anotherClass": "outra classe",
   "msg.otherClass": "{character} é {class}, mas esta versão da árvore é para {spec_class}.",

@@ -3,6 +3,11 @@
 What changed in each version, as the app shows it once after updating. Newest first; each
 version is a `## x.y.z` heading followed by `- ` bullets written for players.
 
+## 0.18.0
+
+- Gems import again. pathofexile.com changed how it sends item details, and the Gems section said "Account not found" even though your account was fine.
+- When pathofexile.com answers in a way the app doesn't understand, it now says so, not "Account not found".
+
 ## 0.17.3
 
 - A test of the macOS signing: Input Monitoring should stay allowed through this update.
