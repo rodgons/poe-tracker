@@ -34,8 +34,9 @@ const MiniTree = (() => {
    *  class (the mouse only zooms and drags 'minitree'), `all` frames every node rather than the spec's,
    *  `names` false draws the numbers without names, `size` scales the nodes, `label` for screen readers.
    *  `art` true leaves the paths and node bodies to the tree art drawn underneath (TreeArt): only the
-   *  marks show, over invisible nodes that still take the mouse. */
-  function draw(v, width, ratio, cam, { cls = 'minitree', all = false, names: named = true, size = 1, label = t('tree.passiveTree'), art = false } = {}) {
+   *  marks show, over invisible nodes that still take the mouse. `lead` true centres a zoomed view the
+   *  mouse hasn't moved on Next point 1 alone, not on all the Next points. */
+  function draw(v, width, ratio, cam, { cls = 'minitree', all = false, names: named = true, size = 1, label = t('tree.passiveTree'), art = false, lead = false } = {}) {
     const by = Object.fromEntries(v.nodes.map(n => [n.id, n]))
     const mine = all ? v.nodes : v.nodes.filter(n => n.s !== 'other'), pad = 160
     // nothing to frame (an empty spec): an empty stage, not a NaN viewBox
@@ -44,7 +45,8 @@ const MiniTree = (() => {
     let w = Math.max(...mine.map(n => n.x)) - x0 + pad, h = Math.max(...mine.map(n => n.y)) - y0 + pad
     if (h < w * ratio) { y0 -= (w * ratio - h) / 2; h = w * ratio } else { x0 -= (h / ratio - w) / 2; w = h / ratio }
     if (cam.zoom > 1) {
-      const focus = v.nodes.filter(n => n.s === 'next').length ? v.nodes.filter(n => n.s === 'next') : mine
+      const first = lead && v.nodes.find(n => n.i === 1)
+      const focus = first ? [first] : v.nodes.filter(n => n.s === 'next').length ? v.nodes.filter(n => n.s === 'next') : mine
       const [cx, cy] = cam.center ?? [focus.reduce((a, n) => a + n.x, 0) / focus.length, focus.reduce((a, n) => a + n.y, 0) / focus.length]
       const zw = w / cam.zoom, zh = h / cam.zoom
       // stay inside the whole-spec frame
