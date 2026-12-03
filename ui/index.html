@@ -122,7 +122,7 @@
       <div class="meta">${legend}${picks}${refunds}${pendingNote}${notes}<span class="keys">${t('corner.keys', { key: hotkey })}</span></div>`
   }
 
-  const zoomText = () => cam.zoom > 1 ? ` · ×${cam.zoom.toFixed(1)}` : ''
+  const zoomText = () => cam.zoom !== 1 ? ` · ×${cam.zoom.toFixed(1)}` : ''
   // zooming and panning redraw only the Mini-tree, not the whole panel
   function redrawTree() {
     const stage = panel.querySelector('.stage'), zm = panel.querySelector('.hd .zm')
