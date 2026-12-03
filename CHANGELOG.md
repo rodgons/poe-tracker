@@ -3,6 +3,10 @@
 What changed in each version, as the app shows it once after updating. Newest first; each
 version is a `## x.y.z` heading followed by `- ` bullets written for players.
 
+## 0.18.1
+
+- The passive tree can now be dragged anywhere, including the sides your build doesn't use, and scrolled out until the whole tree fits. The zoom-to-whole-spec key still brings you back to your build.
+
 ## 0.18.0
 
 - Gems import again. pathofexile.com changed how it sends item details, and the Gems section said "Account not found" even though your account was fine.

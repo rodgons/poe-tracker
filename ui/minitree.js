@@ -4,12 +4,22 @@ const MiniTree = (() => {
   const R = { small: 46, notable: 78, keystone: 110, mastery: 64, jewel: 70, start: 120 }
   const col = { alloc: 'var(--alloc)', refund: 'var(--refund)', next: 'var(--next)', plan: 'var(--plan)', other: 'var(--other)' }
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
-  // zoom over the whole-spec view (1 = whole spec), centred on the next points
-  const MAX_ZOOM = 6
-  const clampZoom = z => Math.min(MAX_ZOOM, Math.max(1, z))
+  // zoom over the whole-spec view (1 = whole spec), centred on the next points; below 1 zooms out
+  // past the spec, down to the whole tree (`cam.min`, known once a frame is drawn)
+  const MAX_ZOOM = 6, MIN_ZOOM = 0.05
+  const clampZoom = (z, min = MIN_ZOOM) => Math.min(MAX_ZOOM, Math.max(min, z))
 
-  /** A camera: zoom, centre (null follows the Next points), and the last drawn frame. */
-  const camera = zoom => ({ zoom: clampZoom(zoom || 1), center: null, frame: null, drag: null })
+  /** A camera: zoom, centre (null follows the Next points), the last drawn frame, and the lowest
+   *  zoom (the whole tree in view). */
+  const camera = zoom => ({ zoom: clampZoom(zoom || 1), center: null, frame: null, drag: null, min: MIN_ZOOM })
+
+  /** The box around `nodes` padded by `pad`, grown to height = width × `ratio`. */
+  function fit(nodes, pad, ratio) {
+    let x0 = Math.min(...nodes.map(n => n.x)) - pad, y0 = Math.min(...nodes.map(n => n.y)) - pad
+    let w = Math.max(...nodes.map(n => n.x)) - x0 + pad, h = Math.max(...nodes.map(n => n.y)) - y0 + pad
+    if (h < w * ratio) { y0 -= (w * ratio - h) / 2; h = w * ratio } else { x0 -= (h / ratio - w) / 2; w = h / ratio }
+    return { x0, y0, w, h }
+  }
 
   // Next-point badge radius in CSS px: badge 1 leads, the rest stay small enough to sit side by side
   const BADGE = { lead: 11, rest: 8.5 }
@@ -41,16 +51,22 @@ const MiniTree = (() => {
     const mine = all ? v.nodes : v.nodes.filter(n => n.s !== 'other'), pad = 160
     // nothing to frame (an empty spec): an empty stage, not a NaN viewBox
     if (!mine.length) return `<svg viewBox="0 0 ${width} ${Math.round(width * ratio)}" xmlns="http://www.w3.org/2000/svg"></svg>`
-    let x0 = Math.min(...mine.map(n => n.x)) - pad, y0 = Math.min(...mine.map(n => n.y)) - pad
-    let w = Math.max(...mine.map(n => n.x)) - x0 + pad, h = Math.max(...mine.map(n => n.y)) - y0 + pad
-    if (h < w * ratio) { y0 -= (w * ratio - h) / 2; h = w * ratio } else { x0 -= (h / ratio - w) / 2; w = h / ratio }
-    if (cam.zoom > 1) {
-      const first = lead && v.nodes.find(n => n.i === 1)
-      const focus = first ? [first] : v.nodes.filter(n => n.s === 'next').length ? v.nodes.filter(n => n.s === 'next') : mine
-      const [cx, cy] = cam.center ?? [focus.reduce((a, n) => a + n.x, 0) / focus.length, focus.reduce((a, n) => a + n.y, 0) / focus.length]
+    let { x0, y0, w, h } = fit(mine, pad, ratio)
+    // the whole tree bounds the camera, so it can move to the sides the spec doesn't use
+    const tree = all ? { x0, y0, w, h } : fit(v.nodes, pad, ratio)
+    cam.min = Math.min(1, w / tree.w)
+    cam.zoom = clampZoom(cam.zoom, cam.min)
+    if (cam.zoom !== 1 || cam.center) {
+      const first = cam.zoom > 1 && lead && v.nodes.find(n => n.i === 1)
+      const next = cam.zoom > 1 && v.nodes.filter(n => n.s === 'next')
+      const focus = first ? [first] : next?.length ? next : null
+      const [cx, cy] = cam.center ?? (focus
+        ? [focus.reduce((a, n) => a + n.x, 0) / focus.length, focus.reduce((a, n) => a + n.y, 0) / focus.length]
+        : [x0 + w / 2, y0 + h / 2])
       const zw = w / cam.zoom, zh = h / cam.zoom
-      // stay inside the whole-spec frame
-      x0 = Math.min(Math.max(cx - zw / 2, x0), x0 + w - zw); y0 = Math.min(Math.max(cy - zh / 2, y0), y0 + h - zh)
+      // stay inside the whole-tree frame (centred on it when the view is wider than the tree)
+      const keep = (c, z, t0, t) => z >= t ? t0 + (t - z) / 2 : Math.min(Math.max(c - z / 2, t0), t0 + t - z)
+      x0 = keep(cx, zw, tree.x0, tree.w); y0 = keep(cy, zh, tree.y0, tree.h)
       w = zw; h = zh
       if (cam.center) cam.center = [x0 + w / 2, y0 + h / 2]
     }
@@ -91,7 +107,7 @@ const MiniTree = (() => {
       if (named) names.push({ n, r, rank: n.s === 'refund' ? 0 : n.k === 'keystone' ? 1 : n.s === 'alloc' ? 2 : 3 })
     }
     g += marks(next, named ? names : [], u, cam.frame, named)
-    return `<svg style="user-select:none;-webkit-user-select:none" class="${cls}${cam.zoom > 1 ? ' zoomed' : ''}${cam.drag ? ' dragging' : ''}" viewBox="${x0} ${y0} ${w} ${h}" role="img" aria-label="${esc(label)}">${g}</svg>`
+    return `<svg style="user-select:none;-webkit-user-select:none" class="${cls}${cls === 'minitree' ? ' zoomed' : ''}${cam.drag ? ' dragging' : ''}" viewBox="${x0} ${y0} ${w} ${h}" role="img" aria-label="${esc(label)}">${g}</svg>`
   }
 
   // the Ascendancy inset can be minimized to its header, so it stops covering the tree; the choice
@@ -228,20 +244,16 @@ const MiniTree = (() => {
       e.preventDefault()
       const p = under(e)
       const before = cam.zoom
-      cam.zoom = clampZoom(cam.zoom * Math.exp(-e.deltaY * (e.deltaMode ? 0.05 : 0.002)))
+      cam.zoom = clampZoom(cam.zoom * Math.exp(-e.deltaY * (e.deltaMode ? 0.05 : 0.002)), cam.min)
       if (cam.zoom === before) return
-      if (cam.zoom === 1) {
-        cam.center = null
-      } else {
-        // keep the point under the pointer still
-        const w = cam.frame.w * before / cam.zoom, h = cam.frame.h * before / cam.zoom
-        cam.center = [p.x - p.fx * w + w / 2, p.y - p.fy * h + h / 2]
-      }
+      // keep the point under the pointer still
+      const w = cam.frame.w * before / cam.zoom, h = cam.frame.h * before / cam.zoom
+      cam.center = [p.x - p.fx * w + w / 2, p.y - p.fy * h + h / 2]
       zoomed(cam.zoom)
       redraw()
     }, { passive: false })
     host.addEventListener('pointerdown', e => {
-      if (cam.zoom === 1 || !cam.frame || e.button !== 0 || !e.target.closest('svg.minitree')) return
+      if (!cam.frame || e.button !== 0 || !e.target.closest('svg.minitree')) return
       e.preventDefault()
       cam.drag = { x: e.clientX, y: e.clientY, cx: cam.frame.cx, cy: cam.frame.cy, scale: cam.frame.w / under(e).box.width }
       host.setPointerCapture(e.pointerId)
@@ -261,11 +273,11 @@ const MiniTree = (() => {
 
   /** The ⌥ keys: +1 in, -1 out, 0 whole spec; pan moves a third of the view per press. */
   function key(cam, step) {
-    cam.zoom = step === 0 ? 1 : clampZoom(cam.zoom * (step > 0 ? 1.5 : 1 / 1.5))
-    if (cam.zoom === 1) cam.center = null
+    cam.zoom = step === 0 ? 1 : clampZoom(cam.zoom * (step > 0 ? 1.5 : 1 / 1.5), cam.min)
+    if (step === 0) cam.center = null
   }
   function pan(cam, [dx, dy]) {
-    if (cam.zoom === 1 || !cam.frame) return
+    if (!cam.frame) return
     cam.center = [cam.frame.cx + dx * cam.frame.w / 3, cam.frame.cy + dy * cam.frame.h / 3]
   }
 
