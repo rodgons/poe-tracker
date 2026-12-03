@@ -6,7 +6,7 @@ use std::{
     collections::HashSet,
     path::PathBuf,
     sync::{
-        atomic::{AtomicBool, Ordering},
+        atomic::{AtomicBool, AtomicU64, Ordering},
         mpsc, Mutex,
     },
     time::Duration,
@@ -545,6 +545,117 @@ fn hide(win: &WebviewWindow) {
     let _ = win.hide();
 }
 
+/// The window `label`, made from its tauri.conf.json entry if it doesn't exist. No window
+/// exists at launch: each one is a whole web renderer (~70 MB), so a panel is made when it
+/// first shows and the Main window when it opens.
+fn window(app: &AppHandle, label: &str) -> Option<WebviewWindow> {
+    if let Some(win) = app.get_webview_window(label) {
+        return Some(win);
+    }
+    let config = app.config().app.windows.iter().find(|w| w.label == label)?;
+    let win = tauri::WebviewWindowBuilder::from_config(app, config).ok()?.build().ok()?;
+    if label == "main" {
+        // closing it destroys it; the tray makes it again
+        let handle = app.clone();
+        win.on_window_event(move |e| {
+            if let tauri::WindowEvent::Destroyed = e {
+                MAIN_QUEUE.lock().unwrap().0 = false;
+                // an editor left open closes with it, as if closed without saving
+                if let Some(st) = handle.try_state::<AppState>() {
+                    let mut st = st.lock().unwrap();
+                    st.pending = None;
+                    st.editor_epoch = None;
+                }
+                #[cfg(target_os = "macos")]
+                macos::set_dock_icon(false);
+            }
+        });
+    } else {
+        place_in_corner(&win);
+        // the panels take the mouse (scroll to zoom, drag to move) but never focus,
+        // so the game keeps the keyboard
+        #[cfg(target_os = "macos")]
+        {
+            macos::make_nonactivating(&win);
+            macos::float_over_fullscreen(&win);
+        }
+        #[cfg(target_os = "windows")]
+        no_activate(&win);
+    }
+    Some(win)
+}
+
+/// How long a hidden panel keeps its window, so toggling it back is instant. After that the
+/// window is destroyed, freeing its renderer, and made again when the panel next shows.
+const PANEL_KEEP: Duration = Duration::from_secs(30);
+
+/// Bumped each time a panel shows or hides: a destroy scheduled on hiding goes ahead only
+/// if the panel hasn't shown or hidden since.
+static PANEL_EPOCHS: [AtomicU64; 3] = [AtomicU64::new(0), AtomicU64::new(0), AtomicU64::new(0)];
+
+fn panel_epoch(label: &str) -> &'static AtomicU64 {
+    &PANEL_EPOCHS[match label {
+        GEM_PANEL => 1,
+        GUIDE_PANEL => 2,
+        _ => 0,
+    }]
+}
+
+fn show_panel(app: &AppHandle, label: &'static str) {
+    panel_epoch(label).fetch_add(1, Ordering::SeqCst);
+    let Some(win) = window(app, label) else { return };
+    position_panel(app, &win);
+    show(&win);
+}
+
+fn hide_panel(app: &AppHandle, label: &'static str) {
+    let Some(win) = app.get_webview_window(label) else { return };
+    if !win.is_visible().unwrap_or(false) {
+        return;
+    }
+    hide(&win);
+    let epoch = panel_epoch(label).fetch_add(1, Ordering::SeqCst) + 1;
+    let app = app.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(PANEL_KEEP);
+        let handle = app.clone();
+        let _ = app.run_on_main_thread(move || {
+            if panel_epoch(label).load(Ordering::SeqCst) != epoch {
+                return;
+            }
+            if let Some(win) = handle.get_webview_window(label).filter(|w| !w.is_visible().unwrap_or(true)) {
+                let _ = win.destroy();
+            }
+        });
+    });
+}
+
+/// Whether the Main window has loaded (it calls `main_ready`), and what was sent to it
+/// before then: the latest of each event, handed over once it has.
+static MAIN_QUEUE: Mutex<(bool, Vec<(&'static str, serde_json::Value)>)> = Mutex::new((false, Vec::new()));
+
+/// Sends `event` to the Main window, or keeps it until the window has loaded: it's made on
+/// opening and destroyed on closing, so it may not exist yet.
+fn emit_main<S: Serialize + Clone>(app: &AppHandle, event: &'static str, payload: S) {
+    let mut queue = MAIN_QUEUE.lock().unwrap();
+    if queue.0 {
+        drop(queue);
+        let _ = app.emit_to("main", event, payload);
+        return;
+    }
+    let Ok(value) = serde_json::to_value(payload) else { return };
+    queue.1.retain(|(e, _)| *e != event);
+    queue.1.push((event, value));
+}
+
+/// The Main window has loaded: it takes what was sent to it before, and hears the rest live.
+#[tauri::command]
+fn main_ready() -> Vec<(&'static str, serde_json::Value)> {
+    let mut queue = MAIN_QUEUE.lock().unwrap();
+    queue.0 = true;
+    std::mem::take(&mut queue.1)
+}
+
 fn run_toggle_loop(app: AppHandle, rx: mpsc::Receiver<Msg>) {
     let mut presses = 0;
     // never shown outside the game, so not at launch either: the tray icon says it's running
@@ -642,23 +753,15 @@ fn run_toggle_loop(app: AppHandle, rx: mpsc::Receiver<Msg>) {
         };
         let handle = app.clone();
         let _ = app.run_on_main_thread(move || {
-            for (label, shown) in [(GEM_PANEL, gems_visible), (GUIDE_PANEL, guide_visible)] {
-                let Some(win) = handle.get_webview_window(label) else { continue };
+            for (label, shown) in [(GEM_PANEL, gems_visible), (GUIDE_PANEL, guide_visible), ("corner", status.visible)] {
                 if shown {
-                    position_panel(&handle, &win);
-                    show(&win)
+                    show_panel(&handle, label)
                 } else {
-                    hide(&win)
+                    hide_panel(&handle, label)
                 }
             }
-            let Some(win) = handle.get_webview_window("corner") else { return };
-            if status.visible {
-                position_panel(&handle, &win);
-                show(&win)
-            } else {
-                hide(&win)
-            }
-            let _ = win.emit("status", status);
+            // the Corner panel and the Main window's permission banner
+            let _ = handle.emit("status", status);
         });
     }
 }
@@ -1298,7 +1401,7 @@ fn resync(app: &AppHandle) {
     let Some((account, character, spec, epoch)) = job else {
         let has_build = app.state::<AppState>().lock().unwrap().saved.build.is_some();
         if has_build {
-            let _ = app.emit_to("main", "resync_error", ResyncError { message: i18n::tr("msg.resyncNeedsAccount", &[]), needs_account: true });
+            emit_main(app, "resync_error", ResyncError { message: i18n::tr("msg.resyncNeedsAccount", &[]), needs_account: true });
         }
         return open_main(app, Some("build"));
     };
@@ -1310,7 +1413,7 @@ fn resync(app: &AppHandle) {
             // another Loadout became active while importing: these points aren't its
             if st.epoch != epoch {
                 drop(st);
-                let _ = app.emit_to("main", "resynced", i18n::tr("msg.resyncStopped", &[]));
+                emit_main(&app, "resynced", i18n::tr("msg.resyncStopped", &[]));
                 return;
             }
             st.saved.allocated = allocated;
@@ -1320,10 +1423,10 @@ fn resync(app: &AppHandle) {
             st.synced = Some(i18n::tr("msg.resyncedFrom", &[("character", &character)]));
             let _ = store::save(&st.path, &st.saved);
             emit_plan(&app, panel_view_of(&st));
-            let _ = app.emit_to("main", "resynced", i18n::tr("msg.resynced", &[("character", &character)]));
+            emit_main(&app, "resynced", i18n::tr("msg.resynced", &[("character", &character)]));
         }
         Err(e) => {
-            let _ = app.emit_to("main", "resync_error", ResyncError { message: i18n::tr("msg.resyncFailed", &[("error", &e)]), needs_account: false });
+            emit_main(&app, "resync_error", ResyncError { message: i18n::tr("msg.resyncFailed", &[("error", &e)]), needs_account: false });
             let handle = app.clone();
             let _ = app.run_on_main_thread(move || open_main(&handle, Some("build")));
         }
@@ -1777,15 +1880,15 @@ fn delete_loadout(index: usize, app: AppHandle, state: State<'_, AppState>) -> R
     Ok(())
 }
 
-fn open_main(app: &AppHandle, section: Option<&str>) {
-    let Some(win) = app.get_webview_window("main") else { return };
+fn open_main(app: &AppHandle, section: Option<&'static str>) {
+    let Some(win) = window(app, "main") else { return };
     #[cfg(target_os = "macos")]
     {
         macos::set_dock_icon(true);
         macos::activate();
     }
     if let Some(section) = section {
-        let _ = win.emit("section", section);
+        emit_main(app, "section", section);
     }
     let _ = win.show();
     let _ = win.unminimize();
@@ -1964,6 +2067,7 @@ pub fn run() {
         // checked from Rust at launch (see `update`); no capability lets a page call it
         .plugin(tauri_plugin_updater::Builder::new().build())
         .invoke_handler(tauri::generate_handler![
+            main_ready,
             initial_status,
             load_build,
             spec_order,
@@ -2034,43 +2138,6 @@ pub fn run() {
                 macos::request_listen_permission();
             }
 
-            let win = app.get_webview_window("corner").expect("corner window");
-            place_in_corner(&win);
-            // the panel takes the mouse (scroll to zoom, drag to move) but never focus,
-            // so the game keeps the keyboard
-            #[cfg(target_os = "macos")]
-            {
-                macos::make_nonactivating(&win);
-                macos::float_over_fullscreen(&win);
-            }
-            #[cfg(target_os = "windows")]
-            no_activate(&win);
-            // the Gem and Guide panels follow the same rules: mouse only, never the keyboard
-            for label in [GEM_PANEL, GUIDE_PANEL] {
-                let Some(panel) = app.get_webview_window(label) else { continue };
-                place_in_corner(&panel);
-                #[cfg(target_os = "macos")]
-                {
-                    macos::make_nonactivating(&panel);
-                    macos::float_over_fullscreen(&panel);
-                }
-                #[cfg(target_os = "windows")]
-                no_activate(&panel);
-            }
-
-            // closing the Main window only hides it, so the tray can reopen it
-            if let Some(main) = app.get_webview_window("main") {
-                let handle = main.clone();
-                main.on_window_event(move |e| {
-                    if let tauri::WindowEvent::CloseRequested { api, .. } = e {
-                        api.prevent_close();
-                        let _ = handle.hide();
-                        #[cfg(target_os = "macos")]
-                        macos::set_dock_icon(false);
-                    }
-                });
-            }
-
             let (tx, rx) = mpsc::channel();
             app.manage(KeyTx(Mutex::new(tx.clone())));
             let open_item = MenuItem::with_id(app, "open", i18n::tr("tray.open", &[]), true, None::<&str>)?;
@@ -2113,6 +2180,12 @@ pub fn run() {
             tauri::async_runtime::spawn(update(app.handle().clone(), menu));
             Ok(())
         })
-        .run(tauri::generate_context!())
-        .expect("error while running POE Tracker");
+        .build(tauri::generate_context!())
+        .expect("error while building POE Tracker")
+        .run(|_, event| {
+            // the app lives in the tray: closing its last window (code None) isn't quitting
+            if let tauri::RunEvent::ExitRequested { code: None, api, .. } = event {
+                api.prevent_exit();
+            }
+        });
 }

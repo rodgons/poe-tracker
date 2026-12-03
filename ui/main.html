@@ -1245,6 +1245,8 @@
     if (!current) show(hasBuild ? (recall('section') || 'tree') : 'build')
     if (!hasBuild && loadoutList.length <= 1) openEditor('edit', Math.max(0, activeLoadout()))
     whatsNew()
+    // what Rust sent before this window existed (it's made on opening): heard as if live
+    invoke('main_ready').then(queued => { for (const [name, payload] of queued) window.__TAURI__.event.emitTo('main', name, payload) })
   })
 </script>
 </body>
