@@ -3,6 +3,10 @@
 What changed in each version, as the app shows it once after updating. Newest first; each
 version is a `## x.y.z` heading followed by `- ` bullets written for players.
 
+## 0.19.1
+
+- A test build to find a crash on macOS after taking a point: it writes any error from macOS's window system to `~/Library/Logs/POE Tracker/exceptions.log`. Nothing else changes.
+
 ## 0.19.0
 
 - **Turn the Run timer off** in Settings: untick it and the timer stops counting and no longer shows in the Guide section or the Guide panel, for every Character, until you tick it again. Your times so far are kept.
