@@ -241,6 +241,8 @@
   "build.confirmLeave": "Se perderán los cambios sin guardar. ¿Salir de todos modos?",
   "build.confirmDelete": "¿Eliminar el loadout \"{name}\"? El progreso del personaje se mantiene.",
   "settings.saved": "Guardado",
+  "settings.runTimer": "Cronómetro",
+  "settings.runTimerOn": "Contar el tiempo de juego de la campaña en la Guía de nivelación",
   "settings.logMissing": "No se encontró Client.txt. Elígelo en la carpeta de Path of Exile (logs/Client.txt).",
   "bind.toggle": "Mostrar / ocultar el panel de esquina",
   "bind.gem_toggle": "Mostrar / ocultar el panel de gemas",

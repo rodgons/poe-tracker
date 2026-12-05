@@ -241,6 +241,8 @@
   "build.confirmLeave": "Your unsaved changes will be lost. Leave anyway?",
   "build.confirmDelete": "Delete the loadout \"{name}\"? The Character's progress stays.",
   "settings.saved": "Saved",
+  "settings.runTimer": "Run timer",
+  "settings.runTimerOn": "Count campaign play time in the Leveling guide",
   "settings.logMissing": "Client.txt not found. Choose it from your Path of Exile folder (logs/Client.txt).",
   "bind.toggle": "Show / hide the Corner panel",
   "bind.gem_toggle": "Show / hide the Gem panel",

@@ -64,6 +64,8 @@ pub struct Saved {
     pub seen_version: String,
     /// the Language the player picked in Settings (a ui/locales tag); None follows the system
     pub language: Option<String>,
+    /// the player turned the Run timer off in Settings: it doesn't count, and nothing shows it
+    pub run_timer_off: bool,
 }
 
 /// A named pairing of a Character and a Build; one Character may have several.
@@ -130,6 +132,7 @@ impl Default for Saved {
             characters: HashMap::new(),
             seen_version: String::new(),
             language: None,
+            run_timer_off: false,
         }
     }
 }
@@ -337,6 +340,15 @@ pub fn save(path: &PathBuf, saved: &Saved) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_run_timer_stays_on_for_saves_from_before_the_switch() {
+        let old: Saved = serde_json::from_str(r#"{"character":"Grukk","points":5}"#).unwrap();
+        assert!(!old.run_timer_off);
+        let off = Saved { run_timer_off: true, ..Saved::default() };
+        let again: Saved = serde_json::from_str(&serde_json::to_string(&off).unwrap()).unwrap();
+        assert!(again.run_timer_off);
+    }
 
     #[test]
     fn keeps_an_unreadable_file_aside() {

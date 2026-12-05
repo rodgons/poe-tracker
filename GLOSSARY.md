@@ -57,7 +57,7 @@ _Avoid_: Town trip, town stop
 **Level target**: The level a Guide step advises the Character to have reached by that point (e.g. 12 before killing Merveil, fractions allowed), shown against the Character's current level as behind, on target or ahead. Advice only; it never holds back the Leveling guide.
 _Avoid_: Recommended level, level check
 
-**Run timer**: The Character's campaign play time, counted from the Client log's area changes. A gap over 15 minutes between two area changes is a break and isn't counted. Each act's time is kept, and the fastest time any Character took for each act is the best time.
+**Run timer**: The Character's campaign play time, counted from the Client log's area changes. A gap over 15 minutes between two area changes is a break and isn't counted. Each act's time is kept, and the fastest time any Character took for each act is the best time. It can be turned off in Settings, for every Character: it then stops counting and shows nowhere until turned on again.
 _Avoid_: Speedrun timer, splits
 
 **Shop search**: A search for an NPC's shop window that finds every gem a Guide step's line buys, copied with a click.
