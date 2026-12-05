@@ -2059,6 +2059,9 @@ pub fn run() {
     if std::env::var_os("WAYLAND_DISPLAY").is_some() {
         std::env::set_var("GDK_BACKEND", "x11");
     }
+    // [DEBUG-tk81] temporary: see macos::log_objc_exceptions
+    #[cfg(target_os = "macos")]
+    macos::log_objc_exceptions();
 
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())

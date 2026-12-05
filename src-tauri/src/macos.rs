@@ -108,3 +108,67 @@ pub fn set_dock_icon(shown: bool) {
         let _: bool = msg_send![app, setActivationPolicy: policy];
     }
 }
+
+// [DEBUG-tk81] Temporary: a crash on macOS after taking a point aborts in
+// `__rust_foreign_exception`, i.e. an Objective-C exception unwound into tao's run loop
+// observer, and Rust aborts before the exception's name or reason is logged anywhere.
+// This writes every Objective-C exception to ~/Library/Logs/POE Tracker/exceptions.log
+// just before it's thrown, with its call stack. Remove once the cause is fixed.
+type Preprocessor = unsafe extern "C" fn(*mut AnyObject) -> *mut AnyObject;
+
+extern "C" {
+    fn objc_setExceptionPreprocessor(f: Preprocessor) -> Option<Preprocessor>;
+}
+
+static PREVIOUS: std::sync::OnceLock<Option<Preprocessor>> = std::sync::OnceLock::new();
+
+unsafe fn describe(obj: *mut AnyObject) -> String {
+    if obj.is_null() {
+        return "nil".into();
+    }
+    let text: *mut AnyObject = msg_send![obj, description];
+    if text.is_null() {
+        return "nil".into();
+    }
+    let c: *const std::ffi::c_char = msg_send![text, UTF8String];
+    if c.is_null() {
+        return "?".into();
+    }
+    std::ffi::CStr::from_ptr(c).to_string_lossy().into_owned()
+}
+
+unsafe extern "C" fn log_exception(exception: *mut AnyObject) -> *mut AnyObject {
+    // never let the logger itself unwind or panic into Objective-C
+    let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        let name: *mut AnyObject = msg_send![exception, name];
+        let reason: *mut AnyObject = msg_send![exception, reason];
+        let stack: *mut AnyObject = msg_send![exception, callStackSymbols];
+        let when = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
+        let thread = std::thread::current().name().unwrap_or("?").to_string();
+        let entry = format!(
+            "=== {when} thread={thread} version={}\nname: {}\nreason: {}\nstack:\n{}\n\n",
+            env!("CARGO_PKG_VERSION"),
+            describe(name),
+            describe(reason),
+            describe(stack)
+        );
+        if let Some(home) = std::env::var_os("HOME") {
+            let dir = std::path::Path::new(&home).join("Library/Logs/POE Tracker");
+            let _ = std::fs::create_dir_all(&dir);
+            if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(dir.join("exceptions.log")) {
+                use std::io::Write;
+                let _ = f.write_all(entry.as_bytes());
+            }
+        }
+    }));
+    match PREVIOUS.get().copied().flatten() {
+        Some(previous) => previous(exception),
+        None => exception,
+    }
+}
+
+/// Starts logging Objective-C exceptions (see above). Call once, early in `run`.
+pub fn log_objc_exceptions() {
+    let previous = unsafe { objc_setExceptionPreprocessor(log_exception) };
+    let _ = PREVIOUS.set(previous);
+}
