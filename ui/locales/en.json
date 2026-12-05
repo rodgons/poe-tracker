@@ -25,7 +25,7 @@
   "corner.noPoints": "<b>{spec} has no points to show.</b> Pick another tree spec in the <b>Tree</b> section.",
   "corner.complete": "Spec complete",
   "corner.completeNext": "Spec complete — next: {spec}. Switch in the Tree section.",
-  "corner.refunds": "Refund: {nodes}",
+  "corner.refunds": "Refund ({count}): {nodes}",
   "corner.masteryPick": "{mastery}: pick “{effect}”",
   "corner.pendingRefund": "Pending refund: {nodes}",
   "corner.titleHint": "{spec} · drag to move the panel",

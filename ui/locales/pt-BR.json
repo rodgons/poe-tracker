@@ -25,7 +25,7 @@
   "corner.noPoints": "<b>{spec} não tem pontos para mostrar.</b> Escolha outra versão da árvore na seção <b>Árvore</b>.",
   "corner.complete": "Versão da árvore completa",
   "corner.completeNext": "Versão da árvore completa — próxima: {spec}. Troque na seção Árvore.",
-  "corner.refunds": "Restituir: {nodes}",
+  "corner.refunds": "Restituir ({count}): {nodes}",
   "corner.masteryPick": "{mastery}: escolha “{effect}”",
   "corner.pendingRefund": "Restituição pendente: {nodes}",
   "corner.titleHint": "{spec} · arraste para mover o painel",
