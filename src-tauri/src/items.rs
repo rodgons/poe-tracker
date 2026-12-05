@@ -402,7 +402,8 @@ pub fn search(item: &Parsed, slot: &str) -> Search {
     let mut misc = serde_json::Map::new();
     let mut implicits = vec![None; item.implicits.len()];
     let mut explicits = vec![None; item.explicits.len()];
-    let mut query = json!({ "status": { "option": "available" } });
+    // "securable" is the trade site's Instant Buyout only (docs/research/trade-links.md)
+    let mut query = json!({ "status": { "option": "securable" } });
     if item.rarity == Rarity::Unique {
         let name = item.name.strip_prefix("Foulborn ").unwrap_or(&item.name);
         if name.len() != item.name.len() {
@@ -726,7 +727,7 @@ mod tests {
         let s = search(&p, "Gloves");
         let q = &s.query;
         assert_eq!(q["type"], "Vaal Gauntlets");
-        assert_eq!(q["status"]["option"], "available");
+        assert_eq!(q["status"]["option"], "securable");
         assert_eq!(q["filters"]["type_filters"]["filters"]["rarity"]["option"], "nonunique");
         let and = q["stats"][0]["filters"].as_array().unwrap();
         let min = |id: &str| and.iter().find(|f| f["id"] == id).map(|f| f["value"]["min"].as_f64().unwrap());

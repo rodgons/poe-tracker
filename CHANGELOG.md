@@ -3,6 +3,10 @@
 What changed in each version, as the app shows it once after updating. Newest first; each
 version is a `## x.y.z` heading followed by `- ` bullets written for players.
 
+## 0.19.3
+
+- **Trade ↗** and **Any base ↗** searches now show Instant Buyout listings only, so everything they find can be bought straight away, without whispering anyone.
+
 ## 0.19.2
 
 - **How many points to refund**: the Corner panel now says how many Refunds your tree has, as in `Refund (3): …`, and the Tree section's Refund list counts and lists the Ascendancy's too. Points you've clicked to refund but not yet applied still count until you apply them.
