@@ -104,7 +104,7 @@
     const legend = v.next.length
       ? `<div class="legend">${mark('next', t('legend.next', { count: v.next.length }))}${mark('taken', t('legend.taken'))}${v.refunds.length ? mark('refund', t('legend.refund')) : ''}${pending ? mark('pending', t('legend.pending')) : ''}${mark('later', t('legend.later'))}</div>`
       : `<span style="color:var(--alloc)">${v.next_spec ? t('corner.completeNext', { spec: esc(v.next_spec) }) : t('corner.complete')}</span>`
-    const refunds = v.refunds.length ? `<span class="refund">${sw('refund')}${t('corner.refunds', { nodes: v.refunds.map(esc).join(', ') })}</span>` : ''
+    const refunds = v.refunds.length ? `<span class="refund">${sw('refund')}${t('corner.refunds', { count: v.refunds.length, nodes: v.refunds.map(esc).join(', ') })}</span>` : ''
     const pendingNote = v.pending_note ? `<span class="pending">${sw('pending')}${t('corner.pendingRefund', { nodes: esc(v.pending_note) })}</span>` : ''
     // a mastery among the Next points: the Mini-tree has room for its name only, so the
     // effect to pick in the game's mastery window is spelled out here

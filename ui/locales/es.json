@@ -25,7 +25,7 @@
   "corner.noPoints": "<b>{spec} no tiene puntos que mostrar.</b> Elige otra versión del árbol en la sección <b>Árbol</b>.",
   "corner.complete": "Versión del árbol completa",
   "corner.completeNext": "Versión del árbol completa — siguiente: {spec}. Cámbiala en la sección Árbol.",
-  "corner.refunds": "Reintegrar: {nodes}",
+  "corner.refunds": "Reintegrar ({count}): {nodes}",
   "corner.masteryPick": "{mastery}: elige «{effect}»",
   "corner.pendingRefund": "Reintegro pendiente: {nodes}",
   "corner.titleHint": "{spec} · arrastra para mover el panel",

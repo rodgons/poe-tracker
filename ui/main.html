@@ -548,8 +548,8 @@
         const kind = p.taken ? 'taken' : (++n <= v.next.length ? 'next' : 'later')
         return `<li class="${kind}" data-id="${p.id}"><b>${p.taken ? Icons.icon('check') : n}</b><span>${esc(p.name)}</span></li>`
       }).join('')
-      // the Refunds as drawn on the tree, so clicking one finds it like any point
-      const refunded = v.nodes.filter(x => x.s === 'refund').sort((a, b) => a.n.localeCompare(b.n))
+      // the Refunds as drawn on the tree (the Ascendancy's too), so clicking one finds it like any point
+      const refunded = [...v.nodes, ...(v.asc?.nodes ?? [])].filter(x => x.s === 'refund').sort((a, b) => a.n.localeCompare(b.n))
       const refunds = refunded.length
         ? `<h2>${t('tree.refunds', { count: refunded.length })}</h2><ol>${refunded.map(r => `<li class="refund" data-id="${r.id}"><b>✕</b><span>${esc(r.n)}</span></li>`).join('')}</ol>`
         : ''
