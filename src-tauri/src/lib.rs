@@ -149,6 +149,8 @@ struct Setup {
     asc_taken: usize,
     /// how many Next points the panel shows
     points: usize,
+    /// the Run timer counts and shows (Settings)
+    run_timer: bool,
     specs: Vec<SpecChoice>,
     tree_version: String,
     /// the Client.txt being followed; None when none was found
@@ -904,7 +906,7 @@ fn on_log_line(handle: &AppHandle, line: &str) {
         }
         clientlog::Event::Entered { area, level, at } => {
             app.area = Some((area.clone(), level));
-            if let Some(at) = at {
+            if let Some(at) = at.filter(|_| !app.saved.run_timer_off) {
                 let route = guide::route();
                 let mut timer = app.saved.guide_progress().timer;
                 let finished = guide::tick(&mut timer, &area, guide::timer_act(route, &area), at);
@@ -1074,6 +1076,7 @@ fn current_setup_of(app: &App) -> Setup {
         taken: view.as_ref().map_or(0, |v| v.done),
         asc_taken: view.and_then(|v| v.asc).map_or(0, |a| a.done),
         points: saved.points,
+        run_timer: !saved.run_timer_off,
         specs: saved.build.as_ref().map(spec_choices).unwrap_or_default(),
         tree_version: tree::tree().version.clone(),
         log_path: app.watching.clone().or_else(|| app.log_path()).map(|p| p.display().to_string()),
@@ -1257,6 +1260,23 @@ fn set_points(points: usize, app: AppHandle, state: State<'_, AppState>) -> Resu
     store::save(&st.path, &st.saved)?;
     emit_plan(&app, panel_view_of(st));
     Ok(st.saved.points)
+}
+
+/// The Settings Run timer switch. Off, the timer stops counting and leaves the Guide section
+/// and the Guide panel until it's turned on again; the times so far are kept. Back on, it
+/// starts counting at the next area change, so the time it was off isn't counted.
+#[tauri::command]
+fn set_run_timer(on: bool, app: AppHandle, state: State<'_, AppState>) -> Result<bool, String> {
+    let mut st = state.lock().unwrap();
+    st.saved.run_timer_off = !on;
+    if let Some(timer) = st.saved.guide_mut().timer.as_mut() {
+        timer.last = None;
+    }
+    st.timer_wall = None;
+    store::save(&st.path, &st.saved)?;
+    drop(st);
+    let _ = app.emit("guide", ());
+    Ok(on)
 }
 
 /// Every page's strings in the current Language, and the choices for the Settings picker.
@@ -1595,7 +1615,7 @@ fn guide_view(current: Option<bool>, state: State<'_, AppState>) -> GuideView {
         Resists { gear, penalty, upcoming }
     });
     let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
-    let timer = progress.timer.as_ref().map(|t| TimerView {
+    let timer = progress.timer.as_ref().filter(|_| !st.saved.run_timer_off).map(|t| TimerView {
         played: t.played,
         since: t.last.and(st.timer_wall).map(|wall| wall.min(now)),
         acts: (1..=10).filter_map(|a| Some((a, t.act_time(a)?, st.saved.best_acts.get(a as usize).copied().flatten()))).collect(),
@@ -2095,6 +2115,7 @@ pub fn run() {
             open_link,
             guide_view,
             guide_timer_reset,
+            set_run_timer,
             guide_jump,
             loadouts,
             switch_loadout,

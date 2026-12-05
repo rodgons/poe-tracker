@@ -400,6 +400,10 @@
         <p class="err" id="logErr"></p>
       </fieldset>
       <fieldset>
+        <label data-i18n="settings.runTimer"></label>
+        <div class="row"><label class="opt" style="margin:0"><input type="checkbox" id="runTimer" checked> <span data-i18n="settings.runTimerOn"></span></label><span class="saved" id="runTimerSaved"></span></div>
+      </fieldset>
+      <fieldset>
         <label data-i18n="settings.binds"></label>
         <div class="binds" id="binds"></div>
         <p class="hint" id="bindHint"></p>
@@ -1002,6 +1006,7 @@
     lockTabs()
     showLog(s.log_path)
     if (document.activeElement !== $('points')) $('points').value = s.points
+    $('runTimer').checked = s.run_timer
     $('sync').hidden = !hasBuild
     // a tick or re-sync while editing the followed loadout shows in the editor
     if (editing?.mode !== 'edit' || draft) return
@@ -1125,6 +1130,14 @@
         setTimeout(() => { $('pointsSaved').textContent = '' }, 1500)
       } catch (e) { $('pointsSaved').textContent = String(e) }
     }, 400)
+  }
+  // Run timer: off stops it counting and hides it in the Guide section and the Guide panel
+  $('runTimer').onchange = async () => {
+    try {
+      $('runTimer').checked = await invoke('set_run_timer', { on: $('runTimer').checked })
+      $('runTimerSaved').textContent = t('settings.saved')
+      setTimeout(() => { $('runTimerSaved').textContent = '' }, 1500)
+    } catch (e) { $('runTimerSaved').textContent = String(e) }
   }
   // Language: saved at once, and every window redraws in it
   function showLanguages() {
