@@ -15,6 +15,15 @@ extern "C" {
     fn object_setClass(obj: *mut AnyObject, cls: *const AnyClass) -> *const AnyClass;
 }
 
+/// The class each panel had before `make_nonactivating` made it an NSPanel, keyed by the
+/// NSWindow's address. That class is usually a KVO subclass of TaoWindow
+/// (NSKVONotifying_TaoWindow): WebKit observes the window's `_windowLayerContext`, and
+/// KVO works by swapping the observed object's class for a generated subclass. Swapping
+/// it again for NSPanel hides that subclass from KVO, so when the window is torn down
+/// WebKit's removeObserver throws NSRangeException ("Cannot remove an observer … because
+/// it is not registered"), which aborts the app. `restore_class` puts it back first.
+static ORIGINAL_CLASS: std::sync::Mutex<Vec<(usize, usize)>> = std::sync::Mutex::new(Vec::new());
+
 // NSWindowStyleMaskNonactivatingPanel
 const NONACTIVATING_PANEL: usize = 1 << 7;
 
@@ -52,12 +61,33 @@ fn ns_window(win: &WebviewWindow) -> Option<*mut AnyObject> {
 pub fn make_nonactivating(win: &WebviewWindow) {
     let Some(w) = ns_window(win) else { return };
     unsafe {
-        object_setClass(w, objc2::class!(NSPanel));
+        let original = object_setClass(w, objc2::class!(NSPanel));
+        if let Ok(mut classes) = ORIGINAL_CLASS.lock() {
+            classes.retain(|(obj, _)| *obj != w as usize);
+            classes.push((w as usize, original as usize));
+        }
         let mask: usize = msg_send![w, styleMask];
         let _: () = msg_send![w, setStyleMask: mask | NONACTIVATING_PANEL];
         let _: () = msg_send![w, setBecomesKeyOnlyIfNeeded: true];
         // panels hide when their app deactivates by default; ours is rarely active
         let _: () = msg_send![w, setHidesOnDeactivate: false];
+    }
+}
+
+/// Undoes `make_nonactivating` so the window can be torn down: call just before
+/// destroying a panel (see ORIGINAL_CLASS). Does nothing to a window it never changed.
+pub fn restore_class(win: &WebviewWindow) {
+    let Some(w) = ns_window(win) else { return };
+    let original = ORIGINAL_CLASS.lock().ok().and_then(|mut classes| {
+        let i = classes.iter().position(|(obj, _)| *obj == w as usize)?;
+        Some(classes.swap_remove(i).1)
+    });
+    let Some(original) = original else { return };
+    unsafe {
+        // the non-activating style is only valid on an NSPanel: drop it while still one
+        let mask: usize = msg_send![w, styleMask];
+        let _: () = msg_send![w, setStyleMask: mask & !NONACTIVATING_PANEL];
+        object_setClass(w, original as *const AnyClass);
     }
 }
 

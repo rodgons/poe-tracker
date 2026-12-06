@@ -3,6 +3,10 @@
 What changed in each version, as the app shows it once after updating. Newest first; each
 version is a `## x.y.z` heading followed by `- ` bullets written for players.
 
+## 0.19.4
+
+- A test build to fix a crash on macOS some players see while playing: it came about 30 seconds after a panel was hidden, when the app freed the hidden panel's window. Nothing else changes.
+
 ## 0.19.3
 
 - **Trade ↗** and **Any base ↗** searches now show Instant Buyout listings only, so everything they find can be bought straight away, without whispering anyone.

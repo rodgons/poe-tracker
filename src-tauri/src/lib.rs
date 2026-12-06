@@ -626,6 +626,9 @@ fn hide_panel(app: &AppHandle, label: &'static str) {
                 return;
             }
             if let Some(win) = handle.get_webview_window(label).filter(|w| !w.is_visible().unwrap_or(true)) {
+                // back to its own class first, or WebKit's teardown throws (see macos::restore_class)
+                #[cfg(target_os = "macos")]
+                macos::restore_class(&win);
                 let _ = win.destroy();
             }
         });
