@@ -2189,8 +2189,10 @@ pub fn run() {
                     _ => {}
                 })
                 .build(app)?;
-            // the panel no longer shows at launch, so a missing permission is told in the Main window
-            if first_run || show_whats_new || permission().contains("NOT") {
+            // opening the app opens the Main window, as any app does; it stays in the tray after
+            // closing. Not over the game, though: a restart to update mid-game stays out of the way,
+            // unless there's something to tell (first run, What's new, a missing permission).
+            if first_run || show_whats_new || permission().contains("NOT") || !foreground::is_poe(&foreground::frontmost_app()) {
                 open_main(app.handle(), None);
             }
 
@@ -2205,10 +2207,13 @@ pub fn run() {
         })
         .build(tauri::generate_context!())
         .expect("error while building POE Tracker")
-        .run(|_, event| {
+        .run(|#[allow(unused_variables)] app, event| match event {
             // the app lives in the tray: closing its last window (code None) isn't quitting
-            if let tauri::RunEvent::ExitRequested { code: None, api, .. } = event {
-                api.prevent_exit();
-            }
+            tauri::RunEvent::ExitRequested { code: None, api, .. } => api.prevent_exit(),
+            // macOS: opening the app again while it runs (Finder, Launchpad, Spotlight, the Dock)
+            // opens the Main window
+            #[cfg(target_os = "macos")]
+            tauri::RunEvent::Reopen { .. } => open_main(app, None),
+            _ => {}
         });
 }

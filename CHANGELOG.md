@@ -3,6 +3,10 @@
 What changed in each version, as the app shows it once after updating. Newest first; each
 version is a `## x.y.z` heading followed by `- ` bullets written for players.
 
+## 0.19.6
+
+- A test build: opening the app now opens its window instead of only the tray icon (it stays in the tray after you close it), and on macOS opening it again from Finder, Launchpad or Spotlight while it runs brings the window back.
+
 ## 0.19.5
 
 - **Trade ↗** and **Any base ↗** searches now show Instant Buyout listings only, so everything they find can be bought straight away, without whispering anyone.
