@@ -2155,9 +2155,19 @@ pub fn run() {
             app.manage(Mutex::new(App { path, saved, pending: None, watching: None, playing: None, synced: None, frame: None, drag_from: None, refunding: Vec::new(), refund_unchecked: false, refund_job: None, epoch: 0, editor_epoch: None, gems_job: 0, update_ready: None, update_offer: None, whats_new, gems: Gems::default(), area: None, season_league: None, season_tried: false, timer_wall: None }));
             upgrade_build(app.handle().clone());
 
+            // opening the app opens the Main window, as any app does; it stays in the tray after
+            // closing. Not over the game, though: a restart to update mid-game stays out of the way,
+            // unless there's something to tell (first run, What's new, a missing permission).
+            let open_at_launch = first_run || show_whats_new || permission().contains("NOT") || !foreground::is_poe(&foreground::frontmost_app());
+
             #[cfg(target_os = "macos")]
             {
-                app.set_activation_policy(tauri::ActivationPolicy::Accessory);
+                // the app starts as a regular one (Dock icon). Hiding the icon only to show it again
+                // a moment later for the Main window leaves no icon at all: macOS makes the switch
+                // asynchronously, and a quick hide then show loses the show. So decide once here.
+                if !open_at_launch {
+                    app.set_activation_policy(tauri::ActivationPolicy::Accessory);
+                }
                 macos::request_listen_permission();
             }
 
@@ -2189,10 +2199,7 @@ pub fn run() {
                     _ => {}
                 })
                 .build(app)?;
-            // opening the app opens the Main window, as any app does; it stays in the tray after
-            // closing. Not over the game, though: a restart to update mid-game stays out of the way,
-            // unless there's something to tell (first run, What's new, a missing permission).
-            if first_run || show_whats_new || permission().contains("NOT") || !foreground::is_poe(&foreground::frontmost_app()) {
+            if open_at_launch {
                 open_main(app.handle(), None);
             }
 
