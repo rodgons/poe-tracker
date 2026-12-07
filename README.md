@@ -8,7 +8,7 @@ Website: [rodgons.github.io/poe-tracker-site](https://rodgons.github.io/poe-trac
 
 ## What it does
 
-- **Main window** (menu bar / tray icon): one ordinary window with a sidebar of sections. The tray menu has **Open POE Tracker**, **Settings…** (straight to the Settings section) and **Quit POE Tracker**. The in-game panels are toggled only by their hotkeys.
+- **Main window**: one ordinary window with a sidebar of sections. It opens when you open the app (or open it again while it runs: on macOS from Finder, Launchpad or Spotlight), and closing it leaves the app running in the menu bar / tray, with a Dock icon on macOS only while the window is open. The tray menu has **Open POE Tracker**, **Settings…** (straight to the Settings section) and **Quit POE Tracker**. The in-game panels are toggled only by their hotkeys.
   - **Tree**: the whole Tree spec large, every point in order (taken ✓, next numbered, then the rest), the Refunds in red with how many there are (Ascendancy ones included), hover details, and the choice of Tree spec.
   - **Gems**: the Build's Skill set for the current Tree spec, each gem with its picture, beside the gems socketed in your Character's gear (from your public pathofexile.com profile), each marked ✓ had, + missing, ⛓ unlinked (not linked to its group's main skill) or ○ optional, with the gems to − remove listed apart. Pick another Skill set there if the one paired with your Tree spec isn't the one you want. Click a gem's name to copy it, say for a vendor's search.
   - **Items**: the Build's Item set for the current Tree spec: every gear piece, flask and tree jewel the Build expects, one row each. A unique shows its name and base; anything else its base and the mods PoB lists, ranges included. Each row has a **Trade ↗** button that opens a pathofexile.com trade search in your browser, in your Character's league, set to Instant Buyout: a unique by name, anything else by its exact base, with its life, resistance and attribute totals required plus all but one of its other mods. Anything but a unique also has **Any base ↗**: the same search for any base of its kind (any gloves, any sceptre). The app builds the link itself and never contacts the trade site. Pick another Item set there if the one paired with your Tree spec isn't the one you want.
@@ -37,7 +37,7 @@ Download from [Releases](https://github.com/rodgons/poe-tracker/releases). The b
 
 ## First run
 
-1. Choose **Open POE Tracker** from the menu bar / tray icon and go to the **Build** section (the Main window also opens by itself on first launch, at the Build section).
+1. Choose **Open POE Tracker** from the menu bar / tray icon and go to the **Build** section (the Main window also opens by itself when you open the app).
 2. Paste a PoB export code or a pobb.in / pastebin link and press **Load build**.
 3. Pick the **Tree spec** to follow and type your **Character** name. To import the points it already has, enter your pathofexile.com account (`Name#1234`, Characters tab public) and use **Find characters**; otherwise choose **Set by hand**. Press **Save**.
 4. Optionally, in **Settings**, change **Next points** (how many the Corner panel numbers, 1–15, default 5) and check the **Game log** path; pick `Client.txt` yourself if it wasn't found.
