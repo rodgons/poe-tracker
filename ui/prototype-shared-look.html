@@ -1,0 +1,459 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>PROTOTYPE · Shared look</title>
+<link rel="stylesheet" href="theme.css">
+<!--
+  PROTOTYPE — throwaway, never merged (branch prototype/shared-look).
+  Ticket: "How should the Main window's shared look work: build header, section tabs, cards and tooltips?"
+  Three structurally different variants of the Main window's chrome, switchable via ?variant=A|B|C
+  (or ← → / the bottom bar). Mock data only, no Tauri. Open the file in a browser.
+  Portraits and item pictures are drawn placeholders: their real source waits on the research ticket.
+-->
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #050403; color: var(--ink); font: 15px/1.5 var(--body); }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  button:focus-visible { outline: 2px solid var(--alloc); outline-offset: 2px; }
+  #app { container-type: inline-size; height: 100vh; width: 100vw; background: var(--scene); overflow: hidden; position: relative; }
+  body.min #app { width: 820px; height: 560px; margin: 24px auto 0; outline: 1px dashed #555; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+
+  /* ---------- shared pieces every variant reuses ---------- */
+  .crest { flex: none; display: grid; place-items: center; position: relative; }
+  .crest svg { width: 100%; height: 100%; display: block; }
+  .bar { height: 6px; background: var(--faint); border-radius: 3px; overflow: hidden; }
+  .bar i { display: block; height: 100%; background: var(--alloc); }
+  .num { font-variant-numeric: tabular-nums; }
+  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--next); }
+
+  /* game-style tooltip: drawn by us, no GGG frame art. Header band, centred lines, separators */
+  #tip { position: fixed; z-index: 50; pointer-events: none; display: none; min-width: 240px; max-width: 340px;
+    background: rgba(8, 7, 5, .97); border: 1px solid #6e5a3a; box-shadow: 0 10px 30px rgba(0,0,0,.7), inset 0 0 0 1px rgba(0,0,0,.9), inset 0 0 0 2px #2e261b;
+    text-align: center; font-size: 13.5px; line-height: 1.4; }
+  #tip .th { padding: 7px 14px 6px; border-bottom: 1px solid #6e5a3a; font: 600 15px/1.25 var(--body); }
+  #tip .th.unique { background: linear-gradient(#3a230f, #1d1309); color: var(--iunique); }
+  #tip .th.rare { background: linear-gradient(#36321a, #1b190d); color: var(--irare); }
+  #tip .th.magic { background: linear-gradient(#1d1d3a, #0f0f1d); color: var(--next); }
+  #tip .th.gem { background: linear-gradient(#11302c, #081816); color: #1ba29b; }
+  #tip .th.passive { background: linear-gradient(#2e2615, #17130a); color: var(--alloc); }
+  #tip .tb { padding: 7px 14px 9px; }
+  #tip .tb > div + div { margin-top: 6px; padding-top: 6px; border-top: 1px solid #3a3022; }
+  #tip .p { color: #7f7f7f; } #tip .p b { color: var(--ink); font-weight: 500; }
+  #tip .m { color: var(--imod); } #tip .c { color: var(--icraft); } #tip .d { color: var(--dim); font-style: italic; }
+  #tip .st { display: inline-flex; gap: 5px; align-items: center; font-weight: 700; font-size: 12.5px; }
+
+  /* gem socket groups (rough: the Gems ticket owns the real design) */
+  .sock-row { display: flex; align-items: center; }
+  .sock { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; position: relative; flex: none;
+    background: radial-gradient(circle at 50% 40%, #1a1712, #0a0907); border: 3px solid; }
+  .sock.r { border-color: #b8433a; } .sock.g { border-color: #6aa84a; } .sock.b { border-color: #4f6bd8; } .sock.w { border-color: #cfcfcf; }
+  .sock img { width: 30px; height: 30px; object-fit: contain; }
+  .sock.missing img { opacity: .35; filter: grayscale(1); }
+  .sock.missing::after { content: ""; position: absolute; inset: -6px; border: 1.5px dashed var(--next); border-radius: 50%; }
+  .link { width: 38px; height: 8px; margin: 15px -19px 0; position: relative; z-index: 1; background: linear-gradient(#d9c18a, #8a6f3c); border-radius: 2px; flex: none; }
+  .link.broken { background: none; border-top: 2px dashed var(--unlinked); height: 0; }
+  .gl { display: grid; grid-template-columns: repeat(var(--n), auto); gap: 4px 0; }
+  .gname { font-size: 13px; line-height: 1.25; }
+  .mk { display: inline-flex; align-items: center; gap: 4px; font: 700 11.5px/1.4 var(--body); border-radius: 999px; padding: 0 7px 0 5px; white-space: nowrap; }
+  .mk .ic { width: 12px; height: 12px; stroke-width: 2; }
+  .mk.had { color: var(--alloc); } .mk.missing { color: var(--next); background: var(--next-bg); }
+  .mk.unlinked { color: var(--unlinked); background: var(--unlinked-bg); }
+
+  /* item art placeholder: a slot glyph in a rarity-tinted well */
+  .iart { flex: none; display: grid; place-items: center; border-radius: 6px; background: radial-gradient(circle at 50% 35%, #1f1b14, #0b0a08); border: 1px solid var(--edge); color: var(--faint); }
+  .iart svg { width: 55%; height: 55%; }
+  .iart.unique { border-color: rgba(207,122,60,.55); color: rgba(207,122,60,.55); }
+  .iart.rare { border-color: rgba(255,255,119,.35); color: rgba(255,255,119,.4); }
+  .iart.magic { border-color: rgba(136,136,255,.45); color: rgba(136,136,255,.5); }
+  .r-unique { color: var(--iunique); } .r-rare { color: var(--irare); } .r-magic { color: var(--next); } .r-normal { color: var(--inormal); }
+
+  /* tree mock */
+  .treestage { position: relative; flex: 1; min-height: 0; background: radial-gradient(ellipse at 50% 45%, #15120d, #070605 70%); }
+  .treestage svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .nextlist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+  .nextlist li { display: flex; gap: 10px; align-items: center; padding: 3px 6px; border-radius: 6px; font-size: 14.5px; }
+  .nextlist li b { flex: none; display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; font: 700 12px var(--body); background: var(--next); color: var(--scene); }
+  .nextlist li.taken { color: var(--plan); } .nextlist li.taken b { background: none; color: var(--alloc); }
+  .nextlist li.next { color: var(--next); font-weight: 700; background: var(--next-bg); }
+  .nextlist li.later b { background: none; color: var(--plan); font-weight: 500; }
+
+  .placeholder { margin: auto; color: var(--dim); text-align: center; max-width: 420px; padding: 24px; }
+  .placeholder b { color: var(--alloc); font: 700 18px var(--display); letter-spacing: .04em; display: block; margin-bottom: 6px; }
+
+  /* ======================= Variant A: banner + top tabs ======================= */
+  .vA { display: flex; flex-direction: column; height: 100%; }
+  .vA header { display: grid; grid-template-columns: auto 1fr auto; gap: 18px; align-items: center; padding: 16px 24px 14px;
+    background: linear-gradient(180deg, #1d1912 0%, #120f0b 100%); border-bottom: 1px solid #5a4a33; position: relative; }
+  .vA header::after { content: ""; position: absolute; left: 0; right: 0; bottom: -4px; height: 3px; background: linear-gradient(90deg, transparent, rgba(217,180,90,.35), transparent); }
+  .vA .crest { width: 64px; height: 64px; }
+  .vA h1 { margin: 0; font: 700 25px/1.15 var(--display); letter-spacing: .03em; color: var(--alloc); }
+  .vA .who { color: var(--dim); font-size: 14px; margin-top: 3px; display: flex; gap: 10px; flex-wrap: wrap; }
+  .vA .who b { color: var(--ink); font-weight: 600; }
+  .vA .who .sep { color: var(--faint); }
+  .vA .prog { width: 220px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--dim); }
+  .vA .prog div { display: flex; justify-content: space-between; } .vA .prog strong { color: var(--ink); font-weight: 600; }
+  .vA .tabs { display: flex; align-items: flex-end; gap: 4px; padding: 0 20px; background: #100e0a; border-bottom: 1px solid var(--edge); }
+  .vA .tab { background: none; border: 0; padding: 12px 14px 10px; font: 700 15px var(--display); letter-spacing: .06em; color: var(--dim); border-bottom: 2px solid transparent; margin-bottom: -1px; }
+  .vA .tab:hover { color: var(--ink); }
+  .vA .tab[aria-current] { color: var(--alloc); border-bottom-color: var(--alloc); }
+  .vA .tab.util { font: 600 13.5px var(--body); letter-spacing: 0; display: inline-flex; gap: 6px; align-items: center; padding-bottom: 11px; }
+  .vA .tabs .grow { flex: 1; }
+  .vA .stages { display: flex; align-items: center; gap: 8px; padding: 10px 24px; border-bottom: 1px solid var(--edge); background: var(--scene); flex-wrap: wrap; }
+  .vA .stages > span { font-size: 13px; color: var(--plan); margin-right: 4px; }
+  .vA .chip { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 0; padding: 5px 14px 6px; border-radius: 8px;
+    background: var(--card); border: 1px solid var(--edge); color: var(--dim); line-height: 1.2; }
+  .vA .chip b { font: 600 14px var(--body); color: var(--ink); }
+  .vA .chip small { font-size: 12px; }
+  .vA .chip:hover { border-color: var(--line); }
+  .vA .chip[aria-pressed="true"] { border-color: var(--alloc); background: var(--alloc-bg); }
+  .vA .chip[aria-pressed="true"] b { color: var(--alloc); }
+  .vA .chip .fol { display: inline-flex; align-items: center; gap: 4px; font: 700 10.5px var(--body); letter-spacing: .06em; text-transform: uppercase; color: var(--alloc); }
+  .vA .stages .sets { margin-left: auto; display: flex; gap: 8px; font-size: 13px; color: var(--dim); }
+  .vA .sel { background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 4px 10px; font-size: 13px; color: var(--ink); }
+  .vA main { flex: 1; min-height: 0; display: flex; }
+  /* A's cards: framed like a game panel, bronze double rule */
+  .vA .card { background: linear-gradient(#17140f, #110f0b); border: 1px solid #5a4a33; box-shadow: inset 0 0 0 1px #0b0a08, inset 0 0 0 2px #2a231a; border-radius: 4px; }
+  .vA .card > h3 { margin: 0; padding: 8px 14px; font: 700 14.5px var(--display); letter-spacing: .05em; color: var(--alloc); border-bottom: 1px solid #3a3022; display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+  .vA .card > h3 small { font: 500 12.5px var(--body); color: var(--dim); letter-spacing: 0; }
+
+  /* ======================= Variant B: icon rail + build column ======================= */
+  .vB { display: grid; grid-template-columns: 68px 248px 1fr; height: 100%; }
+  .vB .rail { background: #0d0b08; border-right: 1px solid var(--edge); display: flex; flex-direction: column; align-items: stretch; padding: 12px 6px; gap: 4px; }
+  .vB .rail button { background: none; border: 1px solid transparent; border-radius: 8px; padding: 8px 2px 6px; display: flex; flex-direction: column; align-items: center; gap: 3px; color: var(--dim); font: 600 11px var(--body); position: relative; }
+  .vB .rail button svg { width: 22px; height: 22px; }
+  .vB .rail button:hover { color: var(--ink); background: var(--scene2); }
+  .vB .rail button[aria-current] { color: var(--alloc); background: var(--alloc-bg); border-color: rgba(217,180,90,.35); }
+  .vB .rail .grow { flex: 1; }
+  .vB .rail .dot { position: absolute; top: 6px; right: 10px; }
+  .vB .col { background: var(--card); border-right: 1px solid var(--edge); display: flex; flex-direction: column; overflow-y: auto; }
+  .vB .hero { padding: 22px 18px 16px; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 4px; border-bottom: 1px solid var(--edge);
+    background: radial-gradient(ellipse at 50% 0%, rgba(217,180,90,.12), transparent 70%); }
+  .vB .crest { width: 96px; height: 96px; margin-bottom: 8px; }
+  .vB h1 { margin: 0; font: 700 19px/1.2 var(--display); letter-spacing: .03em; color: var(--alloc); }
+  .vB .hero p { margin: 0; font-size: 13px; color: var(--dim); }
+  .vB .hero p b { color: var(--ink); font-weight: 600; }
+  .vB .hero .bar { width: 100%; margin-top: 10px; }
+  .vB .hero .pl { width: 100%; display: flex; justify-content: space-between; font-size: 12.5px; color: var(--dim); margin-top: 4px; }
+  .vB .tl { padding: 14px 16px 18px; }
+  .vB .tl h2 { margin: 0 0 10px; font: 700 13px var(--display); letter-spacing: .08em; color: var(--dim); }
+  .vB .tl ol { list-style: none; margin: 0; padding: 0; position: relative; }
+  .vB .tl ol::before { content: ""; position: absolute; left: 9px; top: 10px; bottom: 10px; width: 2px; background: var(--faint); }
+  .vB .tl li { position: relative; }
+  .vB .tl li button { width: 100%; display: grid; grid-template-columns: 20px 1fr; gap: 10px; align-items: start; background: none; border: 1px solid transparent; border-radius: 8px; padding: 6px 8px 6px 0; text-align: left; }
+  .vB .tl li button:hover { background: var(--scene2); }
+  .vB .tl .pip { width: 20px; height: 20px; border-radius: 50%; background: var(--card); border: 2px solid var(--line); margin-top: 1px; position: relative; z-index: 1; }
+  .vB .tl li.done .pip { background: var(--alloc); border-color: var(--alloc); }
+  .vB .tl li.sel button { border-color: rgba(217,180,90,.45); background: var(--alloc-bg); }
+  .vB .tl li.sel .pip { border-color: var(--alloc); box-shadow: 0 0 0 3px var(--scene), 0 0 0 4px var(--alloc); }
+  .vB .tl b { display: block; font: 600 14px/1.3 var(--body); color: var(--ink); }
+  .vB .tl small { display: block; font-size: 12px; color: var(--dim); }
+  .vB .tl .you { color: var(--next); font-weight: 700; }
+  .vB .sets { padding: 0 16px 16px; display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; color: var(--dim); }
+  .vB .sets div { display: flex; justify-content: space-between; gap: 8px; border-top: 1px solid var(--edge); padding-top: 6px; }
+  .vB .sets b { color: var(--ink); font-weight: 600; }
+  .vB .colfoot { margin-top: auto; padding: 12px 16px; font-size: 12px; color: var(--plan); border-top: 1px solid var(--edge); }
+  .vB main { min-width: 0; display: flex; flex-direction: column; }
+  .vB .mhead { padding: 14px 22px 10px; display: flex; align-items: baseline; gap: 14px; border-bottom: 1px solid var(--edge); }
+  .vB .mhead h2 { margin: 0; font: 700 22px var(--display); letter-spacing: .04em; color: var(--alloc); }
+  .vB .mhead span { color: var(--dim); font-size: 13.5px; }
+  .vB .mbody { flex: 1; min-height: 0; display: flex; }
+  /* B's cards: flat tinted tiles, no frame */
+  .vB .card { background: var(--scene2); border-radius: 12px; }
+  .vB .card > h3 { margin: 0; padding: 10px 14px 4px; font: 700 14px var(--body); color: var(--ink); display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+  .vB .card > h3 small { font-weight: 400; font-size: 12.5px; color: var(--dim); }
+
+  /* ======================= Variant C: sidebar + level track ======================= */
+  .vC { display: grid; grid-template-columns: 210px 1fr; height: 100%; }
+  .vC nav { background: var(--card); border-right: 1px solid var(--edge); display: flex; flex-direction: column; padding: 12px 10px; gap: 2px; }
+  .vC .bcard { display: grid; grid-template-columns: 44px 1fr; gap: 10px; align-items: center; padding: 8px; margin-bottom: 12px; border-radius: 10px; background: var(--alloc-bg); border: 1px solid rgba(217,180,90,.35); text-align: left; }
+  .vC .crest { width: 44px; height: 44px; }
+  .vC .bcard b { display: block; font: 700 14px/1.2 var(--body); color: var(--alloc); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .vC .bcard span { display: block; font-size: 12px; color: var(--dim); }
+  .vC nav .go { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 10px; background: none; border: 1px solid transparent; border-radius: 6px; color: var(--dim); font: 500 15px var(--body); text-align: left; }
+  .vC nav .go svg { width: 18px; height: 18px; }
+  .vC nav .go:hover { background: var(--scene2); color: var(--ink); }
+  .vC nav .go[aria-current] { background: var(--scene2); color: var(--alloc); font-weight: 600; border-color: var(--edge); }
+  .vC nav .go .dot { margin-left: auto; }
+  .vC nav hr { border: 0; border-top: 1px solid var(--edge); margin: 8px 4px; }
+  .vC nav .foot { margin-top: auto; font-size: 12px; color: var(--plan); padding: 0 6px; }
+  .vC main { min-width: 0; display: flex; flex-direction: column; }
+  .vC .track { padding: 14px 22px 12px; border-bottom: 1px solid var(--edge); background: linear-gradient(#12100c, var(--scene)); }
+  .vC .track .top { display: flex; align-items: baseline; gap: 14px; margin-bottom: 10px; }
+  .vC .track h2 { margin: 0; font: 700 21px var(--display); letter-spacing: .04em; color: var(--alloc); }
+  .vC .track .top span { color: var(--dim); font-size: 13.5px; }
+  .vC .track .top .sets { margin-left: auto; display: flex; gap: 8px; }
+  .vC .sel { background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 3px 10px; font-size: 12.5px; color: var(--ink); }
+  .vC .lane { position: relative; display: flex; gap: 3px; height: 40px; }
+  .vC .seg { position: relative; flex: var(--w); min-width: 0; border: 1px solid var(--edge); background: var(--card); border-radius: 4px; text-align: left; padding: 3px 9px; overflow: hidden; }
+  .vC .seg b { display: block; font: 600 13px/1.2 var(--body); color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .vC .seg small { display: block; font-size: 11.5px; color: var(--dim); white-space: nowrap; }
+  .vC .seg:hover { border-color: var(--line); }
+  .vC .seg[aria-pressed="true"] { border-color: var(--alloc); background: var(--alloc-bg); }
+  .vC .seg[aria-pressed="true"] b { color: var(--alloc); }
+  .vC .seg .fill { position: absolute; left: 0; top: 0; bottom: 0; background: rgba(217,180,90,.10); pointer-events: none; }
+  .vC .you { position: absolute; top: -6px; bottom: -6px; width: 0; border-left: 2px solid var(--next); pointer-events: none; }
+  .vC .you span { position: absolute; top: -16px; left: -18px; font: 700 11px var(--body); color: var(--next); white-space: nowrap; background: var(--scene); padding: 0 3px; }
+  .vC .scale { display: flex; justify-content: space-between; font-size: 11px; color: var(--plan); margin-top: 4px; }
+  .vC .mbody { flex: 1; min-height: 0; display: flex; }
+  /* C's cards: no box at all, rows on rules */
+  .vC .card { border-top: 1px solid var(--edge); }
+  .vC .card > h3 { margin: 0; padding: 10px 2px 4px; font: 700 13px var(--display); letter-spacing: .07em; color: var(--alloc); display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+  .vC .card > h3 small { font: 500 12.5px var(--body); color: var(--dim); letter-spacing: 0; }
+
+  /* ---------- section bodies (same mock content in every variant) ---------- */
+  .scroll { flex: 1; overflow-y: auto; padding: 18px 22px 80px; }
+  .gemgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 14px; }
+  .gemcard .body { padding: 10px 14px 12px; display: flex; flex-direction: column; gap: 8px; }
+  .gemcard .names { display: grid; grid-template-columns: repeat(var(--n), 52px); gap: 0; }
+  .gemcard .names > div { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 2px; }
+  .gemcard .gl { align-items: center; }
+  .gemcard .gl > .cell { width: 76px; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  .gemcard .gl .cell .gname { font-size: 12px; color: var(--dim); max-width: 64px; }
+  .gemcard .row { display: flex; align-items: center; }
+  .gemcard .cell { width: 76px; display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; }
+  .gemcard .cell .gname { font-size: 12.5px; color: var(--ink); }
+  .itemgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; }
+  .icard { display: grid; grid-template-columns: 58px 1fr; gap: 12px; padding: 10px 12px; align-items: center; cursor: default; }
+  .icard .iart { width: 58px; height: 58px; }
+  .icard .sn { font-size: 11.5px; color: var(--plan); text-transform: uppercase; letter-spacing: .08em; font-weight: 700; }
+  .icard .nm { font-weight: 700; font-size: 14.5px; line-height: 1.25; }
+  .icard .bs { font-size: 12.5px; color: var(--dim); }
+  .icard .st { margin-top: 3px; }
+  .icard:hover { outline: 1px solid var(--line); outline-offset: -1px; }
+  .treebody { flex: 1; display: flex; min-height: 0; }
+  .treeside { width: 290px; border-left: 1px solid var(--edge); background: var(--card); overflow-y: auto; padding: 12px; }
+  .treeside h3 { margin: 4px 4px 8px; font: 700 13px var(--display); letter-spacing: .07em; color: var(--dim); }
+
+  @container (max-width: 1000px) {
+    .vB { grid-template-columns: 68px 1fr; }
+    .vB .col { display: none; }
+    .vB .mhead .mini { display: flex !important; }
+    .treeside { width: 240px; }
+  }
+
+  /* ---------- prototype switcher (not part of the design) ---------- */
+  #proto { position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%); z-index: 100; display: flex; align-items: center; gap: 4px;
+    background: #f4f4f4; color: #111; border-radius: 999px; padding: 4px; box-shadow: 0 6px 24px rgba(0,0,0,.6); font: 600 13px system-ui, sans-serif; }
+  #proto button { background: #fff; border: 1px solid #ccc; border-radius: 999px; padding: 4px 12px; color: #111; font: inherit; }
+  #proto button[aria-pressed="true"] { background: #111; color: #fff; }
+  #proto span { padding: 0 10px; min-width: 210px; text-align: center; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="tip"></div>
+<div id="proto">
+  <button id="pv" aria-label="Previous variant">←</button>
+  <span id="plabel"></span>
+  <button id="nx" aria-label="Next variant">→</button>
+  <button id="minsz" aria-pressed="false" title="Frame the app at the Main window's 820×560 minimum">820×560</button>
+</div>
+
+<script src="icons.js"></script>
+<script>
+const CDN = p => `https://web.poecdn.com/image/${p}.png`
+const I = Icons.icon
+
+// ---------- mock data ----------
+const B = { loadout: 'Earthshatter Slayer', char: 'ShatterStarter', cls: 'Duelist', asc: 'Slayer', level: 47, league: 'Covens of Umbra',
+  done: 38, total: 94, ascDone: 4, ascTotal: 8, draft: true }
+const STAGES = [
+  { name: 'Act 1–4', lv: [1, 35], pts: 34 },
+  { name: 'Act 5–10', lv: [35, 68], pts: 62, followed: true },
+  { name: 'Early maps', lv: [68, 85], pts: 82 },
+  { name: 'Endgame', lv: [85, 100], pts: 94 },
+]
+const SECTIONS = [
+  { id: 'tree', label: 'Tree', icon: '<circle cx="8" cy="8" r="2"/><circle cx="3" cy="3.5" r="1.4"/><circle cx="13" cy="3.5" r="1.4"/><circle cx="8" cy="14" r="1.4"/><path d="M6.6 6.6 4 4.5M9.4 6.6 12 4.5M8 10v2.6"/>' },
+  { id: 'gems', label: 'Gems', icon: '<path d="M4.5 2.5h7l2.5 4-6 7.5-6-7.5z"/><path d="M2 6.5h12M6 2.5l2 4 2-4M8 6.5V14"/>' },
+  { id: 'items', label: 'Items', icon: '<path d="M8 1.8 13 4v4.2c0 3-2.2 5-5 6-2.8-1-5-3-5-6V4z"/>' },
+  { id: 'guide', label: 'Guide', icon: '<path d="M2.5 3.5c2-1 4-1 5.5.5v9.5c-1.5-1.5-3.5-1.5-5.5-.5zM13.5 3.5c-2-1-4-1-5.5.5v9.5c1.5-1.5 3.5-1.5 5.5-.5z"/>' },
+  { id: 'build', label: 'Build', util: true, icon: '<path d="M10 2.5a3.5 3.5 0 0 0-3.3 4.6L2.5 11.3v2.2h2.2l4.2-4.2A3.5 3.5 0 1 0 10 2.5z"/>' },
+  { id: 'settings', label: 'Settings', util: true, icon: '<circle cx="8" cy="8" r="2.2"/><path d="M8 1.8v2M8 12.2v2M1.8 8h2M12.2 8h2M3.6 3.6l1.4 1.4M11 11l1.4 1.4M3.6 12.4 5 11M11 5l1.4-1.4"/>' },
+]
+const svgI = (body, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`
+
+const GROUPS = [
+  { title: 'Earthshatter', slot: 'Body Armour', gems: [
+    { n: 'Earthshatter', c: 'r', a: 'Art/2DItems/Gems/SpikeSlamGem', s: 'had', lv: 16 },
+    { n: 'Melee Physical Damage', c: 'r', a: 'Art/2DItems/Gems/Support/IncreasedPhysicalDamage', s: 'had', lv: 15 },
+    { n: 'Fist of War', c: 'r', a: 'Art/2DItems/Gems/Support/FistOfWarGem', s: 'missing' },
+    { n: 'Ruthless', c: 'r', a: 'Art/2DItems/Gems/Support/Ruthless', s: 'had', lv: 12 } ] },
+  { title: 'Leap Slam', slot: 'Boots', gems: [
+    { n: 'Leap Slam', c: 'r', a: 'Art/2DItems/Gems/LeapSlam', s: 'had', lv: 14 },
+    { n: 'Faster Attacks', c: 'g', a: 'Art/2DItems/Gems/Support/FasterAttacks', s: 'had', lv: 10 },
+    { n: 'Blood Rage', c: 'g', a: 'Art/2DItems/Gems/BloodRage', s: 'unlinked', lv: 13 } ] },
+  { title: 'Ancestral Protector', slot: 'Helmet', gems: [
+    { n: 'Ancestral Protector', c: 'r', a: 'Art/2DItems/Gems/AncestorTotem', s: 'had', lv: 12 },
+    { n: 'Maim', c: 'r', a: 'Art/2DItems/Gems/Support/Maim', s: 'had', lv: 9 },
+    { n: "Warlord's Mark", c: 'b', a: 'Art/2DItems/Gems/WarlordsMark', s: 'missing' } ] },
+  { title: 'Enduring Cry', slot: 'Gloves', gems: [
+    { n: 'Enduring Cry', c: 'r', a: 'Art/2DItems/Gems/EnduringCry', s: 'had', lv: 11 },
+    { n: 'Molten Shell', c: 'r', a: 'Art/2DItems/Gems/MoltenShell', s: 'had', lv: 11 } ] },
+]
+const SLOTICON = {
+  weapon: '<path d="M12.5 2.5 6 9M5 7.5l3.5 3.5M3 13l2.5-2.5M2.5 11.5l2 2"/>',
+  body: '<path d="M5 2.5 3 4v9.5h10V4l-2-1.5L8 4z"/>',
+  helmet: '<path d="M3 10a5 5 0 0 1 10 0v2.5H3zM6 12.5V10h4v2.5"/>',
+  gloves: '<path d="M5 13.5V7l-1-3h1.5L6 6V3h1.2v3V2.5h1.3V6V3H10v4l1.5-1.5L12 7l-2 3v3.5z"/>',
+  boots: '<path d="M5 2.5h4v6l4 2.5v2.5H3v-3l2-2z"/>',
+  belt: '<rect x="2" y="6" width="12" height="4" rx="1"/><rect x="6.5" y="5.5" width="3" height="5"/>',
+  amulet: '<path d="M3.5 2.5C4 7 6 9 8 9s4-2 4.5-6.5"/><circle cx="8" cy="11.5" r="2"/>',
+  ring: '<circle cx="8" cy="9" r="4"/><path d="M6.5 4.5 8 2.5l1.5 2"/>',
+  flask: '<path d="M6.5 2.5h3M7 2.5v3L4 11a2 2 0 0 0 2 2.5h4a2 2 0 0 0 2-2.5L9 5.5v-3"/>',
+}
+const ITEMS = [
+  { slot: 'Weapon', ic: 'weapon', r: 'rare', name: 'Doom Mangle', base: 'Fleshripper', mods: ['Adds 18 to 34 Physical Damage', '+12% to Global Critical Strike Multiplier', '14% increased Attack Speed'], st: 'had' },
+  { slot: 'Body Armour', ic: 'body', r: 'unique', name: "Kaom's Heart", base: 'Glorious Plate', mods: ['Has no Sockets', '+500 to maximum Life'], st: 'missing' },
+  { slot: 'Helmet', ic: 'helmet', r: 'rare', name: 'Storm Visor', base: 'Eternal Burgonet', mods: ['+68 to maximum Life', '+38% to Fire Resistance'], st: 'had' },
+  { slot: 'Gloves', ic: 'gloves', r: 'magic', name: "Runner's Iron Gauntlets", base: 'Iron Gauntlets', mods: ['+24 to maximum Life'], st: 'had' },
+  { slot: 'Boots', ic: 'boots', r: 'magic', name: "Cheetah's Leatherscale Boots of the Ox", base: 'Leatherscale Boots', mods: ['25% increased Movement Speed', '+18 to Strength'], st: 'had' },
+  { slot: 'Belt', ic: 'belt', r: 'unique', name: 'Perseverance', base: 'Vanguard Belt', mods: ['1% increased Attack Damage per 450 Evasion Rating', 'You have Onslaught while on Low Life'], st: 'missing' },
+  { slot: 'Amulet', ic: 'amulet', r: 'rare', name: 'Hate Beads', base: 'Amber Amulet', mods: ['+34 to Strength', '+45 to maximum Life'], st: 'had' },
+  { slot: 'Ring 1', ic: 'ring', r: 'rare', name: 'Pain Loop', base: 'Two-Stone Ring', mods: ['+30% to Fire and Lightning Resistances'], st: 'had' },
+  { slot: 'Flask 1', ic: 'flask', r: 'magic', name: 'Seething Divine Life Flask', base: 'Divine Life Flask', mods: ['Instant recovery when on Low Life'], st: 'had' },
+]
+const NEXT = ['Heart of Oak', 'Lava Lash', 'Bloodletting', 'Strength', 'Butchery', 'Strength', 'Blade Master']
+
+// ---------- tooltip ----------
+const TIPS = {}
+let tipN = 0
+const tip = html => { const k = 't' + (tipN++); TIPS[k] = html; return `data-tip="${k}"` }
+const itemTip = it => tip(`<div class="th ${it.r}">${it.r === 'rare' || it.r === 'unique' ? `${it.name}<br>${it.base}` : it.name}</div>
+  <div class="tb"><div class="p">${it.slot}</div><div>${it.mods.map(m => `<div class="m">${m}</div>`).join('')}</div>
+  <div><span class="st" style="color:var(--${it.st === 'had' ? 'alloc' : 'next'})">${I(it.st === 'had' ? 'check' : 'plus')} ${it.st === 'had' ? 'Equipped' : 'Not equipped yet'}</span></div></div>`)
+const gemTip = g => tip(`<div class="th gem">${g.n}</div><div class="tb"><div class="p">${g.c === 'r' ? 'Strength' : g.c === 'g' ? 'Dexterity' : 'Intelligence'} gem</div>
+  <div class="p">${g.lv ? `Socketed: <b>level ${g.lv}</b>` : 'Not socketed yet'}</div><div class="d">Click the name to copy it</div></div>`)
+const nodeTip = n => tip(`<div class="th passive">${n}</div><div class="tb"><div class="m">+10% increased Physical Damage</div><div class="m">+10 to Strength</div></div>`)
+document.addEventListener('mousemove', e => {
+  const t = e.target.closest('[data-tip]'), el = document.getElementById('tip')
+  if (!t) { el.style.display = 'none'; return }
+  el.innerHTML = TIPS[t.dataset.tip]; el.style.display = 'block'
+  const w = el.offsetWidth, h = el.offsetHeight
+  let x = e.clientX + 16, y = e.clientY + 16
+  if (x + w > innerWidth - 8) x = e.clientX - w - 16
+  if (y + h > innerHeight - 8) y = Math.max(8, innerHeight - h - 8)
+  el.style.left = x + 'px'; el.style.top = y + 'px'
+})
+
+// ---------- shared pieces ----------
+// Portrait placeholder: a drawn crest with the ascendancy's initial (the real portrait waits on research)
+const crest = () => `<div class="crest" title="Ascendancy portrait placeholder (art source pending research)"><svg viewBox="0 0 64 64">
+  <defs><radialGradient id="cg" cx="50%" cy="38%"><stop offset="0" stop-color="#3a2d1a"/><stop offset="1" stop-color="#0d0b08"/></radialGradient></defs>
+  <path d="M32 2 58 17v30L32 62 6 47V17z" fill="url(#cg)" stroke="#8a6f3c" stroke-width="2"/>
+  <path d="M32 7 53.5 19.5v25L32 57 10.5 44.5v-25z" fill="none" stroke="#3a3022" stroke-width="1"/>
+  <text x="32" y="41" text-anchor="middle" font-family="Cinzel, serif" font-weight="700" font-size="24" fill="#d9b45a">S</text></svg></div>`
+const pct = (B.done / B.total) * 100
+
+function body(tab) {
+  if (tab === 'tree') {
+    // deterministic faux tree: rings of nodes, a path allocated, next ones numbered
+    let s = '', id = 0, nodes = []
+    const cx = 500, cy = 330
+    for (let ring = 1; ring <= 4; ring++) for (let k = 0; k < ring * 7; k++) {
+      const a = (k / (ring * 7)) * Math.PI * 2 + ring * .4, r = ring * 70
+      nodes.push({ x: cx + Math.cos(a) * r * 1.3, y: cy + Math.sin(a) * r, i: id++ })
+    }
+    const path = [0, 8, 9, 23, 24, 25, 44, 45, 46, 47, 48]
+    const nxt = [26, 27, 49, 50, 51, 52, 53]
+    nodes.forEach((n, i) => { const m = nodes[i + 1]; if (m && Math.hypot(m.x - n.x, m.y - n.y) < 110) s += `<line x1="${n.x}" y1="${n.y}" x2="${m.x}" y2="${m.y}" stroke="${path.includes(i) && path.includes(i + 1) ? '#d9b45a' : '#2a251e'}" stroke-width="${path.includes(i) && path.includes(i + 1) ? 4 : 3}"/>` })
+    nodes.forEach(n => {
+      const ni = nxt.indexOf(n.i)
+      if (path.includes(n.i)) s += `<circle cx="${n.x}" cy="${n.y}" r="9" fill="#d9b45a" stroke="#6e5a3a" stroke-width="2" ${nodeTip('Allocated node')}/>`
+      else if (ni >= 0) s += `<g ${nodeTip(NEXT[ni])}><circle cx="${n.x}" cy="${n.y}" r="11" fill="#0b0a08" stroke="#8888ff" stroke-width="3"/><text x="${n.x}" y="${n.y + 4.5}" text-anchor="middle" font-size="12" font-weight="700" fill="#8888ff">${ni + 1}</text></g>`
+      else s += `<circle cx="${n.x}" cy="${n.y}" r="7" fill="#1c1914" stroke="#3a3022" stroke-width="2"/>`
+    })
+    return `<div class="treebody"><div class="treestage"><svg viewBox="0 0 1000 660" preserveAspectRatio="xMidYMid meet">${s}</svg></div>
+      <aside class="treeside"><h3>Next points</h3><ol class="nextlist">
+      <li class="taken"><b>${I('check')}</b>Strength</li><li class="taken"><b>${I('check')}</b>Iron Grip</li>
+      ${NEXT.map((n, i) => `<li class="${i < 3 ? 'next' : 'later'}"><b>${i + 1}</b>${n}</li>`).join('')}</ol></aside></div>`
+  }
+  if (tab === 'gems') {
+    const mk = s => `<span class="mk ${s}">${I(s === 'had' ? 'check' : s === 'missing' ? 'plus' : 'unlink')}${s === 'had' ? 'Had' : s === 'missing' ? 'Missing' : 'Unlinked'}</span>`
+    return `<div class="scroll"><div class="gemgrid">${GROUPS.map(g => {
+      const cells = g.gems.map((x, i) => `${i ? `<div class="link ${x.s === 'unlinked' ? 'broken' : ''}"></div>` : ''}<div class="cell"><div class="sock ${x.c} ${x.s}" ${gemTip(x)}><img src="${CDN(x.a)}" alt=""></div><span class="gname">${x.n}</span>${mk(x.s)}</div>`).join('')
+      return `<section class="card gemcard"><h3>${g.title}<small>${g.slot} · ${g.gems.length}-link</small></h3><div class="body"><div class="row" style="align-items:flex-start">${cells}</div></div></section>`
+    }).join('')}</div></div>`
+  }
+  if (tab === 'items') {
+    return `<div class="scroll"><div class="itemgrid">${ITEMS.map(it => `<div class="card icard" ${itemTip(it)}>
+      <div class="iart ${it.r}" title="Item picture placeholder">${svgI(SLOTICON[it.ic])}</div>
+      <div style="min-width:0"><div class="sn">${it.slot}</div><div class="nm r-${it.r}">${it.name}</div>${it.r === 'rare' || it.r === 'unique' ? `<div class="bs">${it.base}</div>` : ''}
+      <div class="st"><span class="mk ${it.st}">${I(it.st === 'had' ? 'check' : 'plus')}${it.st === 'had' ? 'Equipped' : 'Missing'}</span></div></div></div>`).join('')}</div></div>`
+  }
+  const s = SECTIONS.find(x => x.id === tab)
+  return `<div class="placeholder"><b>${s.label}</b>Keeps all its content; gets the light restyle once the shared look is chosen.</div>`
+}
+
+// ---------- variant A: banner + top tabs ----------
+function A(st) {
+  const tabs = SECTIONS.filter(s => !s.util), utils = SECTIONS.filter(s => s.util)
+  const sets = st.tab === 'gems' ? `<span>Skill set</span><button class="sel">Act 5–10 (paired) ▾</button>` : st.tab === 'items' ? `<span>Item set</span><button class="sel">Act 5–10 (paired) ▾</button>` : ''
+  return `<div class="vA">
+    <header>${crest()}<div><h1>${B.loadout}</h1><div class="who"><span><b>${B.char}</b></span><span class="sep">◆</span><span>Level <b class="num">${B.level}</b> ${B.asc}</span><span class="sep">◆</span><span>${B.league}</span></div></div>
+      <div class="prog"><div><span>Passive points</span><strong class="num">${B.done} / ${B.total}</strong></div><div class="bar"><i style="width:${pct}%"></i></div>
+      <div><span>Ascendancy</span><strong class="num">${B.ascDone} / ${B.ascTotal}</strong></div></div></header>
+    <div class="tabs" role="tablist">${tabs.map(s => `<button class="tab" data-tab="${s.id}" ${st.tab === s.id ? 'aria-current="page"' : ''}>${s.label}</button>`).join('')}<span class="grow"></span>
+      ${utils.map(s => `<button class="tab util" data-tab="${s.id}" ${st.tab === s.id ? 'aria-current="page"' : ''}>${svgI(s.icon)}${s.label}${s.id === 'build' && B.draft ? ' <i class="dot" title="Not saved"></i>' : ''}</button>`).join('')}</div>
+    ${['tree', 'gems', 'items'].includes(st.tab) ? `<div class="stages"><span>Tree spec</span>${STAGES.map((g, i) => `<button class="chip" data-stage="${i}" aria-pressed="${st.stage === i}"><b>${g.name}</b><small>Level ${g.lv[0]}–${g.lv[1]}${g.followed ? ' · <span class="fol">following</span>' : ''}</small></button>`).join('')}<div class="sets">${sets}</div></div>` : ''}
+    <main>${body(st.tab)}</main></div>`
+}
+
+// ---------- variant B: icon rail + build column ----------
+function B_(st) {
+  const lvlOf = g => B.level >= g.lv[1] ? 'done' : ''
+  return `<div class="vB">
+    <div class="rail">${SECTIONS.map((s, i) => `${s.util && !SECTIONS[i - 1].util ? '<span class="grow"></span>' : ''}<button data-tab="${s.id}" ${st.tab === s.id ? 'aria-current="page"' : ''}>${svgI(s.icon)}${s.label}${s.id === 'build' && B.draft ? '<i class="dot"></i>' : ''}</button>`).join('')}</div>
+    <div class="col"><div class="hero">${crest()}<h1>${B.loadout}</h1><p><b>${B.char}</b> · Level <b class="num">${B.level}</b> ${B.asc}</p><p>${B.league}</p>
+      <div class="bar"><i style="width:${pct}%"></i></div><div class="pl"><span>Points <b class="num" style="color:var(--ink)">${B.done}/${B.total}</b></span><span>Ascendancy <b class="num" style="color:var(--ink)">${B.ascDone}/${B.ascTotal}</b></span></div></div>
+      <div class="tl"><h2>Tree specs</h2><ol>${STAGES.map((g, i) => `<li class="${lvlOf(g)} ${st.stage === i ? 'sel' : ''}"><button data-stage="${i}"><span class="pip"></span><span><b>${g.name}</b><small>Level ${g.lv[0]}–${g.lv[1]} · ${g.pts} points${g.followed ? ` · <span class="you">you, ${B.level}</span>` : ''}</small></span></button></li>`).join('')}</ol></div>
+      <div class="sets"><div><span>Skill set</span><b>Act 5–10 (paired)</b></div><div><span>Item set</span><b>Act 5–10 (paired)</b></div></div>
+      <div class="colfoot">v0.20.0 · Re-sync</div></div>
+    <main><div class="mhead"><h2>${SECTIONS.find(s => s.id === st.tab).label}</h2><span>${['tree', 'gems', 'items'].includes(st.tab) ? STAGES[st.stage].name : ''}</span>
+      <span class="mini" style="display:none;margin-left:auto">${B.loadout} · Lv ${B.level}</span></div>
+      <div class="mbody">${body(st.tab)}</div></main></div>`
+}
+
+// ---------- variant C: sidebar + level track ----------
+function C(st) {
+  const main = SECTIONS.filter(s => !s.util), utils = SECTIONS.filter(s => s.util)
+  const go = s => `<button class="go" data-tab="${s.id}" ${st.tab === s.id ? 'aria-current="page"' : ''}>${svgI(s.icon)}${s.label}${s.id === 'build' && B.draft ? '<i class="dot" title="Not saved"></i>' : ''}</button>`
+  const youPct = ((B.level - 1) / 99) * 100
+  const sets = st.tab === 'gems' ? `<button class="sel">Skill set: Act 5–10 (paired) ▾</button>` : st.tab === 'items' ? `<button class="sel">Item set: Act 5–10 (paired) ▾</button>` : ''
+  const track = ['tree', 'gems', 'items'].includes(st.tab) ? `<div class="lane">${STAGES.map((g, i) => {
+      const w = g.lv[1] - g.lv[0], fill = Math.max(0, Math.min(1, (B.level - g.lv[0]) / w)) * 100
+      return `<button class="seg" style="--w:${w}" data-stage="${i}" aria-pressed="${st.stage === i}"><span class="fill" style="width:${fill}%"></span><b>${g.name}</b><small>Lv ${g.lv[0]}–${g.lv[1]}${g.followed ? ' · following' : ''}</small></button>`
+    }).join('')}<span class="you" style="left:${youPct}%"><span>You · ${B.level}</span></span></div><div class="scale"><span>1</span><span>35</span><span>68</span><span>85</span><span>100</span></div>` : ''
+  return `<div class="vC">
+    <nav><button class="bcard" data-tab="build">${crest()}<span><b>${B.loadout}</b><span>${B.char} · Lv ${B.level} ${B.asc}</span><span class="num">${B.done}/${B.total} points</span></span></button>
+      ${main.map(go).join('')}<hr>${utils.map(go).join('')}<div class="foot">v0.20.0</div></nav>
+    <main><div class="track"><div class="top"><h2>${SECTIONS.find(s => s.id === st.tab).label}</h2>${track ? `<span>${STAGES[st.stage].name}</span>` : ''}<div class="sets">${sets}</div></div>${track}</div>
+      <div class="mbody">${body(st.tab)}</div></main></div>`
+}
+
+// ---------- wiring ----------
+const VARIANTS = { A: ['Banner + top tabs', A], B: ['Icon rail + build column', B_], C: ['Sidebar + level track', C] }
+const KEYS = Object.keys(VARIANTS)
+const q = new URLSearchParams(location.search)
+const st = { variant: KEYS.includes(q.get('variant')) ? q.get('variant') : 'A', tab: q.get('tab') || 'gems', stage: 1 }
+function render() {
+  tipN = 0
+  document.getElementById('app').innerHTML = VARIANTS[st.variant][1](st)
+  document.getElementById('plabel').textContent = `${st.variant} (${VARIANTS[st.variant][0]})`
+  const u = new URL(location); u.searchParams.set('variant', st.variant); u.searchParams.set('tab', st.tab); history.replaceState(null, '', u)
+}
+const cycle = d => { st.variant = KEYS[(KEYS.indexOf(st.variant) + d + KEYS.length) % KEYS.length]; render() }
+document.getElementById('pv').onclick = () => cycle(-1)
+document.getElementById('nx').onclick = () => cycle(1)
+document.getElementById('minsz').onclick = e => { const on = document.body.classList.toggle('min'); e.target.setAttribute('aria-pressed', on) }
+document.addEventListener('keydown', e => { if (e.target.closest('input,textarea,[contenteditable]')) return; if (e.key === 'ArrowLeft') cycle(-1); if (e.key === 'ArrowRight') cycle(1) })
+document.getElementById('app').addEventListener('click', e => {
+  const t = e.target.closest('[data-tab]'); if (t) { st.tab = t.dataset.tab; render(); return }
+  const s = e.target.closest('[data-stage]'); if (s) { st.stage = +s.dataset.stage; render() }
+})
+render()
+</script>
+</body>
+</html>
