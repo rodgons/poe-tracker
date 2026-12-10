@@ -231,7 +231,7 @@
   #tip .tb { padding: 7px 14px 9px; }
   #tip .tb:empty { display: none; }
   #tip .tb > * + .sep { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--panel-rule); }
-  #tip .m { color: var(--imod); }
+  #tip .m { color: var(--imod); } #tip .c { color: var(--icraft); } #tip .f { color: var(--ifrac); }
   #tip .d { color: var(--dim); font-size: 12.5px; }
 
   /* Gems: the Skill set beside the Character's gems. Every mark has a drawn icon and a word,
@@ -286,8 +286,9 @@
   .sock.main { box-shadow: 0 0 0 2px var(--scene), 0 0 0 3.5px var(--alloc); }
   .sframe .link { position: absolute; z-index: 1; background: linear-gradient(#e2c98f, #8a6f3c); border-radius: 2px; }
   .sframe .link.h { height: 8px; } .sframe .link.v { width: 8px; }
-  .sframe .link.broken { background: repeating-linear-gradient(90deg, var(--unlinked) 0 4px, transparent 4px 7px); }
-  .sframe .link.v.broken { background: repeating-linear-gradient(180deg, var(--unlinked) 0 4px, transparent 4px 7px); }
+  /* an unlinked gem's link: broken, a dashed orange line where the gold bar would be */
+  .sframe .link.h.broken { background: none; border-radius: 0; height: 0; margin-top: 3px; border-top: 2px dashed var(--unlinked); }
+  .sframe .link.v.broken { background: none; border-radius: 0; width: 0; margin-left: 3px; border-left: 2px dashed var(--unlinked); }
   /* one grid for the whole list, rows on its columns (subgrid): names take what the levels and marks leave */
   .glist { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto auto; column-gap: 8px; row-gap: 1px; align-content: start; }
   .glist .gl { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: center; padding: 3px 4px; cursor: default; font-size: 14px; }
@@ -337,13 +338,44 @@
 
   /* Items: the Item set as checklist rows, one per slot (or jewel), the first mods inline and a
      Trade button; a click opens all its mods. Rarity colours follow the game's own item text. */
+  /* Items: the paperdoll on the left (an overview: hover for the item, click for its row), the rows on the right */
+  .itemspane { flex: 1; min-height: 0; display: flex; }
+  .dollnav { flex: none; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 14px 12px; overflow-y: auto;
+    background: #0e0c09; border-right: 1px solid var(--edge); }
+  .doll { --c: 30px; display: grid; grid-template-columns: repeat(8, var(--c)); grid-template-rows: repeat(6, var(--c)); gap: 4px; }
+  .doll, .dflasks, .djewels { padding: 10px; background: var(--panel-bg); border: 1px solid var(--panel-edge); box-shadow: var(--panel-inset); border-radius: 4px; }
+  .dflasks, .djewels { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; max-width: 288px; }
+  .dflasks .dslot { width: 30px; height: 60px; } .djewels .dslot { width: 30px; height: 30px; }
+  .dslot { padding: 0; border: 0; background: none; border-radius: 3px; cursor: pointer; }
+  .dslot.empty { cursor: default; }
+  .dslot .ipic { width: 100%; height: 100%; }
+  .dslot:hover:not(.empty) .ipic, .dslot:focus-visible .ipic { border-color: var(--alloc); }
+  .dslot:focus-visible { outline: 2px solid var(--alloc); outline-offset: 1px; }
+  /* a picture: the item's art in a well tinted by rarity; empty slots dashed */
+  .ipic { position: relative; display: grid; place-items: center; overflow: hidden; border-radius: 3px; border: 1px solid var(--panel-rule);
+    background: radial-gradient(circle at 50% 40%, #1d1912, #080706); color: var(--faint); }
+  .ipic img { max-width: 92%; max-height: 92%; object-fit: contain; }
+  .ipic .flask { width: 50%; height: 100%; max-width: 92%; background-size: 300% 100%; background-position: 0 0; background-repeat: no-repeat; }
+  .ipic > .ic { width: 45%; height: 45%; }
+  .ipic.r-unique { border-color: rgba(207, 122, 60, .6); background: radial-gradient(circle at 50% 40%, #2a1a0d, #080706); }
+  .ipic.r-rare { border-color: rgba(255, 255, 119, .35); }
+  .ipic.r-magic { border-color: rgba(136, 136, 255, .45); }
+  .ipic.empty { border-style: dashed; background: transparent; }
+  .ipic .x { position: absolute; right: 1px; bottom: 0; padding: 0 3px; border-radius: 3px; background: rgba(0, 0, 0, .75); font: 700 10.5px var(--body); font-style: normal; color: var(--alloc); }
   .itemsbody { flex: 1; overflow-y: auto; padding: 18px 20px 32px; }
   .itemsbody > div { max-width: 1000px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
   .igroup { border: 1px solid var(--panel-edge); border-radius: 4px; overflow: hidden; background: var(--panel-bg); box-shadow: var(--panel-inset); }
+  .igroup > h2 small { margin-left: 8px; font: 500 12.5px var(--body); letter-spacing: 0; color: var(--dim); }
   .igroup > h2 { margin: 0; padding: 8px 14px 7px; border-bottom: 1px solid var(--panel-rule); font: 700 15px var(--display); letter-spacing: .05em; color: var(--alloc); }
   .irow { border-top: 1px solid var(--panel-rule); }
   .igroup > h2 + .irow { border-top: 0; }
-  .irow summary { list-style: none; display: grid; grid-template-columns: 116px minmax(0, 240px) minmax(0, 1fr) auto; gap: 14px; align-items: center; padding: 9px 14px; cursor: pointer; }
+  .irow summary { list-style: none; display: grid; grid-template-columns: 48px minmax(0, 240px) minmax(0, 1fr) auto; gap: 14px; align-items: center; padding: 8px 14px; cursor: pointer; }
+  .irow summary .ipic { width: 48px; height: 48px; }
+  .irow .it .sn { display: block; font-size: 12px; line-height: 1.3; }
+  /* the row the paperdoll pointed at */
+  .irow.hl summary { animation: rowhl 1.6s cubic-bezier(.16, 1, .3, 1); }
+  @keyframes rowhl { from { background: var(--alloc-bg); box-shadow: inset 0 0 0 1px var(--alloc); } to { background: transparent; box-shadow: inset 0 0 0 1px transparent; } }
+  @media (prefers-reduced-motion: reduce) { .irow.hl summary { animation-duration: .01s; } }
   .irow summary::-webkit-details-marker { display: none; }
   .irow summary:hover, .irow[open] summary { background: var(--scene2); }
   .irow summary:focus-visible { outline: 2px solid var(--alloc); outline-offset: -2px; }
@@ -353,7 +385,7 @@
   .irow .it span { color: var(--dim); font-size: 13px; }
   .irow .gist { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--imod); font-size: 14px; }
   .irow .gist i { font-style: normal; color: var(--plan); }
-  .irow .full { padding: 6px 14px 14px 144px; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 8px 24px; }
+  .irow .full { padding: 6px 14px 14px 76px; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 8px 24px; }
   .irow .full h4 { margin: 0 0 3px; font: 700 11.5px var(--body); letter-spacing: .08em; text-transform: uppercase; color: var(--dim); }
   .imods { list-style: none; margin: 0; padding: 0; }
   .imods li { color: var(--imod); padding: 1px 0; cursor: default; }
@@ -378,10 +410,9 @@
   .trade.any:hover { color: var(--alloc); border-color: var(--alloc); }
   .iempty { padding: 10px 14px; border-top: 1px solid var(--edge); color: var(--dim); }
   .inote { margin: 0; color: var(--dim); font-size: 13px; max-width: 80ch; }
-  @media (max-width: 720px) {
-    .irow summary { grid-template-columns: minmax(0, 1fr) auto; }
-    .irow .sn, .irow .gist { display: none; }
-    .irow .full { padding-left: 14px; }
+  @media (max-width: 1000px) {
+    .irow summary { grid-template-columns: 48px minmax(0, 1fr) auto; }
+    .irow .gist { display: none; }
   }
 
   /* Build and Settings: forms in a readable column */
@@ -555,6 +586,7 @@
 <script src="treeart.js"></script>
 <script src="keys.js"></script>
 <script src="gem-icons.js"></script>
+<script src="item-icons.js"></script>
 <script src="icons.js"></script>
 <script src="guide-parts.js"></script>
 <script type="module">
@@ -1010,6 +1042,64 @@
     const off = m.searched === false ? ` <small>· ${t('items.notSearched')}</small>` : ''
     return `<li class="${m.kind ? 'k-' + m.kind : ''}${m.searched === false ? ' off' : ''}">${esc(m.text)}${tag}${off}</li>`
   }).join('')}</ul>`
+  // An item's picture on GGG's image server, from the bundled table (item-icons.js): the unique's art,
+  // else its base's (as named, without PoB's " (…)" suffix, or the longest base name inside a magic
+  // item's name); a drawn slot glyph when none is known or it fails to load. Never bundled (PRODUCT.md).
+  const bases = () => window.ItemIcons?.bases || {}
+  let baseNames = null
+  function itemArt(r) {
+    const I = window.ItemIcons
+    if (!I) return ''
+    if (r.rarity === 'unique') {
+      const u = I.uniques[r.title.replace(/^Foulborn /, '').toLowerCase()]
+      if (u) return u
+    }
+    const base = (r.base || (r.rarity === 'rare' || r.rarity === 'unique' ? r.subtitle : '')).toLowerCase()
+    if (base && bases()[base]) return bases()[base]
+    const bare = base.replace(/ \(.*\)$/, '')
+    if (bare && bases()[bare]) return bases()[bare]
+    baseNames ??= Object.keys(bases()).sort((a, b) => b.length - a.length)
+    const name = r.title.toLowerCase(), hit = baseNames.find(b => name.includes(b))
+    return hit ? bases()[hit] : ''
+  }
+  const SLOT_GLYPH = '<svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><rect x="3" y="3" width="10" height="10" rx="1.5"/><path d="M6 8h4M8 6v4"/></svg>'
+  window.itemArtFailed = el => { el.parentElement.classList.add('none'); el.outerHTML = SLOT_GLYPH }
+  function itemPic(r) {
+    if (!r) return `<span class="ipic empty">${SLOT_GLYPH}</span>`
+    const art = itemArt(r), url = art ? `https://web.poecdn.com/image/${art}.png` : ''
+    // a flask's picture is three frames side by side: show the first
+    const inner = !url ? SLOT_GLYPH : r.slot.startsWith('Flask')
+      ? `<span class="flask" style="background-image:url('${esc(url)}')"></span>`
+      : `<img src="${esc(url)}" alt="" loading="lazy" onerror="itemArtFailed(this)">`
+    return `<span class="ipic r-${r.rarity}${url ? '' : ' none'}">${inner}${r.copies > 1 ? `<i class="x">×${r.copies}</i>` : ''}</span>`
+  }
+  // the paperdoll: gear where the game's inventory puts it (8 × 6 cells), then the flask and jewel rows
+  const DOLL = { 'Weapon 1': '1 / 1 / 5 / 3', 'Weapon 2': '1 / 7 / 5 / 9', 'Helmet': '1 / 4 / 3 / 6', 'Amulet': '2 / 6 / 3 / 7', 'Ring 1': '3 / 3 / 4 / 4',
+    'Body Armour': '3 / 4 / 6 / 6', 'Ring 2': '3 / 6 / 4 / 7', 'Ring 3': '4 / 3 / 5 / 4', 'Gloves': '5 / 1 / 7 / 3', 'Belt': '6 / 4 / 7 / 6', 'Boots': '5 / 7 / 7 / 9',
+    'Graft 1': '5 / 3 / 6 / 4', 'Graft 2': '4 / 6 / 5 / 7' }
+  const OPTIONAL_SLOTS = new Set(['Ring 3', 'Graft 1', 'Graft 2'])
+  let itemRows = []
+  function paperdoll(g) {
+    const slot = (r, area) => {
+      const k = r ? itemRows.indexOf(r) : -1
+      return `<button class="dslot${r ? '' : ' empty'}" ${r ? `data-ik="${k}" aria-label="${esc(r.slot)}: ${esc(r.title)}"` : 'disabled tabindex="-1"'} style="grid-area:${area}">${itemPic(r)}</button>`
+    }
+    const gear = Object.entries(DOLL).filter(([name]) => !OPTIONAL_SLOTS.has(name) || g.gear.some(r => r.slot === name))
+      .map(([name, area]) => slot(g.gear.find(r => r.slot === name), area)).join('')
+    const flasks = [1, 2, 3, 4, 5].map(i => slot(g.flasks.find(r => r.slot === `Flask ${i}`))).join('')
+    const jewels = g.jewels.map(r => slot(r)).join('')
+    return `<div class="doll">${gear}</div><div class="dflasks">${flasks}</div>${jewels ? `<div class="djewels">${jewels}</div>` : ''}`
+  }
+  // the game-style item tooltip over a paperdoll slot
+  function itemTip(r) {
+    const two = r.rarity === 'rare' || r.rarity === 'unique'
+    const line = m => `<div class="${m.searched === false ? 'd' : m.kind === 'crafted' || m.kind === 'enchant' ? 'c' : m.kind === 'fractured' ? 'f' : 'm'}">${esc(m.text)}</div>`
+    return `<div class="th ${r.rarity}">${esc(r.title)}${two && r.subtitle !== 'Rare' ? `<br>${esc(r.subtitle)}` : ''}</div><div class="tb"><div class="d">${esc(r.slot)}${r.copies > 1 ? ` · ×${r.copies}` : ''}</div>`
+      + (r.implicits.length ? `<div class="sep">${r.implicits.map(line).join('')}</div>` : '')
+      + `<div class="sep">${r.mods.length ? r.mods.map(line).join('') : `<span class="d">${t('items.byName')}</span>`}</div>`
+      + (r.influences.length ? `<div class="sep d">${r.influences.map(x => esc(t('items.influence', { name: x }))).join(' · ')}</div>` : '') + '</div>'
+  }
+
   function irow(r) {
     const shown = r.mods.filter(m => m.searched !== false)
     const gist = r.rarity === 'unique'
@@ -1020,9 +1110,9 @@
     if (r.implicits.length) cols.push(`<div><h4>${t('items.implicit')}</h4>${imods(r.implicits)}</div>`)
     cols.push(`<div><h4>${t(r.rarity === 'unique' ? (r.mods.length ? 'items.pickedMods' : 'items.unique') : 'items.mods')}</h4>${r.mods.length ? imods(r.mods) : `<p class="inote">${t('items.nothingToChoose')}</p>`}${extra.map(([f, c]) => `<div class="iflag ${c}">${esc(f)}</div>`).join('')}</div>`)
     if (r.notes.length) cols.push(`<div><h4>${t('items.notes')}</h4><div class="inotes">${r.notes.map(n => `<p>${esc(n)}</p>`).join('')}</div></div>`)
-    return `<details class="irow"><summary>
-      <span class="sn">${esc(r.slot)}${r.copies > 1 ? `<span class="copies">×${r.copies}</span>` : ''}</span>
-      <span class="it"><b class="r-${r.rarity}">${esc(r.title)}${r.notes.length ? `<span class="hasnotes" title="${t('items.hasNotesHint')}">${t('items.hasNotes')}</span>` : ''}</b><span>${esc(r.subtitle)}${r.flags.length ? ' · ' + esc(r.flags.join(', ')) : ''}</span></span>
+    return `<details class="irow" data-row="${itemRows.indexOf(r)}"><summary>
+      ${itemPic(r)}
+      <span class="it"><small class="sn">${esc(r.slot)}${r.copies > 1 ? `<span class="copies">×${r.copies}</span>` : ''}</small><b class="r-${r.rarity}">${esc(r.title)}${r.notes.length ? `<span class="hasnotes" title="${t('items.hasNotesHint')}">${t('items.hasNotes')}</span>` : ''}</b><span>${esc(r.subtitle)}${r.flags.length ? ' · ' + esc(r.flags.join(', ')) : ''}</span></span>
       <span class="gist">${gist}</span>
       <span class="trades">
         <button class="ghost trade" data-trade="${esc(r.trade)}" title="${t(r.rarity === 'unique' ? 'items.tradeUnique' : 'items.tradeBase')}">${t('items.trade')} ↗</button>
@@ -1044,7 +1134,8 @@
     const top = specBar(`<span class="who how" title="${t('items.leagueHint')}">${v.league ? t('items.tradeIn', { league: esc(v.league) }) : ''}</span>
       ${v.item_sets.length ? `<select id="itemSet" aria-label="${t('items.itemSet')}">${options}</select><span class="who how">${esc(how)}</span>` : ''}${follow}`)
     const g = v.groups
-    const group = (title, rows, none) => `<div class="igroup"><h2>${title}</h2>${rows.length ? rows.map(irow).join('') : `<div class="iempty">${none}</div>`}</div>`
+    itemRows = [...g.gear, ...g.flasks, ...g.jewels]
+    const group = (title, rows, none) => `<div class="igroup"><h2>${title}<small>${rows.length || ''}</small></h2>${rows.length ? rows.map(irow).join('') : `<div class="iempty">${none}</div>`}</div>`
     const parts = []
     if (v.notice) parts.push(`<p class="inote">${esc(v.notice)}</p>`)
     if (v.item_sets.length) {
@@ -1055,7 +1146,8 @@
     }
     const scrolled = el.querySelector('.itemsbody')?.scrollTop ?? 0
     const open = [...el.querySelectorAll('details.irow[open]')].map(d => d.dataset.k)
-    el.innerHTML = `${top}<div class="itemsbody"><div>${parts.join('')}</div></div>`
+    const doll = v.item_sets.length ? `<nav class="dollnav" aria-label="${t('items.gear')}">${paperdoll(g)}</nav>` : ''
+    el.innerHTML = `${top}<div class="itemspane">${doll}<div class="itemsbody"><div>${parts.join('')}</div></div></div>`
     fitChips(el)
     el.querySelectorAll('details.irow').forEach((d, i) => { d.dataset.k = String(i); if (open.includes(d.dataset.k)) d.open = true })
     el.querySelector('.itemsbody').scrollTop = scrolled
@@ -1063,11 +1155,30 @@
     if ($('followSpecItems')) $('followSpecItems').onclick = () => invoke('set_item_set', { itemSet: null })
   }
   $('items').addEventListener('click', e => {
+    const slot = e.target.closest('.dslot[data-ik]')
+    if (slot) {
+      const row = $('items').querySelector(`details.irow[data-row="${slot.dataset.ik}"]`)
+      if (row) {
+        row.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+        row.classList.remove('hl'); void row.offsetWidth; row.classList.add('hl')
+      }
+      return
+    }
     const link = e.target.closest('[data-trade]')
     if (link) { e.preventDefault(); invoke('open_link', { url: link.dataset.trade }); return }
     const go = e.target.closest('[data-go]'); if (go) show(go.dataset.go)
   })
   listen('items', whenShown(loadItems))
+  $('items').addEventListener('mousemove', e => {
+    const el = e.target.closest('.dslot[data-ik]'), box = $('tip')
+    const r = el && itemRows[Number(el.dataset.ik)]
+    if (!r) { box.style.display = 'none'; return }
+    box.innerHTML = itemTip(r)
+    box.style.display = 'block'
+    const x = Math.min(e.clientX + 14, innerWidth - box.offsetWidth - 8), y = Math.min(e.clientY + 14, innerHeight - box.offsetHeight - 8)
+    box.style.left = `${x}px`; box.style.top = `${y}px`
+  })
+  $('items').addEventListener('mouseleave', () => { $('tip').style.display = 'none' })
   // a new Build or Tree spec changes the Item set
   listen('gems', whenShown(() => { if (current === 'items') loadItems() }))
 
