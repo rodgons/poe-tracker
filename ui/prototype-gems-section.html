@@ -1,0 +1,245 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>PROTOTYPE · Gems section</title>
+<link rel="stylesheet" href="theme.css">
+<!--
+  PROTOTYPE — throwaway, never merged (branch prototype/gems-section).
+  Ticket: "How should the Gems section draw socket groups?"
+  Three layouts of the Gems section inside the chosen chrome (shared look A), ?variant=A|B|C, ← →, bottom bar.
+  Mock data. Socket colour comes from the gem's attribute (str red, dex green, int blue, none white).
+-->
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #050403; color: var(--ink); font: 15px/1.5 var(--body); }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  button:focus-visible { outline: 2px solid var(--alloc); outline-offset: 2px; }
+  #app { container-type: size; height: 100vh; width: 100vw; background: var(--scene); overflow: hidden; display: flex; flex-direction: column; }
+  body.min #app { width: 820px; height: 560px; margin: 24px auto 0; outline: 1px dashed #555; }
+
+  /* chosen chrome */
+  header { display: grid; grid-template-columns: auto 1fr auto; gap: 18px; align-items: center; padding: 14px 24px 12px; background: linear-gradient(180deg, #1d1912, #120f0b); border-bottom: 1px solid #5a4a33; }
+  .crest { width: 58px; height: 58px; } .crest svg { width: 100%; height: 100%; display: block; }
+  h1 { margin: 0; font: 700 24px/1.15 var(--display); letter-spacing: .03em; color: var(--alloc); }
+  .who { color: var(--dim); font-size: 14px; margin-top: 2px; display: flex; gap: 10px; flex-wrap: wrap; } .who b { color: var(--ink); font-weight: 600; } .who .sep { color: var(--faint); }
+  .prog { width: 210px; display: flex; flex-direction: column; gap: 5px; font-size: 13px; color: var(--dim); } .prog div { display: flex; justify-content: space-between; } .prog strong { color: var(--ink); font-weight: 600; }
+  .bar { height: 6px; background: var(--faint); border-radius: 3px; overflow: hidden; } .bar i { display: block; height: 100%; background: var(--alloc); }
+  .tabs { display: flex; align-items: flex-end; gap: 4px; padding: 0 20px; background: #100e0a; border-bottom: 1px solid var(--edge); }
+  .tab { background: none; border: 0; padding: 11px 14px 9px; font: 700 15px var(--display); letter-spacing: .06em; color: var(--dim); border-bottom: 2px solid transparent; margin-bottom: -1px; }
+  .tab[aria-current] { color: var(--alloc); border-bottom-color: var(--alloc); } .tab.util { font: 600 13.5px var(--body); letter-spacing: 0; } .tabs .grow { flex: 1; }
+  .stages { display: flex; align-items: center; gap: 8px; padding: 8px 24px; border-bottom: 1px solid var(--edge); }
+  .stages > span { font-size: 13px; color: var(--plan); margin-right: 4px; }
+  .chip { display: inline-flex; flex-direction: column; align-items: flex-start; padding: 4px 13px 5px; border-radius: 8px; background: var(--card); border: 1px solid var(--edge); color: var(--dim); line-height: 1.2; }
+  .chip b { font: 600 14px var(--body); color: var(--ink); } .chip small { font-size: 12px; }
+  .chip[aria-pressed="true"] { border-color: var(--alloc); background: var(--alloc-bg); } .chip[aria-pressed="true"] b { color: var(--alloc); }
+  .fol { font: 700 10.5px var(--body); letter-spacing: .06em; text-transform: uppercase; color: var(--alloc); }
+  .stages .sets { margin-left: auto; display: flex; gap: 8px; align-items: center; font-size: 13px; color: var(--dim); }
+  .sel { background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 4px 10px; font-size: 13px; color: var(--ink); }
+  @container (max-height: 640px) {
+    header { padding: 8px 20px; gap: 12px; } .crest { width: 38px; height: 38px; } h1 { font-size: 19px; } .who { font-size: 13px; } .prog { width: 170px; gap: 3px; } .prog div:last-child { display: none; }
+    .tab { padding: 8px 12px 7px; font-size: 14px; } .stages { padding: 6px 20px; } .chip { padding: 2px 10px 3px; } .chip small { display: none; }
+  }
+  main { flex: 1; min-height: 0; overflow-y: auto; padding: 14px 22px 80px; }
+  .card { background: linear-gradient(#17140f, #110f0b); border: 1px solid #5a4a33; box-shadow: inset 0 0 0 1px #0b0a08, inset 0 0 0 2px #2a231a; border-radius: 4px; }
+  .card > h3 { margin: 0; padding: 7px 12px; font: 700 14px var(--display); letter-spacing: .05em; color: var(--alloc); border-bottom: 1px solid #3a3022; display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+  .card > h3 small { font: 500 12.5px var(--body); color: var(--dim); letter-spacing: 0; }
+  .card.remove { border-color: rgba(232,87,75,.55); } .card.remove > h3 { color: var(--refund); }
+
+  /* status bar: what's left to sort out */
+  .status { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; font-size: 13.5px; color: var(--dim); }
+  .status .asof { margin-left: auto; }
+  .heading { margin: 18px 2px 8px; font: 700 15px var(--display); letter-spacing: .05em; color: var(--dim); display: flex; align-items: center; gap: 10px; }
+  .heading::after { content: ""; flex: 1; border-top: 1px solid var(--edge); }
+
+  /* marks: glyph + word, never hue alone */
+  .mk { display: inline-flex; align-items: center; gap: 4px; font: 700 12px/1.45 var(--body); border-radius: 999px; padding: 0 8px 0 5px; white-space: nowrap; border: 1px solid transparent; }
+  .mk .ic { width: 12px; height: 12px; stroke-width: 2.2; }
+  .mk.had { color: var(--alloc); padding-left: 2px; } .mk.optional { color: var(--plan); padding-left: 2px; }
+  .mk.missing { color: var(--next); background: var(--next-bg); border-color: rgba(136,136,255,.45); }
+  .mk.unlinked { color: var(--unlinked); background: var(--unlinked-bg); border-color: rgba(224,154,79,.45); }
+  .mk.remove { color: var(--refund); background: var(--refund-bg); border-color: rgba(232,87,75,.45); }
+
+  /* a socket: ring in the gem's colour, the gem's picture inside; missing = empty dashed, optional = thin */
+  .sock { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; position: relative; flex: none; background: radial-gradient(circle at 50% 40%, #1a1712, #070605); border: 3px solid; }
+  .sock.r { border-color: #c0483e; } .sock.g { border-color: #6aa84a; } .sock.b { border-color: #5370e0; } .sock.w { border-color: #d6d6d6; }
+  .sock img { width: 32px; height: 32px; object-fit: contain; }
+  .sock.missing { border-style: dashed; background: #0b0a08; } .sock.missing img { opacity: .3; filter: grayscale(1); }
+  .sock.optional { border-width: 2px; opacity: .75; }
+  .sock.support { width: 34px; height: 34px; } .sock.support img { width: 27px; height: 27px; }
+  .link { flex: none; background: linear-gradient(#e2c98f, #8a6f3c); border-radius: 2px; }
+  .link.broken { background: repeating-linear-gradient(90deg, var(--unlinked) 0 4px, transparent 4px 7px); }
+  .copy { cursor: copy; } .copy:hover { color: var(--alloc); text-decoration: underline dotted; text-underline-offset: 3px; }
+  .lv { font-size: 11.5px; color: var(--plan); font-variant-numeric: tabular-nums; }
+  .lv b { color: var(--dim); font-weight: 600; }
+
+  /* tooltip */
+  #tip { position: fixed; z-index: 50; pointer-events: none; display: none; min-width: 220px; max-width: 320px; background: rgba(8,7,5,.97); border: 1px solid #6e5a3a; box-shadow: 0 10px 30px rgba(0,0,0,.7), inset 0 0 0 1px #000, inset 0 0 0 2px #2e261b; text-align: center; font-size: 13.5px; line-height: 1.4; }
+  #tip .th { padding: 7px 14px 6px; border-bottom: 1px solid #6e5a3a; font: 600 15px/1.25 var(--body); background: linear-gradient(#11302c, #081816); color: #1ba29b; }
+  #tip .tb { padding: 7px 14px 9px; } #tip .tb > div + div { margin-top: 6px; padding-top: 6px; border-top: 1px solid #3a3022; }
+  #tip .p { color: #8f8f8f; } #tip .p b { color: var(--ink); font-weight: 500; } #tip .d { color: var(--dim); font-style: italic; font-size: 12.5px; }
+
+  /* ===== A: socket strips in a grid ===== */
+  .vA .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 12px; align-items: start; }
+  .vA .strip { display: flex; align-items: flex-start; padding: 12px 10px 10px; overflow-x: auto; }
+  .vA .cell { width: 80px; flex: none; display: flex; flex-direction: column; align-items: center; gap: 3px; text-align: center; }
+  .vA .cell .nm { font-size: 12.5px; line-height: 1.2; }
+  .vA .cell.missing .nm, .vA .cell.optional .nm { color: var(--dim); }
+  .vA .link { width: 40px; height: 7px; margin: 17px -20px 0; position: relative; z-index: 1; }
+  .vA .cell .sock.support { margin-top: 3px; }
+
+  /* ===== B: slot board ===== */
+  .vB .board { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; align-items: start; }
+  .vB .item { display: grid; grid-template-columns: auto 1fr; gap: 12px; padding: 12px; align-items: start; }
+  .vB .frame { display: grid; grid-template-columns: repeat(2, 40px); gap: 10px; padding: 8px; background: #0a0907; border: 1px solid #3a3022; border-radius: 4px; position: relative; }
+  .vB .frame .link { position: absolute; z-index: 1; }
+  .vB .frame .link.h { height: 7px; width: 22px; }
+  .vB .frame .link.v { width: 7px; height: 22px; }
+  .vB .list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .vB .list li { display: flex; flex-direction: column; line-height: 1.25; }
+  .vB .list li span { font-size: 13.5px; } .vB .list li.missing span, .vB .list li.optional span { color: var(--dim); }
+  .vB .list li .mk { align-self: flex-start; margin-top: 1px; }
+  .vB .slotname { font: 700 11px var(--body); letter-spacing: .08em; text-transform: uppercase; color: var(--plan); grid-column: 1 / -1; margin-bottom: -4px; }
+
+  /* ===== C: rows with a vertical link chain ===== */
+  .vC .stack { display: flex; flex-direction: column; gap: 12px; max-width: 860px; margin: 0 auto; }
+  .vC .grp { display: grid; grid-template-columns: 64px 1fr; }
+  .vC .chain { display: flex; flex-direction: column; align-items: center; padding: 10px 0; border-right: 1px solid #3a3022; background: #0d0b08; }
+  .vC .chain .link { width: 7px; height: 12px; }
+  .vC table { width: 100%; border-collapse: collapse; font-size: 14.5px; }
+  .vC td { padding: 0 12px; height: 52px; border-top: 1px solid #241f17; }
+  .vC tr:first-child td { border-top: 0; }
+  .vC tr.sup td.nm { padding-left: 26px; }
+  .vC td.nm { width: 100%; } .vC tr.missing td.nm, .vC tr.optional td.nm { color: var(--dim); }
+  .vC td.lvc { text-align: right; white-space: nowrap; color: var(--dim); font-size: 13px; font-variant-numeric: tabular-nums; }
+  .vC td.st { text-align: right; }
+  .vC .chain .sock { margin: 6px 0; }
+  .vC .chain .link + .sock, .vC .chain .sock + .link { margin-top: 0; margin-bottom: 0; }
+
+  #proto { position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%); z-index: 100; display: flex; align-items: center; gap: 4px; background: #f4f4f4; color: #111; border-radius: 999px; padding: 4px; box-shadow: 0 6px 24px rgba(0,0,0,.6); font: 600 13px system-ui, sans-serif; }
+  #proto button { background: #fff; border: 1px solid #ccc; border-radius: 999px; padding: 4px 12px; color: #111; font: inherit; }
+  #proto button[aria-pressed="true"] { background: #111; color: #fff; }
+  #proto span { padding: 0 10px; min-width: 220px; text-align: center; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="tip"></div>
+<div id="proto"><button id="pv">←</button><span id="plabel"></span><button id="nx">→</button><button id="minsz" aria-pressed="false">820×560</button></div>
+<script src="icons.js"></script>
+<script>
+const I = Icons.icon, CDN = p => `https://web.poecdn.com/image/${p}.png`
+const B = { loadout: 'Earthshatter Slayer', char: 'ShatterStarter', asc: 'Slayer', level: 47, league: 'Covens of Umbra', done: 38, total: 94, ascDone: 4, ascTotal: 8 }
+const STAGES = [{ name: 'Act 1–4', lv: '1–35' }, { name: 'Act 5–10', lv: '35–68', f: 1 }, { name: 'Early maps', lv: '68–85' }, { name: 'Endgame', lv: '85–100' }]
+// groups as the app's Comparison gives them: title, heading, slot, gems (status, levels); sup = support
+const G = [
+  { heading: 'Main skill' },
+  { title: 'Earthshatter', slot: 'Body Armour', gems: [
+    { n: 'Earthshatter', c: 'r', a: 'Art/2DItems/Gems/SpikeSlamGem', s: 'had', hl: 16, wl: 20 },
+    { n: 'Melee Physical Damage', sup: 1, c: 'r', a: 'Art/2DItems/Gems/Support/IncreasedPhysicalDamage', s: 'had', hl: 15, wl: 20 },
+    { n: 'Fist of War', sup: 1, c: 'r', a: 'Art/2DItems/Gems/Support/FistOfWarGem', s: 'missing', wl: 20 },
+    { n: 'Ruthless', sup: 1, c: 'r', a: 'Art/2DItems/Gems/Support/Ruthless', s: 'had', hl: 12, wl: 20 },
+    { n: 'Pulverise', sup: 1, c: 'r', a: 'Art/2DItems/Gems/Support/Pulverize', s: 'optional', wl: 20 } ] },
+  { heading: 'Utility' },
+  { title: 'Leap Slam', slot: 'Boots', gems: [
+    { n: 'Leap Slam', c: 'r', a: 'Art/2DItems/Gems/LeapSlam', s: 'had', hl: 14, wl: 1 },
+    { n: 'Faster Attacks', sup: 1, c: 'g', a: 'Art/2DItems/Gems/Support/FasterAttacks', s: 'had', hl: 10, wl: 1 },
+    { n: 'Blood Rage', c: 'g', a: 'Art/2DItems/Gems/BloodRage', s: 'unlinked', hl: 13, wl: 1 } ] },
+  { title: 'Ancestral Protector', slot: 'Helmet', gems: [
+    { n: 'Ancestral Protector', c: 'r', a: 'Art/2DItems/Gems/AncestorTotem', s: 'had', hl: 12, wl: 20 },
+    { n: 'Maim', sup: 1, c: 'r', a: 'Art/2DItems/Gems/Support/Maim', s: 'had', hl: 9, wl: 20 },
+    { n: "Warlord's Mark", c: 'b', a: 'Art/2DItems/Gems/WarlordsMark', s: 'missing', wl: 20 } ] },
+  { title: 'Enduring Cry', slot: 'Gloves', gems: [
+    { n: 'Enduring Cry', c: 'r', a: 'Art/2DItems/Gems/EnduringCry', s: 'had', hl: 11, wl: 20 },
+    { n: 'Molten Shell', c: 'r', a: 'Art/2DItems/Gems/MoltenShell', s: 'had', hl: 11, wl: 20 } ] },
+]
+const REMOVE = [{ n: 'Infused Channelling', c: 'r', a: 'Art/2DItems/Gems/Support/StormBarrier', hl: 8, slot: 'Gloves' }]
+const WORD = { had: 'Had', missing: 'Missing', unlinked: 'Unlinked', optional: 'Optional', remove: 'Remove' }
+const GLYPH = { had: 'check', missing: 'plus', unlinked: 'unlink', optional: 'ring', remove: 'minus' }
+const mk = s => `<span class="mk ${s}">${I(GLYPH[s])}${WORD[s]}</span>`
+const lv = g => g.hl ? `<span class="lv"><b>${g.hl}</b> / ${g.wl}</span>` : `<span class="lv">want ${g.wl}</span>`
+const TIPS = {}; let tipN = 0
+const tip = g => { const k = 't' + tipN++; TIPS[k] = `<div class="th">${g.n}</div><div class="tb"><div class="p">${{ r: 'Strength', g: 'Dexterity', b: 'Intelligence', w: 'Any colour' }[g.c]} · ${g.sup ? 'Support' : 'Skill'} gem</div><div class="p">${g.hl ? `Socketed at <b>level ${g.hl}</b>` : 'Not socketed'} · Skill set wants <b>${g.wl}</b></div><div class="d">Click the name to copy it</div></div>`; return `data-tip="${k}"` }
+document.addEventListener('mousemove', e => {
+  const t = e.target.closest('[data-tip]'), el = document.getElementById('tip')
+  if (!t) { el.style.display = 'none'; return }
+  el.innerHTML = TIPS[t.dataset.tip]; el.style.display = 'block'
+  let x = e.clientX + 16, y = e.clientY + 16
+  if (x + el.offsetWidth > innerWidth - 8) x = e.clientX - el.offsetWidth - 16
+  if (y + el.offsetHeight > innerHeight - 8) y = innerHeight - el.offsetHeight - 8
+  el.style.left = x + 'px'; el.style.top = y + 'px'
+})
+const sock = g => `<div class="sock ${g.c} ${g.s || ''} ${g.sup ? 'support' : ''}" ${tip(g)}><img src="${CDN(g.a)}" alt=""></div>`
+const crest = () => `<div class="crest"><svg viewBox="0 0 64 64"><path d="M32 2 58 17v30L32 62 6 47V17z" fill="#1d160d" stroke="#8a6f3c" stroke-width="2"/><text x="32" y="41" text-anchor="middle" font-family="Cinzel,serif" font-weight="700" font-size="24" fill="#d9b45a">S</text></svg></div>`
+const statusBar = () => `<div class="status">${mk('missing')} <b class="num">2</b>${mk('unlinked')} <b class="num">1</b>${mk('remove')} <b class="num">1</b><span class="asof">Gems as of 3 min ago</span></div>`
+
+function A() {
+  let out = statusBar(), buf = []
+  const flush = () => { if (buf.length) out += `<div class="grid">${buf.join('')}</div>`; buf = [] }
+  for (const g of G) {
+    if (g.heading) { flush(); out += `<div class="heading">${g.heading}</div>`; continue }
+    const cells = g.gems.map((x, i) => `${i ? `<div class="link ${x.s === 'unlinked' ? 'broken' : ''}"></div>` : ''}<div class="cell ${x.s}">${sock(x)}<span class="nm copy">${x.n}</span>${lv(x)}${mk(x.s)}</div>`).join('')
+    buf.push(`<section class="card"><h3>${g.title}<small>${g.slot} · ${g.gems.length}-link</small></h3><div class="strip">${cells}</div></section>`)
+  }
+  buf.push(`<section class="card remove"><h3>To remove<small>socketed, not in this Skill set</small></h3><div class="strip">${REMOVE.map(x => `<div class="cell">${sock(x)}<span class="nm copy">${x.n}</span><span class="lv">${x.slot}</span>${mk('remove')}</div>`).join('')}</div></section>`)
+  flush()
+  return `<main class="vA">${out}</main>`
+}
+// B: sockets laid out like the item's own socket frame (2 columns, snaking), the gem list beside it
+function frame(gems) {
+  const pos = gems.map((_, i) => { const r = Math.floor(i / 2), c = r % 2 ? 1 - i % 2 : i % 2; return { r, c } })
+  let links = ''
+  for (let i = 1; i < gems.length; i++) {
+    const a = pos[i - 1], b = pos[i], br = gems[i].s === 'unlinked' ? 'broken' : ''
+    if (a.r === b.r) links += `<div class="link h ${br}" style="left:${8 + 40 - 6}px;top:${8 + a.r * 50 + 16}px;width:22px"></div>`
+    else links += `<div class="link v ${br}" style="left:${8 + b.c * 50 + 16}px;top:${8 + a.r * 50 + 40 - 6}px"></div>`
+  }
+  const cells = Array(Math.ceil(gems.length / 2) * 2).fill('<div></div>')
+  gems.forEach((g, i) => cells[pos[i].r * 2 + pos[i].c] = sock({ ...g, sup: 0 }))
+  return `<div class="frame">${cells.join('')}${links}</div>`
+}
+function Bv() {
+  let out = statusBar(), buf = []
+  const flush = () => { if (buf.length) out += `<div class="board">${buf.join('')}</div>`; buf = [] }
+  for (const g of G) {
+    if (g.heading) { flush(); out += `<div class="heading">${g.heading}</div>`; continue }
+    buf.push(`<section class="card"><h3>${g.title}<small>${g.gems.length}-link</small></h3><div class="item"><div class="slotname">${g.slot}</div>${frame(g.gems)}<ul class="list">${g.gems.map(x => `<li class="${x.s}"><span class="copy">${x.n}</span>${mk(x.s)}</li>`).join('')}</ul></div></section>`)
+  }
+  buf.push(`<section class="card remove"><h3>To remove<small>1</small></h3><div class="item">${frame(REMOVE)}<ul class="list">${REMOVE.map(x => `<li><span class="copy">${x.n}</span><span class="lv">in ${x.slot}</span>${mk('remove')}</li>`).join('')}</ul></div></section>`)
+  flush()
+  return `<main class="vB">${out}</main>`
+}
+function C() {
+  let out = statusBar()
+  out += '<div class="stack">'
+  for (const g of G) {
+    if (g.heading) { out += `<div class="heading" style="margin:6px 2px 0">${g.heading}</div>`; continue }
+    const chain = g.gems.map((x, i) => `${i ? `<div class="link ${x.s === 'unlinked' ? 'broken' : ''}" style="height:12px"></div>` : ''}${sock({ ...x, sup: 0 })}`).join('')
+    out += `<section class="card"><h3>${g.title}<small>${g.slot} · ${g.gems.length}-link</small></h3><div class="grp"><div class="chain">${chain}</div><table>${g.gems.map(x => `<tr class="${x.s} ${x.sup ? 'sup' : ''}"><td class="nm"><span class="copy">${x.n}</span></td><td class="lvc">${x.hl ? `level ${x.hl} / ${x.wl}` : `want level ${x.wl}`}</td><td class="st">${mk(x.s)}</td></tr>`).join('')}</table></div></section>`
+  }
+  out += `<section class="card remove"><h3>To remove<small>socketed, not in this Skill set</small></h3><div class="grp"><div class="chain">${REMOVE.map(sock).join('')}</div><table>${REMOVE.map(x => `<tr><td class="nm">${x.n}</td><td class="lvc">level ${x.hl} · in ${x.slot}</td><td class="st">${mk('remove')}</td></tr>`).join('')}</table></div></section></div>`
+  return `<main class="vC">${out}</main>`
+}
+
+const VARIANTS = { A: ['Socket strips in a grid', A], B: ['Item socket frames', Bv], C: ['Link chain + table rows', C] }
+const KEYS = Object.keys(VARIANTS), q = new URLSearchParams(location.search)
+const st = { variant: KEYS.includes(q.get('variant')) ? q.get('variant') : 'A', stage: 1 }
+function render() {
+  tipN = 0
+  document.getElementById('app').innerHTML = `<header>${crest()}<div><h1>${B.loadout}</h1><div class="who"><b>${B.char}</b><span class="sep">◆</span><span>Level <b>${B.level}</b> ${B.asc}</span><span class="sep">◆</span><span>${B.league}</span></div></div>
+    <div class="prog"><div><span>Passive points</span><strong>${B.done} / ${B.total}</strong></div><div class="bar"><i style="width:${B.done / B.total * 100}%"></i></div><div><span>Ascendancy</span><strong>${B.ascDone} / ${B.ascTotal}</strong></div></div></header>
+    <div class="tabs"><button class="tab">Tree</button><button class="tab" aria-current="page">Gems</button><button class="tab">Items</button><button class="tab">Guide</button><span class="grow"></span><button class="tab util">Build</button><button class="tab util">Settings</button></div>
+    <div class="stages"><span>Tree spec</span>${STAGES.map((g, i) => `<button class="chip" data-stage="${i}" aria-pressed="${st.stage === i}"><b>${g.name}</b><small>Level ${g.lv}${g.f ? ' · <span class="fol">following</span>' : ''}</small></button>`).join('')}<div class="sets"><span>Skill set</span><button class="sel">Act 5–10 (paired) ▾</button></div></div>
+    ${VARIANTS[st.variant][1]()}`
+  document.getElementById('plabel').textContent = `${st.variant} (${VARIANTS[st.variant][0]})`
+  const u = new URL(location); u.searchParams.set('variant', st.variant); history.replaceState(null, '', u)
+}
+const cycle = d => { st.variant = KEYS[(KEYS.indexOf(st.variant) + d + KEYS.length) % KEYS.length]; render() }
+pv.onclick = () => cycle(-1); nx.onclick = () => cycle(1)
+minsz.onclick = e => { const on = document.body.classList.toggle('min'); e.target.setAttribute('aria-pressed', on) }
+document.addEventListener('keydown', e => { if (e.key === 'ArrowLeft') cycle(-1); if (e.key === 'ArrowRight') cycle(1) })
+document.getElementById('app').addEventListener('click', e => { const s = e.target.closest('[data-stage]'); if (s) { st.stage = +s.dataset.stage; render() } })
+render()
+</script>
+</body>
+</html>
