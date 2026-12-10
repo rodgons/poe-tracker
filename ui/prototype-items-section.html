@@ -1,0 +1,228 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>PROTOTYPE · Items section</title>
+<link rel="stylesheet" href="theme.css">
+<!--
+  PROTOTYPE — throwaway, never merged (branch prototype/items-section).
+  Ticket: "How should the Items section's equipment layout look?"
+  Three layouts inside the chosen chrome (shared look A), ?variant=A|B|C, ← →, bottom bar.
+  Mock Item set; pictures are real RePoE art paths on web.poecdn.com (unique art, else base art), drawn slot glyph when none.
+  Items carry no "equipped" state: the section never compared against the Character's gear and still doesn't.
+-->
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #050403; color: var(--ink); font: 15px/1.5 var(--body); }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  button:focus-visible { outline: 2px solid var(--alloc); outline-offset: 2px; }
+  #app { container-type: size; height: 100vh; width: 100vw; background: var(--scene); overflow: hidden; display: flex; flex-direction: column; }
+  body.min #app { width: 820px; height: 560px; margin: 24px auto 0; outline: 1px dashed #555; }
+
+  header { display: grid; grid-template-columns: auto 1fr auto; gap: 18px; align-items: center; padding: 14px 24px 12px; background: linear-gradient(180deg, #1d1912, #120f0b); border-bottom: 1px solid #5a4a33; }
+  .crest { width: 58px; height: 58px; } .crest svg { width: 100%; height: 100%; display: block; }
+  h1 { margin: 0; font: 700 24px/1.15 var(--display); letter-spacing: .03em; color: var(--alloc); }
+  .who { color: var(--dim); font-size: 14px; margin-top: 2px; display: flex; gap: 10px; flex-wrap: wrap; } .who b { color: var(--ink); font-weight: 600; } .who .sep { color: var(--faint); }
+  .prog { width: 210px; display: flex; flex-direction: column; gap: 5px; font-size: 13px; color: var(--dim); } .prog div { display: flex; justify-content: space-between; } .prog strong { color: var(--ink); font-weight: 600; }
+  .bar { height: 6px; background: var(--faint); border-radius: 3px; overflow: hidden; } .bar i { display: block; height: 100%; background: var(--alloc); }
+  .tabs { display: flex; align-items: flex-end; gap: 4px; padding: 0 20px; background: #100e0a; border-bottom: 1px solid var(--edge); }
+  .tab { background: none; border: 0; padding: 11px 14px 9px; font: 700 15px var(--display); letter-spacing: .06em; color: var(--dim); border-bottom: 2px solid transparent; margin-bottom: -1px; }
+  .tab[aria-current] { color: var(--alloc); border-bottom-color: var(--alloc); } .tab.util { font: 600 13.5px var(--body); letter-spacing: 0; } .tabs .grow { flex: 1; }
+  .stages { display: flex; align-items: center; gap: 8px; padding: 8px 24px; border-bottom: 1px solid var(--edge); }
+  .stages > span { font-size: 13px; color: var(--plan); margin-right: 4px; }
+  .chip { display: inline-flex; flex-direction: column; align-items: flex-start; padding: 4px 13px 5px; border-radius: 8px; background: var(--card); border: 1px solid var(--edge); color: var(--dim); line-height: 1.2; }
+  .chip b { font: 600 14px var(--body); color: var(--ink); } .chip small { font-size: 12px; }
+  .chip[aria-pressed="true"] { border-color: var(--alloc); background: var(--alloc-bg); } .chip[aria-pressed="true"] b { color: var(--alloc); }
+  .fol { font: 700 10.5px var(--body); letter-spacing: .06em; text-transform: uppercase; color: var(--alloc); }
+  .stages .sets { margin-left: auto; display: flex; gap: 10px; align-items: center; font-size: 13px; color: var(--dim); }
+  .sel { background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 4px 10px; font-size: 13px; color: var(--ink); }
+  @container (max-height: 640px) {
+    header { padding: 8px 20px; gap: 12px; } .crest { width: 38px; height: 38px; } h1 { font-size: 19px; } .who { font-size: 13px; } .prog { width: 170px; gap: 3px; } .prog div:last-child { display: none; }
+    .tab { padding: 8px 12px 7px; font-size: 14px; } .stages { padding: 6px 20px; } .chip { padding: 2px 10px 3px; } .chip small { display: none; }
+  }
+  main { flex: 1; min-height: 0; display: flex; }
+  .card { background: linear-gradient(#17140f, #110f0b); border: 1px solid #5a4a33; box-shadow: inset 0 0 0 1px #0b0a08, inset 0 0 0 2px #2a231a; border-radius: 4px; }
+  .card > h3 { margin: 0; padding: 7px 12px; font: 700 14px var(--display); letter-spacing: .05em; color: var(--alloc); border-bottom: 1px solid #3a3022; display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+  .card > h3 small { font: 500 12.5px var(--body); color: var(--dim); letter-spacing: 0; }
+
+  .r-normal { color: var(--inormal); } .r-magic { color: var(--next); } .r-rare { color: var(--irare); } .r-unique { color: var(--iunique); }
+  /* picture: the item's art in a well; flasks are 3-frame strips, show the first frame */
+  .pic { position: relative; display: grid; place-items: center; background: radial-gradient(circle at 50% 40%, #1d1912, #080706); border: 1px solid #3a3022; border-radius: 3px; }
+  .pic img { max-width: 92%; max-height: 92%; object-fit: contain; }
+  .pic .flask { width: 100%; height: 100%; background-size: 300% 100%; background-position: 0 0; background-repeat: no-repeat; }
+  .pic.unique { border-color: rgba(207,122,60,.6); background: radial-gradient(circle at 50% 40%, #2a1a0d, #080706); }
+  .pic.rare { border-color: rgba(255,255,119,.35); }
+  .pic.magic { border-color: rgba(136,136,255,.45); }
+  .pic.empty { border-style: dashed; color: var(--faint); }
+  .pic.empty svg { width: 40%; height: 40%; }
+  .pic .x2 { position: absolute; right: 2px; bottom: 1px; font: 700 11px var(--body); color: var(--alloc); background: rgba(0,0,0,.7); padding: 0 4px; border-radius: 3px; }
+  .pic.sel { outline: 2px solid var(--alloc); outline-offset: 1px; }
+  .pic:hover:not(.empty) { border-color: var(--alloc); cursor: pointer; }
+
+  /* game-style item block (tooltip + detail panel + card wall share it) */
+  .itip { background: rgba(8,7,5,.97); border: 1px solid #6e5a3a; box-shadow: inset 0 0 0 1px #000, inset 0 0 0 2px #2e261b; text-align: center; font-size: 13.5px; line-height: 1.4; }
+  .itip .th { padding: 6px 14px 5px; border-bottom: 1px solid #6e5a3a; font: 600 15.5px/1.25 var(--body); }
+  .itip .th.unique { background: linear-gradient(#3a230f, #1d1309); color: var(--iunique); }
+  .itip .th.rare { background: linear-gradient(#36321a, #1b190d); color: var(--irare); }
+  .itip .th.magic { background: linear-gradient(#1d1d3a, #0f0f1d); color: var(--next); }
+  .itip .th.normal { background: linear-gradient(#2a2a2a, #151515); color: var(--inormal); }
+  .itip .tb { padding: 6px 14px 9px; }
+  .itip .tb > div + div { margin-top: 6px; padding-top: 6px; border-top: 1px solid #3a3022; }
+  .itip .p { color: #8f8f8f; font-size: 12.5px; }
+  .itip .m { color: var(--imod); } .itip .k-crafted, .itip .k-enchant { color: var(--icraft); } .itip .k-fractured { color: var(--ifrac); }
+  .itip .off { color: var(--dim); } .itip small { color: var(--plan); font-size: 11.5px; }
+  .itip .infl { color: var(--dim); font-style: italic; }
+  .itip .notes { text-align: left; color: var(--ink); font-size: 13px; background: var(--scene); border: 1px solid var(--edge); border-radius: 4px; padding: 6px 9px; }
+  .itip .notes b { display: block; font: 700 11px var(--body); letter-spacing: .08em; text-transform: uppercase; color: var(--dim); margin-bottom: 2px; }
+  .trades { display: flex; gap: 6px; justify-content: center; }
+  .trade { background: transparent; color: var(--alloc); border: 1px solid rgba(217,180,90,.7); border-radius: 6px; padding: 4px 12px; font: 700 13px var(--body); }
+  .trade:hover { background: var(--alloc-bg); } .trade.any { color: var(--dim); border-color: var(--line); }
+  #tip { position: fixed; z-index: 50; pointer-events: none; display: none; min-width: 240px; max-width: 340px; box-shadow: 0 10px 30px rgba(0,0,0,.7); }
+  #tip .trades { display: none; }
+
+  /* ===== A: paperdoll + detail panel ===== */
+  .vA { flex: 1; display: flex; min-width: 0; }
+  .vA .left { flex: 1; overflow: auto; padding: 16px 22px 80px; display: flex; flex-direction: column; align-items: center; gap: 16px; }
+  .doll { --c: 46px; display: grid; grid-template-columns: repeat(8, var(--c)); grid-template-rows: repeat(6, var(--c)); gap: 6px; padding: 14px; }
+  .flasks, .jewels { display: flex; gap: 6px; padding: 12px 14px; flex-wrap: wrap; justify-content: center; }
+  .flasks .pic { width: 46px; height: 92px; } .jewels .pic { width: 46px; height: 46px; }
+  .vA .grp { display: flex; flex-direction: column; align-items: center; }
+  .vA .grp > span { font: 700 12px var(--display); letter-spacing: .08em; color: var(--dim); margin-bottom: 4px; }
+  .vA .detail { width: 340px; flex: none; border-left: 1px solid var(--edge); background: #0e0c09; overflow-y: auto; padding: 14px; }
+  .vA .detail .slot { font: 700 11.5px var(--body); letter-spacing: .08em; text-transform: uppercase; color: var(--plan); margin: 0 2px 6px; }
+  .vA .detail .hint { color: var(--plan); font-size: 12.5px; margin: 10px 2px 0; }
+  @container (max-width: 1000px) { .vA .detail { width: 280px; } .doll { --c: 38px; } }
+
+  /* ===== B: card wall ===== */
+  .vB { flex: 1; overflow-y: auto; padding: 14px 22px 80px; }
+  .vB h2 { margin: 6px 2px 10px; font: 700 15px var(--display); letter-spacing: .05em; color: var(--dim); display: flex; gap: 10px; align-items: center; }
+  .vB h2::after { content: ""; flex: 1; border-top: 1px solid var(--edge); }
+  .vB .wall { columns: 280px; column-gap: 12px; margin-bottom: 14px; }
+  .vB .wall > div { break-inside: avoid; margin-bottom: 12px; }
+  .vB .itip .th { display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; gap: 8px; text-align: center; }
+  .vB .itip .th .pic { width: 44px; height: 44px; }
+  .vB .slotline { font: 700 10.5px var(--body); letter-spacing: .08em; text-transform: uppercase; color: var(--plan); }
+
+  /* ===== C: mini paperdoll + rows ===== */
+  .vC { flex: 1; display: flex; min-width: 0; }
+  .vC .nav { flex: none; border-right: 1px solid var(--edge); background: #0e0c09; padding: 12px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; align-items: center; }
+  .vC .doll { --c: 30px; gap: 4px; padding: 10px; }
+  .vC .flasks .pic { width: 30px; height: 60px; } .vC .jewels .pic { width: 30px; height: 30px; }
+  .vC .flasks, .vC .jewels { padding: 8px 10px; gap: 4px; }
+  .vC .rows { flex: 1; overflow-y: auto; padding: 14px 20px 80px; display: flex; flex-direction: column; gap: 14px; }
+  .vC .row { display: grid; grid-template-columns: 52px minmax(0, 220px) minmax(0, 1fr) auto; gap: 14px; align-items: center; padding: 8px 12px; border-top: 1px solid #241f17; cursor: pointer; }
+  .vC .row:first-of-type { border-top: 0; }
+  .vC .row:hover, .vC .row.hl { background: rgba(217,180,90,.07); }
+  .vC .row .pic { width: 52px; height: 52px; }
+  .vC .row b { display: block; font-size: 15px; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .vC .row .sub { font-size: 12.5px; color: var(--dim); }
+  .vC .row .gist { color: var(--imod); font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  @container (max-width: 1000px) { .vC .row { grid-template-columns: 52px minmax(0, 1fr) auto; } .vC .row .gist { display: none; } }
+
+  #proto { position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%); z-index: 100; display: flex; align-items: center; gap: 4px; background: #f4f4f4; color: #111; border-radius: 999px; padding: 4px; box-shadow: 0 6px 24px rgba(0,0,0,.6); font: 600 13px system-ui, sans-serif; }
+  #proto button { background: #fff; border: 1px solid #ccc; border-radius: 999px; padding: 4px 12px; color: #111; font: inherit; }
+  #proto button[aria-pressed="true"] { background: #111; color: #fff; }
+  #proto span { padding: 0 10px; min-width: 220px; text-align: center; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="tip"></div>
+<div id="proto"><button id="pv">←</button><span id="plabel"></span><button id="nx">→</button><button id="minsz" aria-pressed="false">820×560</button></div>
+<script>
+const CDN = p => `https://web.poecdn.com/image/${p}.png`
+const B = { loadout: 'Earthshatter Slayer', char: 'ShatterStarter', asc: 'Slayer', level: 47, league: 'Covens of Umbra', done: 38, total: 94, ascDone: 4, ascTotal: 8 }
+const STAGES = [{ name: 'Act 1–4', lv: '1–35' }, { name: 'Act 5–10', lv: '35–68', f: 1 }, { name: 'Early maps', lv: '68–85' }, { name: 'Endgame', lv: '85–100' }]
+// The Item set as the app's items_view gives it, plus an art path (unique art, else base art)
+const M = (text, kind, searched = true) => ({ text, kind, searched })
+const IT = {
+  weapon: { slot: 'Weapon 1', r: 'rare', title: 'Doom Mangle', sub: 'Fleshripper', art: 'Art/2DItems/Weapons/TwoHandWeapons/TwoHandAxes/TwoHandAxe8', imp: [], mods: [M('Adds 28 to 52 Physical Damage'), M('24% increased Physical Damage'), M('+1 to Level of Socketed Melee Gems'), M('12% increased Attack Speed'), M('+25% to Global Critical Strike Multiplier', 'crafted')], notes: ['Any 2H axe or mace with high physical DPS works. Prioritise attack speed.'], any: 1 },
+  helmet: { slot: 'Helmet', r: 'rare', title: 'Storm Visor', sub: 'Eternal Burgonet', art: 'Art/2DItems/Armours/Helmets/HelmetStr11', imp: [], mods: [M('+78 to maximum Life'), M('+40% to Fire Resistance'), M('+35% to Cold Resistance'), M('Nearby Enemies have -9% to Fire Resistance', 'enchant')], notes: [], any: 1 },
+  body: { slot: 'Body Armour', r: 'unique', title: "Kaom's Heart", sub: 'Glorious Plate', art: 'Art/2DItems/Armours/BodyArmours/BodyStr3CUnique', imp: [], mods: [], notes: [] },
+  gloves: { slot: 'Gloves', r: 'magic', title: "Runner's Iron Gauntlets", sub: 'Iron Gauntlets', art: 'Art/2DItems/Armours/Gloves/GlovesStr1', imp: [], mods: [M('+24 to maximum Life'), M('8% increased Attack Speed', null, false)], notes: [], any: 1 },
+  boots: { slot: 'Boots', r: 'rare', title: 'Dusk Spur', sub: 'Leatherscale Boots', art: 'Art/2DItems/Armours/Boots/BootsStrDex1', imp: [], mods: [M('30% increased Movement Speed'), M('+62 to maximum Life'), M('+33% to Lightning Resistance', 'fractured')], notes: [], any: 1, infl: ['Hunter'] },
+  belt: { slot: 'Belt', r: 'unique', title: 'Perseverance', sub: 'Vanguard Belt', art: 'Art/2DItems/Belts/Perserverance', imp: [M('+290 to Armour and Evasion Rating')], mods: [M('1% increased Attack Damage per 450 Armour or Evasion Rating on Boots')], notes: [] },
+  amulet: { slot: 'Amulet', r: 'rare', title: 'Hate Beads', sub: 'Amber Amulet', art: 'Art/2DItems/Amulets/Amulet3', imp: [M('+28 to Strength')], mods: [M('+45 to maximum Life'), M('+26% to Global Critical Strike Multiplier'), M('Adds 8 to 15 Physical Damage to Attacks')], notes: [], any: 1 },
+  ring1: { slot: 'Ring 1', r: 'rare', title: 'Pain Loop', sub: 'Two-Stone Ring', art: 'Art/2DItems/Rings/TopazRuby', imp: [M('+14% to Fire and Lightning Resistances')], mods: [M('+55 to maximum Life'), M('+38% to Cold Resistance')], notes: [], any: 1 },
+  ring2: { slot: 'Ring 2', r: 'rare', title: 'Rune Band', sub: 'Coral Ring', art: 'Art/2DItems/Rings/Ring2', imp: [M('+28 to maximum Life')], mods: [M('+48 to maximum Life'), M('+41% to Fire Resistance'), M('+8% to Chaos Resistance')], notes: [], any: 1 },
+}
+const FLASKS = [
+  { slot: 'Flask 1', r: 'magic', title: 'Seething Divine Life Flask of Staunching', sub: 'Divine Life Flask', art: 'Art/2DItems/Flasks/lifeflask11', flask: 1, imp: [], mods: [M('Instant Recovery when on Low Life'), M('Grants Immunity to Bleeding')], notes: [], any: 1 },
+  { slot: 'Flask 2', r: 'magic', title: 'Granite Flask of Heat', sub: 'Granite Flask', art: 'Art/2DItems/Flasks/granite', flask: 1, imp: [], mods: [M('Grants Immunity to Freeze')], notes: [], any: 1 },
+  { slot: 'Flask 3', r: 'magic', title: 'Quicksilver Flask of Adrenaline', sub: 'Quicksilver Flask', art: 'Art/2DItems/Flasks/sprint', flask: 1, imp: [], mods: [M('25% increased Movement Speed during Effect')], notes: [], any: 1 },
+  null, null,
+]
+const JEWELS = [
+  { slot: 'Jewel', r: 'rare', title: 'Woe Splinter', sub: 'Crimson Jewel', art: 'Art/2DItems/Jewels/basicstr', imp: [], mods: [M('+7% to maximum Life'), M('14% increased Physical Damage with Axes')], notes: [], copies: 2, any: 1 },
+  { slot: 'Jewel', r: 'unique', title: "Watcher's Eye", sub: 'Prismatic Jewel', art: 'Art/2DItems/Jewels/ElderJewel', imp: [], mods: [M('Determination: +1% to all maximum Elemental Resistances')], notes: ['Any affordable Determination mod is fine until red maps.'] },
+  { slot: 'Jewel', r: 'rare', title: 'Grim Cluster', sub: 'Large Cluster Jewel', art: 'Art/2DItems/Jewels/NewGemBase3', imp: [M('Adds 8 Passive Skills'), M('Added Small Passive Skills grant: 12% increased Axe Damage')], mods: [M('1 Added Passive Skill is Feed the Fury'), M('1 Added Passive Skill is Fuel the Fight')], notes: [], any: 1 },
+]
+const SLOT_GLYPH = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="3" y="3" width="10" height="10" rx="1"/><path d="M6 8h4M8 6v4"/></svg>'
+const ALL = [...Object.values(IT), ...FLASKS.filter(Boolean), ...JEWELS]
+ALL.forEach((x, i) => x.k = i)
+
+const modLi = m => `<div class="${m.searched === false ? 'off' : m.kind ? 'k-' + m.kind : 'm'}">${m.text}${m.kind ? ` <small>${m.kind}</small>` : ''}${m.searched === false ? ' <small>· not searched</small>' : ''}</div>`
+const block = (it, opts = {}) => `<div class="itip"><div class="th ${it.r}">${opts.pic ? pic(it, '') : ''}<span>${it.r === 'rare' || it.r === 'unique' ? `${it.title}<br>${it.sub}` : it.title}</span>${opts.pic ? '<span></span>' : ''}</div>
+  <div class="tb">${opts.slot ? `<div class="slotline">${it.slot}${it.copies > 1 ? ` · ×${it.copies}` : ''}</div>` : ''}${it.imp.length ? `<div>${it.imp.map(modLi).join('')}</div>` : ''}
+  <div>${it.mods.length ? it.mods.map(modLi).join('') : '<div class="p">Nothing to choose: the Trade search looks for it by name.</div>'}${(it.infl || []).map(x => `<div class="infl">${x} item</div>`).join('')}</div>
+  ${it.notes.length ? `<div><div class="notes"><b>Author’s notes</b>${it.notes.join('<br>')}</div></div>` : ''}
+  <div class="trades"><button class="trade">Trade ↗</button>${it.any ? '<button class="trade any">Any base ↗</button>' : ''}</div></div></div>`
+const pic = (it, extra = '', style = '') => !it ? `<div class="pic empty ${extra}" style="${style}" title="Empty in this Item set">${SLOT_GLYPH}</div>`
+  : `<div class="pic ${it.r} ${extra} ${st.sel === it.k ? 'sel' : ''}" style="${style}" data-k="${it.k}">${it.flask ? `<div class="flask" style="background-image:url(${CDN(it.art)})"></div>` : `<img src="${CDN(it.art)}" alt="${it.title}" onerror="this.replaceWith(Object.assign(document.createElement('span'),{innerHTML:SLOT_GLYPH}))">`}${it.copies > 1 ? `<span class="x2">×${it.copies}</span>` : ''}</div>`
+// game inventory layout on an 8×6 grid: weapons 2×4 at the sides, helmet/body/belt down the middle, amulet and rings beside, gloves and boots below
+const DOLL = { weapon: '1 / 1 / 5 / 3', offhand: '1 / 7 / 5 / 9', helmet: '1 / 4 / 3 / 6', amulet: '2 / 6 / 3 / 7', ring1: '3 / 3 / 4 / 4', body: '3 / 4 / 6 / 6', ring2: '3 / 6 / 4 / 7', gloves: '5 / 1 / 7 / 3', belt: '6 / 4 / 7 / 6', boots: '5 / 7 / 7 / 9' }
+const doll = () => `<div class="doll card" style="grid-template-rows:repeat(6,var(--c))">${Object.entries(DOLL).map(([k, a]) => pic(IT[k], '', `grid-area:${a}`)).join('')}</div>`
+const flaskRow = () => `<div class="flasks card">${FLASKS.map(f => pic(f)).join('')}</div>`
+const jewelRow = () => `<div class="jewels card">${JEWELS.map(j => pic(j)).join('')}</div>`
+
+document.addEventListener('mousemove', e => {
+  const t = e.target.closest('[data-k]'), el = document.getElementById('tip')
+  if (!t || st.variant === 'B') { el.style.display = 'none'; return }
+  el.innerHTML = block(ALL[+t.dataset.k]); el.style.display = 'block'
+  let x = e.clientX + 16, y = e.clientY + 16
+  if (x + el.offsetWidth > innerWidth - 8) x = e.clientX - el.offsetWidth - 16
+  if (y + el.offsetHeight > innerHeight - 8) y = Math.max(8, innerHeight - el.offsetHeight - 8)
+  el.style.left = x + 'px'; el.style.top = y + 'px'
+})
+
+function A() {
+  const it = ALL[st.sel ?? 0]
+  return `<div class="vA"><div class="left"><div class="grp"><span>Gear</span>${doll()}</div><div class="grp"><span>Flasks</span>${flaskRow()}</div><div class="grp"><span>Tree jewels</span>${jewelRow()}</div></div>
+    <aside class="detail"><div class="slot">${it.slot}${it.copies > 1 ? ` · ×${it.copies}` : ''}</div>${block(it)}<p class="hint">Click any item to see it here. Trade links search Covens of Umbra.</p></aside></div>`
+}
+function Bv() {
+  const wall = list => `<div class="wall">${list.map(it => `<div>${block(it, { pic: 1, slot: 1 })}</div>`).join('')}</div>`
+  return `<div class="vB"><h2>Gear</h2>${wall(Object.values(IT))}<h2>Flasks</h2>${wall(FLASKS.filter(Boolean))}<h2>Tree jewels</h2>${wall(JEWELS)}</div>`
+}
+function C() {
+  const row = it => { const shown = it.mods.filter(m => m.searched !== false); return `<div class="row ${st.sel === it.k ? 'hl' : ''}" data-row="${it.k}">${pic(it)}<div style="min-width:0"><div class="sub">${it.slot}${it.copies > 1 ? ` · ×${it.copies}` : ''}</div><b class="r-${it.r}">${it.title}</b><div class="sub">${it.r === 'rare' || it.r === 'unique' ? it.sub : ''}</div></div>
+    <div class="gist">${it.r === 'unique' && !it.mods.length ? '<i style="color:var(--plan);font-style:normal">buy by name</i>' : shown.slice(0, 3).map(m => m.text).join(' <span style="color:var(--plan)">·</span> ')}</div><div class="trades"><button class="trade">Trade ↗</button>${it.any ? '<button class="trade any">Any base ↗</button>' : ''}</div></div>` }
+  const grp = (t, l) => `<section class="card"><h3>${t}<small>${l.length}</small></h3>${l.map(row).join('')}</section>`
+  return `<div class="vC"><div class="nav">${doll()}${flaskRow()}${jewelRow()}</div><div class="rows">${grp('Gear', Object.values(IT))}${grp('Flasks', FLASKS.filter(Boolean))}${grp('Tree jewels', JEWELS)}</div></div>`
+}
+
+const VARIANTS = { A: ['Paperdoll + detail panel', A], B: ['Item card wall', Bv], C: ['Mini paperdoll + rows', C] }
+const KEYS = Object.keys(VARIANTS), q = new URLSearchParams(location.search)
+const st = { variant: KEYS.includes(q.get('variant')) ? q.get('variant') : 'A', stage: 1, sel: 0 }
+const crest = () => `<div class="crest"><svg viewBox="0 0 64 64"><path d="M32 2 58 17v30L32 62 6 47V17z" fill="#1d160d" stroke="#8a6f3c" stroke-width="2"/><text x="32" y="41" text-anchor="middle" font-family="Cinzel,serif" font-weight="700" font-size="24" fill="#d9b45a">S</text></svg></div>`
+function render() {
+  document.getElementById('app').innerHTML = `<header>${crest()}<div><h1>${B.loadout}</h1><div class="who"><b>${B.char}</b><span class="sep">◆</span><span>Level <b>${B.level}</b> ${B.asc}</span><span class="sep">◆</span><span>${B.league}</span></div></div>
+    <div class="prog"><div><span>Passive points</span><strong>${B.done} / ${B.total}</strong></div><div class="bar"><i style="width:${B.done / B.total * 100}%"></i></div><div><span>Ascendancy</span><strong>${B.ascDone} / ${B.ascTotal}</strong></div></div></header>
+    <div class="tabs"><button class="tab">Tree</button><button class="tab">Gems</button><button class="tab" aria-current="page">Items</button><button class="tab">Guide</button><span class="grow"></span><button class="tab util">Build</button><button class="tab util">Settings</button></div>
+    <div class="stages"><span>Tree spec</span>${STAGES.map((g, i) => `<button class="chip" data-stage="${i}" aria-pressed="${st.stage === i}"><b>${g.name}</b><small>Level ${g.lv}${g.f ? ' · <span class="fol">following</span>' : ''}</small></button>`).join('')}<div class="sets"><span title="Trade links search this league">Trade in ${B.league}</span><span>Item set</span><button class="sel">Act 5–10 (paired) ▾</button></div></div>
+    <main>${VARIANTS[st.variant][1]()}</main>`
+  document.getElementById('plabel').textContent = `${st.variant} (${VARIANTS[st.variant][0]})`
+  const u = new URL(location); u.searchParams.set('variant', st.variant); history.replaceState(null, '', u)
+}
+const cycle = d => { st.variant = KEYS[(KEYS.indexOf(st.variant) + d + KEYS.length) % KEYS.length]; render() }
+pv.onclick = () => cycle(-1); nx.onclick = () => cycle(1)
+minsz.onclick = e => { const on = document.body.classList.toggle('min'); e.target.setAttribute('aria-pressed', on) }
+document.addEventListener('keydown', e => { if (e.key === 'ArrowLeft') cycle(-1); if (e.key === 'ArrowRight') cycle(1) })
+document.getElementById('app').addEventListener('click', e => {
+  const s = e.target.closest('[data-stage]'); if (s) { st.stage = +s.dataset.stage; render(); return }
+  const k = e.target.closest('[data-k],[data-row]'); if (k) { st.sel = +(k.dataset.k ?? k.dataset.row); render(); if (st.variant === 'C') document.querySelector(`[data-row="${st.sel}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }) }
+})
+render()
+</script>
+</body>
+</html>
