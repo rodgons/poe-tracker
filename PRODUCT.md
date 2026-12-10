@@ -52,7 +52,7 @@ Three things together, which a second-screen PoB or a generic overlay can't hone
 
 ## Brand Commitments
 
-- Colours follow Path of Exile's own palette (user's direction, 2026-11-23), so the app reads as part of the game's world. This covers colour only: never use GGG's art, textures, logos or other assets, with two exceptions the owner approved, both loaded from GGG's image server rather than bundled: the Gems section shows each gem's own picture (2026-11-24), and the Main window's Tree section draws the passive tree with GGG's tree sprite sheets (2026-12-02), falling back to the plain Mini-tree when they can't load. The in-game panels stay free of GGG art.
+- Colours follow Path of Exile's own palette (user's direction, 2026-11-23), so the app reads as part of the game's world. This covers colour only: never use GGG's art, textures, logos or other assets, with these exceptions the owner approved, all in the Main window and all loaded from GGG's image server rather than bundled: the Gems section shows each gem's own picture (2026-11-24); the Tree section draws the passive tree with GGG's tree sprite sheets (2026-12-02), falling back to the plain Mini-tree when they can't load; and the Items section shows each item's picture, and the build banner shows the Ascendancy's portrait from the tree's sprite sheets (2026-12-09), each falling back to a drawn glyph or the class's start art when it can't load. The in-game panels stay free of GGG art.
 
 ## Evidence on Hand
 
