@@ -7,11 +7,20 @@ const TreeArt = (() => {
   let art = null
   const sheets = {}
   let loading = null
+  let parsed = null
+
+  /** The layout file alone, once (null when it can't load): the build banner reads its portraits. */
+  function layout() {
+    parsed ??= fetch('tree-art.json')
+      .then(r => r.ok ? r.json() : Promise.reject(new Error(r.status)))
+      .catch(() => null)
+    return parsed
+  }
 
   /** Loads the layout and every sheet once; resolves true when the art can be drawn. */
   function load() {
-    loading ??= fetch('tree-art.json')
-      .then(r => r.ok ? r.json() : Promise.reject(new Error(r.status)))
+    loading ??= layout()
+      .then(a => a ? a : Promise.reject(new Error('no layout')))
       .then(a => Promise.all(Object.entries(a.sheets).map(([key, url]) => new Promise((ok, fail) => {
         const img = new Image()
         img.onload = () => { sheets[key] = img; ok() }
@@ -145,5 +154,5 @@ const TreeArt = (() => {
     ctx.globalAlpha = 1
   }
 
-  return { load, ready, draw }
+  return { load, ready, draw, layout }
 })()
