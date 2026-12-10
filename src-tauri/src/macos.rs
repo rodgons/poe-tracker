@@ -124,7 +124,13 @@ pub fn order_out(win: &WebviewWindow) {
 pub fn activate() {
     unsafe {
         let app: *mut AnyObject = msg_send![objc2::class!(NSApplication), sharedApplication];
-        let _: () = msg_send![app, activateIgnoringOtherApps: true];
+        // activateIgnoringOtherApps: is deprecated from macOS 14, which has `activate`
+        let modern: bool = msg_send![app, respondsToSelector: objc2::sel!(activate)];
+        if modern {
+            let _: () = msg_send![app, activate];
+        } else {
+            let _: () = msg_send![app, activateIgnoringOtherApps: true];
+        }
     }
 }
 

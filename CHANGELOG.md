@@ -13,6 +13,11 @@ version is a `## x.y.z` heading followed by `- ` bullets written for players.
 - **Items**: item pictures everywhere, and a paperdoll of your gear, flasks and jewels laid out like the game's inventory. Hover one to see it, click it to jump to its row.
 - Hover details look like the game's own tooltips.
 
+## 0.19.8
+
+- Opening the app now opens its window, not only the tray icon. Closing the window leaves the app running in the tray, and opening the app again brings the window back (on macOS also from Finder, Launchpad or Spotlight).
+- macOS: the Dock icon now shows while the window is open.
+
 ## 0.19.5
 
 - **Trade ↗** and **Any base ↗** searches now show Instant Buyout listings only, so everything they find can be bought straight away, without whispering anyone.
