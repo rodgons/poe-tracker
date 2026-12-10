@@ -16,6 +16,8 @@
 #           from canvas angle ta to tb (radians, the short way)
 #   groups  [[x, y, rect, half]] a half image is drawn above the centre, then mirrored below
 #   starts  {hash: class name} for each class's start art
+#   portraits {zoom, sheets {key: url}, rects {Ascendancy or Bloodline name: [sheet, x, y, w, h]}}
+#           at the smallest zoom, for the build banner (no Scion: it falls back to the class start)
 import sys, json, math, os
 
 src = sys.argv[1]
@@ -124,8 +126,40 @@ for g in groups.values():
     if r >= 0:
         out_groups.append([round(g['x'], 1), round(g['y'], 1), r, 1 if bg.get('isHalfImage') else 0])
 
+# Portraits for the Main window's build banner, at the smallest zoom (an ~80 kB sheet, ~160 px
+# circles): each Ascendancy's and Bloodline's illustrated round plate, keyed by the name PoB stores
+# (Ranger's is id Raider, name Warden), so the page matches on name. Scion's three plates carry no
+# character, so they're left out: the page falls back to the class's start art (`named`).
+small = str(data['imageZoomLevels'][0])
+p_sheets, p_rects = {}, {}
+
+
+def portrait(sprite, name, label):
+    s = S.get(sprite, {}).get(small)
+    c = s and s['coords'].get('Classes' + name)
+    if not c:
+        return
+    url = s['filename']
+    key = os.path.splitext(url.split('/')[-1].split('?')[0])[0]
+    p_sheets[key] = url
+    p_rects[label] = [key, c['x'], c['y'], c['w'], c['h']]
+
+
+for c in data['classes']:
+    if c['name'] == 'Scion':
+        continue
+    for a in c['ascendancies']:
+        portrait('ascendancy', a['id'], a['name'])
+bloodline_sprites = [k for k in S if k.endswith('Bloodline')]
+for a in data.get('alternate_ascendancies', []):
+    for k in bloodline_sprites:
+        if 'Classes' + a['id'] in S[k].get(small, {}).get('coords', {}):
+            portrait(k, a['id'], a['name'])
+            break
+
 art = {'zoom': zoom, 'sheets': sheets,
-       'rects': rects, 'named': named, 'nodes': out_nodes, 'edges': edges, 'groups': out_groups, 'starts': starts}
+       'rects': rects, 'named': named, 'nodes': out_nodes, 'edges': edges, 'groups': out_groups, 'starts': starts,
+       'portraits': {'zoom': float(small), 'sheets': p_sheets, 'rects': p_rects}}
 with open(os.path.join(os.path.dirname(__file__), '..', 'ui', 'tree-art.json'), 'w') as f:
     json.dump(art, f, separators=(',', ':'))
 print(f"{len(out_nodes)} nodes, {len(edges)} edges, {len(out_groups)} groups, {len(rects)} sprites from {len(sheets)} sheets", file=sys.stderr)
