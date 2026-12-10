@@ -248,15 +248,9 @@
   .ghead { margin: 14px 2px 0; font: 700 15px var(--display); letter-spacing: .04em; color: var(--alloc); }
   .gcard { background: var(--panel-bg); border: 1px solid var(--panel-edge); box-shadow: var(--panel-inset); border-radius: 4px; padding: 0 14px 8px; }
   .gcard h3 { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin: 0 -14px 4px; padding: 8px 14px 7px; border-bottom: 1px solid var(--panel-rule); font: 700 15px var(--display); letter-spacing: .05em; color: var(--alloc); }
-  .gcard h3 small { font: 500 12.5px var(--body); letter-spacing: 0; color: var(--dim); }
+  .gcard h3 small { font: 500 12.5px var(--body); letter-spacing: 0; color: var(--dim); white-space: nowrap; }
   .gcard.remove { border-color: rgba(232, 87, 75, .6); }
   .gcard.remove h3 { color: var(--refund); }
-  .grow { display: grid; grid-template-columns: 112px 1fr auto auto; gap: 12px; align-items: center; padding: 4px 0; border-top: 1px solid var(--other); font-size: 15px; }
-  .grow:first-of-type { border-top: 0; }
-  .grow > span:first-child { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; }
-  .grow > span:first-child .hint { font-size: 12px; padding-left: 4px; }
-  .grow .gname small { color: var(--dim); }
-  .grow .gname { display: flex; align-items: center; gap: 10px; min-width: 0; }
   /* the gem's own picture: the socketed gem's from the items import, else from the bundled table */
   .gicon { flex: none; width: 30px; height: 30px; object-fit: contain; }
   .gicon.none { visibility: hidden; }
@@ -265,9 +259,6 @@
   .gcopy:hover { color: var(--alloc); text-decoration: underline dotted; text-underline-offset: 3px; }
   .gcopy:focus-visible { outline: 2px solid var(--alloc); outline-offset: 1px; }
   .copied { margin-left: 6px; font: 600 12px var(--body); color: var(--alloc); }
-  .grow.optional .gicon, .grow.missing .gicon { opacity: .6; }
-  .grow .lv { font: 500 13px var(--body); font-variant-numeric: tabular-nums; color: var(--dim); text-align: right; min-width: 64px; }
-  .grow .lv.head { font: 700 11.5px var(--body); letter-spacing: .08em; text-transform: uppercase; color: var(--plan); }
   .mark { display: inline-flex; align-items: center; gap: 5px; padding: 1px 9px 1px 6px; border-radius: 999px; border: 1px solid transparent;
     font: 700 13px/1.5 var(--body); white-space: nowrap; }
   .mark .ic { width: 14px; height: 14px; stroke-width: 2; }
@@ -276,8 +267,43 @@
   .mark.unlinked { color: var(--unlinked); background: var(--unlinked-bg); border-color: rgba(224, 154, 79, .5); }
   .mark.remove { color: var(--refund); background: var(--refund-bg); border-color: rgba(232, 87, 75, .5); }
   .mark.optional { color: var(--plan); font-weight: 600; padding-left: 4px; }
-  .grow.optional .gname { color: var(--dim); }
-  .grow.support .gname { padding-left: 14px; }
+
+  /* socket groups: cards in a grid, each the group's sockets in the game's two-column layout and its gem list */
+  .ggrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(400px, 1fr)); gap: 12px; align-items: start; }
+  .sgroup { padding-bottom: 10px; }
+  .sgroup h3 > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sgbody { display: flex; gap: 12px; align-items: flex-start; padding-top: 6px; }
+  .sframe { position: relative; flex: none; background: #0a0907; border: 1px solid var(--panel-rule); border-radius: 4px; }
+  .sock { position: absolute; width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; border: 3px solid;
+    background: radial-gradient(circle at 50% 40%, #1a1712, #070605); }
+  .sock.r { border-color: #c0483e; } .sock.g { border-color: #6aa84a; } .sock.b { border-color: #5370e0; } .sock.w { border-color: #d6d6d6; }
+  .sock .gicon { width: 28px; height: 28px; }
+  /* states, never by hue alone: missing an empty dashed socket, optional a thin ring, the main skill ringed in gold */
+  .sock.missing { border-style: dashed; background: var(--scene); }
+  .sock.missing .gicon { opacity: .3; filter: grayscale(1); }
+  .sock.optional { border-width: 2px; opacity: .8; }
+  .sock.remove { opacity: .85; }
+  .sock.main { box-shadow: 0 0 0 2px var(--scene), 0 0 0 3.5px var(--alloc); }
+  .sframe .link { position: absolute; z-index: 1; background: linear-gradient(#e2c98f, #8a6f3c); border-radius: 2px; }
+  .sframe .link.h { height: 8px; } .sframe .link.v { width: 8px; }
+  .sframe .link.broken { background: repeating-linear-gradient(90deg, var(--unlinked) 0 4px, transparent 4px 7px); }
+  .sframe .link.v.broken { background: repeating-linear-gradient(180deg, var(--unlinked) 0 4px, transparent 4px 7px); }
+  /* one grid for the whole list, rows on its columns (subgrid): names take what the levels and marks leave */
+  .glist { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto auto; column-gap: 8px; row-gap: 1px; align-content: start; }
+  .glist .gl { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: center; padding: 3px 4px; cursor: default; font-size: 14px; }
+  .glist .gl:hover { background: var(--scene2); }
+  .glist .gl .nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .glist .gl .nm small { color: var(--dim); }
+  .glist .gl.main .nm { font-weight: 700; }
+  .glist .gl.sup .nm { padding-left: 10px; color: var(--ink); }
+  .glist .gl.missing .nm, .glist .gl.optional .nm { color: var(--dim); }
+  .glist .lvs { font: 500 12.5px var(--body); color: var(--plan); text-align: right; }
+  .glist .st { justify-self: end; }
+  .glist .lvs i { font-style: normal; color: var(--faint); margin: 0 1px; }
+  .glist .st .mark { font-size: 12px; }
+  .glist .st .mark.had { padding: 0 2px; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .gemsbody > div { max-width: 1100px; }
 
   /* Guide: the whole Leveling guide by act; done steps step back behind a check, the current one
      outlined and tinted, any step clickable to make it current */
@@ -868,6 +894,43 @@
     if (el && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); copyGem(el) }
   })
   const loadGems = () => invoke('gems_view').then(v => { gems = v; renderGems() })
+  // a gem's socket colour (RePoE, by name): r strength, g dexterity, b intelligence, w white
+  const gemColour = n => window.GemColours?.[gemKey(n)] || 'w'
+  // Sockets laid out as the game draws them on an item: two columns, snaking left→right, then down,
+  // then right→left. `linked` joins each socket to the one before with a gold link, broken and dashed
+  // for an unlinked gem; the gems to remove aren't linked to anything.
+  let gemTips = []
+  function frame(list, linked) {
+    const step = 50, size = 38, pad = 8
+    const pos = list.map((_, i) => { const r = Math.floor(i / 2); return { r, c: r % 2 ? 1 - i % 2 : i % 2 } })
+    const cols = list.length > 1 ? 2 : 1, rows = Math.ceil(list.length / 2)
+    let links = ''
+    if (linked) for (let i = 1; i < list.length; i++) {
+      const a = pos[i - 1], b = pos[i], broken = list[i].state === 'unlinked' ? ' broken' : ''
+      links += a.r === b.r
+        ? `<i class="link h${broken}" style="left:${pad + size - 5}px;top:${pad + a.r * step + size / 2 - 4}px;width:${step - size + 10}px"></i>`
+        : `<i class="link v${broken}" style="left:${pad + b.c * step + size / 2 - 4}px;top:${pad + a.r * step + size - 5}px;height:${step - size + 10}px"></i>`
+    }
+    const cells = list.map((x, i) => {
+      const k = gemTips.push(x.tip) - 1
+      return `<span class="sock ${gemColour(x.name)} ${x.state}${x.main ? ' main' : ''}" data-gtip="${k}" style="left:${pad + pos[i].c * step}px;top:${pad + pos[i].r * step}px">${gemIcon(x.name, x.icon)}</span>`
+    }).join('')
+    return `<div class="sframe" style="width:${pad * 2 + (cols - 1) * step + size}px;height:${pad * 2 + (rows - 1) * step + size}px">${links}${cells}</div>`
+  }
+  // the game-style tooltip over a socket
+  $('gems').addEventListener('mousemove', e => {
+    const el = e.target.closest('[data-gtip]'), box = $('tip')
+    const g = el && gemTips[Number(el.dataset.gtip)]
+    if (!g) { box.style.display = 'none'; return }
+    const kind = g.st === 'remove' ? t('gems.removeHint') : t(g.support ? 'gems.support' : 'gems.skill')
+    box.innerHTML = `<div class="th gem">${esc(g.name)}</div><div class="tb"><div class="d">${esc(kind)}${g.have ? ` · ${esc(g.have)}` : ''}</div>`
+      + `${g.want ? `<div class="sep">${t('section.build')} <b>${g.want}</b>${g.mine != null ? ` · ${t('gems.yours')} <b>${g.mine}</b>` : ''}</div>` : g.mine ? `<div class="sep">${esc(g.slot || '')} · <b>${g.mine}</b></div>` : ''}`
+      + `${g.st ? `<div class="sep">${mark(g.st)}</div>` : ''}</div>`
+    box.style.display = 'block'
+    const x = Math.min(e.clientX + 14, innerWidth - box.offsetWidth - 8), y = Math.min(e.clientY + 14, innerHeight - box.offsetHeight - 8)
+    box.style.left = `${x}px`; box.style.top = `${y}px`
+  })
+  $('gems').addEventListener('mouseleave', () => { $('tip').style.display = 'none' })
 
   function renderGems() {
     const el = $('gems')
@@ -894,22 +957,36 @@
         ? `<p class="gnote ok">${mark('had')} ${t('gems.allMatchSet')}</p>`
         : `<div class="tally">${mark('missing')}<b>${n.missing}</b>${mark('unlinked')}<b>${n.unlinked}</b>${mark('remove')}<b>${n.remove}</b></div>`)
     }
+    // each socket group a card: its sockets as the game lays them out on an item, the gem list beside them
+    gemTips = []
+    let cards = []
+    const flush = () => { if (cards.length) parts.push(`<div class="ggrid">${cards.join('')}</div>`); cards = [] }
     for (const g of groups) {
-      if (g.heading) { parts.push(`<p class="ghead">${esc(g.title)}</p>`); continue }
-      const rows = g.gems.map(r => {
-        const st = r.status === 'optional' ? 'optional' : r.status
-        const name = gemIcon(r.have_name || r.name, r.have_icon) + `<span>${copyName(r.name)}${r.have_name ? ` <small>(${esc(r.have_name)})</small>` : ''}</span>`
-        const shown = c ? mark(st) + (st === 'optional' && r.socketed ? ` <small class="hint" style="margin:0">${t('gems.socketed')}</small>` : '') : (r.status === 'optional' ? mark('optional') : '')
-        return `<div class="grow${r.support ? ' support' : ''}${st === 'optional' ? ' optional' : ''}${c && st === 'missing' ? ' missing' : ''}"><span>${shown}</span><span class="gname">${name}</span>
-          <span class="lv">${lq(r.want_level, r.want_quality)}</span><span class="lv">${c ? lq(r.have_level, r.have_quality) : ''}</span></div>`
+      if (g.heading) { flush(); parts.push(`<p class="ghead">${esc(g.title)}</p>`); continue }
+      const main = g.gems.findIndex(r => !r.support)
+      const gems = g.gems.map((r, i) => ({
+        name: r.have_name || r.name, icon: r.have_icon, main: i === main,
+        state: c ? (r.status === 'optional' ? 'optional' : r.status) : (r.status === 'optional' ? 'optional' : 'plain'),
+        tip: { name: r.name, have: r.have_name, support: r.support, st: c ? r.status : null, want: lq(r.want_level, r.want_quality), mine: c ? lq(r.have_level, r.have_quality) : null },
+      }))
+      const rows = g.gems.map((r, i) => {
+        const st = gems[i].state
+        const levels = `${t('section.build')} ${lq(r.want_level, r.want_quality)}${c ? ` · ${t('gems.yours')} ${lq(r.have_level, r.have_quality)}` : ''}`
+        const shown = st === 'plain' ? '' : st === 'had' ? `<span class="mark had" title="${t('gemState.had')}">${Icons.icon('check')}<span class="sr">${t('gemState.had')}</span></span>`
+          : mark(st) + (st === 'optional' && r.socketed ? ` <small class="hint" style="margin:0">${t('gems.socketed')}</small>` : '')
+        return `<li class="gl ${st}${i === main ? ' main' : ''}${r.support ? ' sup' : ''}"><span class="nm">${copyName(r.name)}${r.have_name ? ` <small>(${esc(r.have_name)})</small>` : ''}</span>
+          <span class="lvs num" title="${esc(levels)}">${c && r.have_level != null ? `${r.have_level}<i>/</i>` : ''}${r.want_level ?? '—'}</span><span class="st">${shown}</span></li>`
       }).join('')
-      parts.push(`<div class="gcard"><h3><span>${esc(g.title)}</span><small>${esc(g.slot)}</small></h3>
-        <div class="grow"><span></span><span></span><span class="lv head">${t('section.build')}</span><span class="lv head">${c ? t('gems.yours') : ''}</span></div>${rows}</div>`)
+      const slot = g.slot ? `${esc(g.slot)} · ` : ''
+      cards.push(`<section class="gcard sgroup"><h3><span>${esc(g.title)}</span><small>${slot}${t('gems.links', { count: g.gems.length })}</small></h3>
+        <div class="sgbody">${frame(gems, true)}<ol class="glist">${rows}</ol></div></section>`)
     }
     if (c && c.remove.length) {
-      parts.push(`<div class="gcard remove"><h3><span>${t('gemState.remove')}</span><small>${t('gems.removeHint')}</small></h3>${c.remove.map(x =>
-        `<div class="grow"><span>${mark('remove')}</span><span class="gname">${gemIcon(x.name, x.icon)}<span>${copyName(x.name)} <small>· ${esc(x.slot)}</small></span></span><span class="lv"></span><span class="lv">${lq(x.level, x.quality)}</span></div>`).join('')}</div>`)
+      const gems = c.remove.map(x => ({ name: x.name, icon: x.icon, state: 'remove', tip: { name: x.name, st: 'remove', mine: lq(x.level, x.quality), slot: x.slot } }))
+      cards.push(`<section class="gcard sgroup remove"><h3><span>${t('gemState.remove')}</span><small>${t('gems.removeHint')}</small></h3>
+        <div class="sgbody">${frame(gems, false)}<ol class="glist">${c.remove.map(x => `<li class="gl remove"><span class="nm">${copyName(x.name)} <small>· ${esc(x.slot)}</small></span><span class="lvs num">${x.level ?? '—'}</span><span class="st">${mark('remove')}</span></li>`).join('')}</ol></div></section>`)
     }
+    flush()
     const scrolled = el.querySelector('.gemsbody')?.scrollTop ?? 0
     el.innerHTML = `${top}<div class="gemsbody"><div>${parts.join('')}</div></div>`
     fitChips(el)
