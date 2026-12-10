@@ -1,6 +1,6 @@
 [package]
 name = "poe-tracker"
-version = "0.19.7"
+version = "0.19.8"
 edition = "2021"
 license = "GPL-3.0-only"
 
