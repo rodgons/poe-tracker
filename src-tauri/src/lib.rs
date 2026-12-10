@@ -1729,6 +1729,10 @@ struct BuildView {
     specs: Vec<SpecChoice>,
     spec: usize,
     character: String,
+    /// the spec's class (GGG's order: 0 Scion … 6 Shadow), for the build banner's fallback portrait
+    class_id: u32,
+    /// the Character's level as the Client log last told it; None before the log has said
+    level: Option<u32>,
 }
 
 #[tauri::command(async)]
@@ -1753,6 +1757,8 @@ fn build_view(state: State<'_, AppState>) -> Option<BuildView> {
         specs: spec_choices(build),
         spec: saved.spec,
         character: saved.character.clone(),
+        class_id: build.specs.get(saved.spec).map_or(0, |s| s.class_id),
+        level: saved.guide_progress().level,
     })
 }
 

@@ -3,6 +3,16 @@
 What changed in each version, as the app shows it once after updating. Newest first; each
 version is a `## x.y.z` heading followed by `- ` bullets written for players.
 
+## 0.20.1
+
+- **A new look for the Main window**, closer to a build guide you can see at a glance. Everything it did before is still there.
+- **Build banner** on top of every section: your Ascendancy's portrait, the loadout you follow, your Character's level, and how many passive and Ascendancy points you've taken. The sidebar is gone; the sections are tabs under the banner.
+- **Tree spec chips** head the Tree, Gems and Items sections: click one to follow that spec.
+- **Tree**: the next points are big numbered cards showing what each one gives, your Ascendancy has its own card with its little tree (no longer covering the passive tree), and there are zoom buttons.
+- **Gems**: each socket group is drawn like the item it goes in: coloured sockets with the gems' pictures, gold links, a broken link where a gem isn't linked, and an empty dashed socket where one is missing.
+- **Items**: item pictures everywhere, and a paperdoll of your gear, flasks and jewels laid out like the game's inventory. Hover one to see it, click it to jump to its row.
+- Hover details look like the game's own tooltips.
+
 ## 0.19.8
 
 - Opening the app now opens its window, not only the tray icon. Closing the window leaves the app running in the tray, and opening the app again brings the window back (on macOS also from Finder, Launchpad or Spotlight).

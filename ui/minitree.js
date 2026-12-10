@@ -117,18 +117,19 @@ const MiniTree = (() => {
   try { ascMin = localStorage.getItem(MIN_KEY) === '1' } catch {}
   document.addEventListener('click', e => {
     const hd = e.target.closest('.asc-hd')
-    if (!hd) return
+    if (!hd || hd.closest('.asc.fixed')) return
     ascMin = !ascMin
     try { localStorage.setItem(MIN_KEY, ascMin ? '1' : '0') } catch {}
-    document.querySelectorAll('.asc').forEach(el => el.classList.toggle('min', ascMin))
-    document.querySelectorAll('.asc-hd').forEach(el => el.setAttribute('aria-expanded', String(!ascMin)))
+    document.querySelectorAll('.asc:not(.fixed)').forEach(el => el.classList.toggle('min', ascMin))
+    document.querySelectorAll('.asc:not(.fixed) .asc-hd').forEach(el => el.setAttribute('aria-expanded', String(!ascMin)))
   })
   window.addEventListener('storage', e => {
     if (e.key !== MIN_KEY) return
     ascMin = e.newValue === '1'
-    document.querySelectorAll('.asc').forEach(el => el.classList.toggle('min', ascMin))
+    document.querySelectorAll('.asc:not(.fixed)').forEach(el => el.classList.toggle('min', ascMin))
   })
-  const ASC_CSS = `.asc-hd { cursor: pointer; user-select: none; -webkit-user-select: none; align-items: baseline; }
+  const ASC_CSS = `.asc-hd { align-items: baseline; }
+    .asc:not(.fixed) .asc-hd { cursor: pointer; user-select: none; -webkit-user-select: none; align-items: baseline; }
     .asc-hd i { font-style: normal; margin-right: 4px; display: inline-block; transition: transform .15s; }
     .asc.min { width: auto !important; max-width: 60%; }
     .asc.min .asc-hd { padding-bottom: 3px; }
@@ -138,12 +139,14 @@ const MiniTree = (() => {
 
   /** The Ascendancy inset: its name and Ascendancy points over the whole Ascendancy, `width` CSS pixels
    *  wide, drawn at a fixed frame (the mouse never zooms or drags it). Names only when `names`.
-   *  Clicking its header minimizes it to the header alone, and back. */
-  function inset(a, width, { names = false, pending = [] } = {}) {
+   *  Clicking its header minimizes it to the header alone, and back, unless `fixed` (always shown whole,
+   *  where it covers nothing, like the Main window's Ascendancy card). */
+  function inset(a, width, { names = false, pending = [], fixed = false } = {}) {
     const [x0, y0, x1, y1] = a.bounds
     const ratio = Math.min(1.2, Math.max(.6, (y1 - y0) / Math.max(1, x1 - x0)))
     const svg = draw({ ...a, pending }, width, ratio, camera(1), { cls: 'asctree', all: true, names, size: .5, label: t('tree.ascendancyLabel', { name: a.name }) })
     const tip = t('tree.ascToggle')
+    if (fixed) return `<div class="asc fixed" style="width:${width}px"><div class="asc-hd"><span>${esc(a.name)}</span><b>${a.done} / ${a.total}</b></div>${svg}</div>`
     return `<div class="asc${ascMin ? ' min' : ''}" style="width:${width}px"><div class="asc-hd" role="button" aria-expanded="${!ascMin}" title="${tip}"><span><i>▾</i>${esc(a.name)}</span><b>${a.done} / ${a.total}</b></div>${svg}</div>`
   }
 

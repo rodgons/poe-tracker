@@ -541,6 +541,9 @@ pub struct Row {
     /// an unnamed rare goes by its base
     pub title: String,
     pub subtitle: String,
+    /// the base type when the item text names it (empty for most magic and normal items), for the
+    /// Items section's picture
+    pub base: String,
     /// uniques show no mods, only what's picked on them
     pub implicits: Vec<ModRow>,
     pub mods: Vec<ModRow>,
@@ -579,6 +582,7 @@ fn row(slot: &str, copies: usize, item: &Parsed, league: &str) -> Row {
         rarity: item.rarity,
         title,
         subtitle,
+        base: item.base.clone().unwrap_or_default(),
         implicits: if unique { Vec::new() } else { rows(&item.implicits, &s.implicits) },
         mods: kept
             .into_iter()

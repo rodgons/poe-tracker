@@ -10,43 +10,106 @@
      muted tones for what's done or secondary, and the state hues only where something needs doing. */
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; background: var(--scene); color: var(--ink); font: 15px/1.5 var(--body); }
-  body { display: grid; grid-template-columns: 196px 1fr; }
+  body { display: flex; flex-direction: column; }
+  /* the shared panel: a game-panel frame, bronze outside, a dark double rule inside */
+  :root { --panel-bg: linear-gradient(#17140f, #110f0b); --panel-edge: #5a4a33; --panel-rule: #3a3022;
+    --panel-inset: inset 0 0 0 1px #0b0a08, inset 0 0 0 2px #2a231a; }
 
-  /* sidebar: the sections, then the app's version and any update waiting */
-  nav { display: flex; flex-direction: column; gap: 2px; padding: 18px 10px 12px; background: var(--card); border-right: 1px solid var(--edge); }
-  nav .brand { margin: 0 10px 16px; font: 700 16px var(--display); letter-spacing: .06em; color: var(--alloc); }
-  nav button.go {
-    display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 8px 10px;
-    background: none; border: 1px solid transparent; border-radius: 6px; color: var(--dim); font: 500 15px var(--body); text-align: left; cursor: pointer;
-  }
-  nav button.go:hover { background: var(--scene2); color: var(--ink); }
-  nav button.go[aria-current="page"] { background: var(--alloc-bg); border-color: rgba(217, 180, 90, .35); color: var(--alloc); font-weight: 600; }
+  /* the build banner, on every section: whose build, which Character, how far along */
+  #banner { flex: none; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 18px; align-items: center;
+    padding: 14px 24px 12px; background: linear-gradient(180deg, #1d1912, #120f0b); border-bottom: 1px solid var(--panel-edge); }
+  /* the Ascendancy's portrait from the tree's sprite sheet; its initial until (or unless) that loads */
+  #portrait { width: 58px; height: 58px; border-radius: 50%; border: 2px solid #8a6f3c; display: grid; place-items: center;
+    background: radial-gradient(circle at 50% 38%, #3a2d1a, #0d0b08); background-repeat: no-repeat;
+    box-shadow: 0 3px 12px rgba(0, 0, 0, .6), inset 0 0 0 1px #000; font: 700 24px var(--display); color: var(--alloc); }
+  #portrait.art { color: transparent; }
+  .bn-main { min-width: 0; }
+  #curLoadout { display: block; max-width: 100%; padding: 0; border: 0; border-radius: 3px; background: none; text-align: left;
+    font: 700 24px/1.2 var(--display); letter-spacing: .03em; color: var(--alloc); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #curLoadout:hover { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
+  .who-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 3px; color: var(--dim); font-size: 14px; }
+  .who-line b { color: var(--ink); font-weight: 600; }
+  #curWho { display: inline-flex; flex-wrap: wrap; gap: 0 10px; }
+  #curWho .sep { color: var(--faint); }
+  /* Re-sync: reachable from every section once a Build is saved */
+  .sync { display: inline-flex; align-items: center; gap: 8px; }
+  .sync[hidden] { display: none; }
+  .sync button { padding: 2px 10px; font-size: 12.5px; }
+  .sync span { font: 400 12.5px var(--body); color: var(--dim); }
+  .sync span.bad { color: var(--refund); }
+  .bn-side { width: 220px; display: flex; flex-direction: column; gap: 5px; font-size: 13px; color: var(--dim); }
+  .bn-side[hidden] { display: none; }
+  .bn-side > div:not(.bar) { display: flex; justify-content: space-between; gap: 10px; }
+  .bn-side strong { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .bn-side [hidden] { display: none !important; }
+
+  /* the sections as tabs: the build's four large, Build and Settings smaller at the right */
+  nav.tabs { flex: none; display: flex; align-items: flex-end; gap: 2px; padding: 0 16px; background: #100e0a; border-bottom: 1px solid var(--edge); }
+  nav button.go { display: inline-flex; align-items: center; gap: 6px; padding: 11px 14px 9px; margin-bottom: -1px; background: none;
+    border: 0; border-bottom: 2px solid transparent; border-radius: 0; color: var(--dim); font: 700 15px var(--display); letter-spacing: .06em; }
+  nav button.go:hover { color: var(--ink); }
+  nav button.go[aria-current="page"] { color: var(--alloc); border-bottom-color: var(--alloc); }
+  nav button.go.util { font: 600 13.5px var(--body); letter-spacing: 0; padding-bottom: 10px; }
   nav button.go:focus-visible { outline: 2px solid var(--alloc); outline-offset: -2px; }
   nav button.go[aria-disabled="true"] { opacity: .4; cursor: not-allowed; }
-  nav button.go[aria-disabled="true"]:hover { background: none; color: inherit; }
+  nav button.go[aria-disabled="true"]:hover { color: var(--dim); }
+  nav .sb-fill { flex: 1; }
   /* a Build draft not saved yet */
   nav .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--next); }
   nav .dot[hidden] { display: none; }
-  nav footer { margin-top: auto; padding: 0 4px; display: flex; flex-direction: column; gap: 8px; font: 500 12px var(--body); color: var(--plan); }
-  nav footer button { font-size: 13px; padding: 7px 10px; }
-  /* Re-sync: reachable from every section once a Build is saved */
-  nav .sync { display: flex; flex-direction: column; gap: 4px; margin: 0 0 6px; }
-  nav .sync[hidden] { display: none; }
-  nav .sync span { font: 400 12px var(--body); color: var(--dim); min-height: 1.4em; }
-  nav .sync span.bad { color: var(--refund); }
-  /* a newer version: offered in the sidebar on every section */
-  nav .upd { display: flex; flex-direction: column; gap: 5px; padding: 9px 10px; border-radius: 8px;
-    background: rgba(111, 224, 79, .08); border: 1px solid rgba(111, 224, 79, .45); }
+  #version { align-self: center; padding: 0 4px 0 10px; font: 500 12px var(--body); color: var(--plan); white-space: nowrap; }
+  /* a newer version: offered in the tab strip on every section */
+  nav .upd { align-self: center; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-right: 8px; padding: 4px 5px 4px 10px;
+    border-radius: 8px; background: rgba(111, 224, 79, .08); border: 1px solid rgba(111, 224, 79, .45); }
   nav .upd[hidden] { display: none; }
   nav .upd small { font: 700 11px var(--body); letter-spacing: .08em; text-transform: uppercase; color: #6fe04f; }
   nav .upd span { font: 400 13px/1.35 var(--body); color: var(--ink); }
-  nav .upd .upd-err { color: var(--refund); font-size: 12px; }
+  nav .upd button { padding: 4px 10px; font-size: 12.5px; }
+  nav .upd .upd-err { flex-basis: 100%; color: var(--refund); font-size: 12px; }
   nav .upd .upd-err:empty { display: none; }
+
+  /* the Tree spec chips heading Tree, Gems and Items: the current one outlined; that section's pickers at the right */
+  .specbar { flex-wrap: wrap; gap: 6px 14px; min-height: 0; padding: 8px 20px; background: var(--scene); }
+  .specbar .extra { margin-left: auto; }
+  .specbar .sb-label { font-size: 13px; color: var(--plan); white-space: nowrap; }
+  .chips { position: relative; flex: 1 1 320px; display: flex; gap: 6px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+  .chips::-webkit-scrollbar { display: none; }
+  /* more chips past the edge: fade it, so the row reads as one that scrolls */
+  .chips.more-r { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent); }
+  .chips.more-l { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(to left, #000 calc(100% - 36px), transparent); }
+  .chips.more-l.more-r { -webkit-mask-image: linear-gradient(to right, transparent, #000 36px, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(to right, transparent, #000 36px, #000 calc(100% - 36px), transparent); }
+  .chip { flex: none; display: flex; flex-direction: column; align-items: flex-start; padding: 4px 12px 5px; border-radius: 8px; text-align: left;
+    background: var(--card); border: 1px solid var(--edge); color: var(--dim); font: 400 12px/1.25 var(--body); }
+  .chip b { max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 14px/1.25 var(--body); color: var(--ink); }
+  .chip:hover:not(:disabled) { border-color: var(--line); }
+  .chip[aria-pressed="true"] { border-color: var(--alloc); background: var(--alloc-bg); cursor: default; }
+  .chip[aria-pressed="true"] b { color: var(--alloc); }
+  .chip:focus-visible { outline: 2px solid var(--alloc); outline-offset: 1px; }
+  .specbar .sb-fill { flex: 1 0 0; }
+  .specbar .extra { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+
+  /* short windows: the banner, tabs and chips fold to one line each, nothing dropped but the chips' second line */
+  @media (max-height: 640px) {
+    #banner { padding: 8px 20px; gap: 12px; }
+    #portrait { width: 38px; height: 38px; font-size: 17px; }
+    #curLoadout { font-size: 19px; }
+    .who-line { font-size: 13px; margin-top: 1px; }
+    .bn-side { width: 180px; gap: 3px; }
+    nav button.go { padding: 8px 12px 7px; font-size: 14px; }
+    nav button.go.util { padding-bottom: 8px; }
+    .specbar { padding: 6px 20px; }
+    .chip { padding: 2px 10px 3px; }
+    .chip small { display: none; }
+  }
+  @media (max-width: 960px) {
+    .bn-side { width: 170px; }
+    nav .upd span { display: none; }
+  }
   /* What's new: once after each update */
-  dialog#whatsNew { max-width: 520px; width: calc(100% - 32px); max-height: 80vh; padding: 0; border: 1px solid var(--line);
-    border-radius: 12px; background: var(--card); color: var(--ink); box-shadow: 0 16px 48px rgba(0, 0, 0, .6); }
+  dialog#whatsNew { max-width: 520px; width: calc(100% - 32px); max-height: 80vh; padding: 0; border: 1px solid var(--panel-edge);
+    border-radius: 4px; background: var(--panel-bg); color: var(--ink); box-shadow: 0 16px 48px rgba(0, 0, 0, .6), var(--panel-inset); }
   dialog#whatsNew::backdrop { background: rgba(0, 0, 0, .65); }
-  .wn-hd { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 18px 20px 8px; }
+  .wn-hd { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 20px 10px; margin-bottom: 8px; border-bottom: 1px solid var(--panel-rule); }
   .wn-hd h2 { margin: 0; font: 700 19px var(--display); letter-spacing: .04em; color: var(--alloc); }
   .wn-x { background: none; color: var(--dim); font-size: 22px; line-height: 1; padding: 2px 8px; }
   .wn-x:hover { color: var(--ink); }
@@ -57,18 +120,11 @@
   .wn-body li::marker { color: var(--alloc); }
   .wn-ft { display: flex; justify-content: flex-end; padding: 14px 20px 18px; }
 
-  /* the loadout being followed, on every section */
-  nav .cur-lo { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; width: 100%; text-align: left;
-    background: var(--alloc-bg); color: var(--ink); border: 1px solid rgba(217, 180, 90, .4); padding: 8px 10px; }
-  nav .cur-lo[hidden] { display: none; }
-  nav .cur-lo small { font: 700 11px var(--body); letter-spacing: .08em; text-transform: uppercase; color: var(--dim); }
-  nav .cur-lo b { font: 700 14px var(--body); color: var(--alloc); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  nav .cur-lo span { font: 400 12.5px var(--body); color: var(--dim); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   /* the Build section's loadout list */
   .lo-top { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
   .lo-top h1 { margin: 0 !important; flex: 1; }
-  .lo-row { display: flex; align-items: center; gap: 8px; background: var(--card); border: 1px solid var(--edge); border-radius: 10px; padding: 6px 10px 6px 4px; margin-bottom: 8px; }
-  .lo-row.active { border-color: rgba(217, 180, 90, .6); background: var(--alloc-bg); }
+  .lo-row { display: flex; align-items: center; gap: 8px; background: var(--panel-bg); border: 1px solid var(--panel-edge); box-shadow: var(--panel-inset); border-radius: 4px; padding: 6px 10px 6px 4px; margin-bottom: 8px; }
+  .lo-row.active { border-color: var(--alloc); background: var(--alloc-bg); }
   .lo-use { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 1px; background: none; color: var(--ink); text-align: left; padding: 6px 10px; }
   .lo-use:hover b { text-decoration: underline; text-underline-offset: 3px; }
   .lo-use b { font: 600 15.5px var(--body); color: var(--ink); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -77,7 +133,7 @@
   .lo-row .tag { display: inline-flex; align-items: center; gap: 4px; font: 700 11.5px var(--body); letter-spacing: .06em; text-transform: uppercase; color: var(--alloc); padding: 0 8px; }
   .lo-row button.ghost { padding: 6px 12px; font-size: 13px; }
 
-  #content { display: flex; flex-direction: column; min-width: 0; min-height: 0; height: 100vh; }
+  #content { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
   /* problems that touch the whole app, each with a way to fix it */
   #banners:empty { display: none; }
   #banners { display: flex; flex-direction: column; gap: 6px; padding: 10px 16px 0; }
@@ -90,7 +146,7 @@
   section.view[hidden] { display: none; }
 
   /* each section's bar: who, what's picked, how far along */
-  .treebar { display: flex; align-items: center; gap: 14px; padding: 10px 18px; min-height: 56px; background: var(--card); border-bottom: 1px solid var(--edge); }
+  .treebar { display: flex; align-items: center; gap: 14px; padding: 10px 20px; min-height: 52px; background: var(--scene); border-bottom: 1px solid var(--edge); }
   .treebar .who { color: var(--ink); font-weight: 600; white-space: nowrap; }
   .treebar .who.how { color: var(--dim); font-weight: 400; font-size: 13px; }
   .progress { flex: 1; display: flex; align-items: center; gap: 10px; min-width: 120px; }
@@ -99,17 +155,41 @@
   .progress span { font: 600 13.5px var(--body); font-variant-numeric: tabular-nums; color: var(--ink); white-space: nowrap; }
   .treebody { flex: 1; display: flex; min-height: 0; }
   #stage { flex: 1; position: relative; min-width: 0; }
-  #stage svg { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
+  #stage > svg { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
   #stage canvas.treeart { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
   svg.zoomed { cursor: grab; }
   svg.dragging { cursor: grabbing; }
-  #hint { position: absolute; right: 12px; bottom: 10px; color: var(--plan); font-size: 12.5px; pointer-events: none; }
+  #hint { position: absolute; left: 12px; bottom: 10px; right: 60px; color: var(--plan); font-size: 12.5px; pointer-events: none; }
   /* the Ascendancy inset: bottom-left over the tree, never zoomed or dragged with it */
-  #stage .asc { position: absolute; left: 12px; bottom: 12px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; box-shadow: 0 6px 20px rgba(0, 0, 0, .5); }
+  #stage .asc { position: absolute; left: 12px; bottom: 12px; background: var(--panel-bg); border: 1px solid var(--panel-edge); border-radius: 4px; overflow: hidden; box-shadow: 0 6px 20px rgba(0, 0, 0, .5), var(--panel-inset); }
   #stage .asc svg { position: static; display: block; width: 100%; height: auto; }
   .asc-hd { display: flex; justify-content: space-between; gap: 8px; padding: 8px 12px 0; font: 700 14px/1.2 var(--display); letter-spacing: .04em; color: var(--alloc); }
   .asc-hd b { font: 600 13px var(--body); font-variant-numeric: tabular-nums; color: var(--dim); }
   aside { width: 330px; border-left: 1px solid var(--edge); background: var(--card); overflow-y: auto; padding: 14px 14px 20px; }
+  /* the Tree section's column: framed cards beside the tree */
+  aside.tcol { width: 320px; flex: none; display: flex; flex-direction: column; gap: 12px; padding: 12px; background: #0e0c09; }
+  @media (max-width: 1000px) { aside.tcol { width: 260px; } }
+  .tcard { flex: none; background: var(--panel-bg); border: 1px solid var(--panel-edge); box-shadow: var(--panel-inset); border-radius: 4px; padding: 0 4px 6px; }
+  .tcard > h3 { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin: 0 -4px 4px; padding: 8px 12px 7px;
+    border-bottom: 1px solid var(--panel-rule); font: 700 14px var(--display); letter-spacing: .05em; color: var(--alloc); }
+  .tcard > h3 small { font: 500 12.5px var(--body); letter-spacing: 0; color: var(--dim); white-space: nowrap; }
+  /* Next points large: the tree's numbered blue disc, the name, the node's first stat in item blue */
+  .nextcards { display: flex; flex-direction: column; gap: 6px; padding: 4px; }
+  .nextcards li { display: grid; grid-template-columns: 26px 1fr; gap: 10px; align-items: center; padding: 6px 8px; border-radius: 6px;
+    background: var(--next-bg); border: 1px solid rgba(136, 136, 255, .35); font-size: 15px; }
+  .nextcards li:hover { background: rgba(136, 136, 255, .2); }
+  .nextcards li b { width: 24px; height: 24px; border-radius: 50%; background: var(--next); color: var(--scene); font: 700 13px var(--body); font-variant-numeric: tabular-nums; }
+  .nextcards li span { min-width: 0; color: var(--ink); font-weight: 700; line-height: 1.25; }
+  .nextcards li small { display: block; margin-top: 1px; color: var(--imod); font-size: 12.5px; font-weight: 400; }
+  /* the Ascendancy's card: the inset's own header heads it */
+  .ascard { padding-top: 0; }
+  .ascard .asc { position: static; width: auto !important; max-width: none; background: none; border: 0; box-shadow: none; border-radius: 0; margin: 0 -4px 4px; }
+  .ascard .asc-hd { padding: 8px 12px 7px; border-bottom: 1px solid var(--panel-rule); font: 700 14px/1.2 var(--display); }
+  .ascard .asc svg { position: static; display: block; width: 100%; height: auto; }
+  /* zoom: + − and the whole spec, at the tree's bottom right */
+  .zoombtns { position: absolute; right: 12px; bottom: 12px; display: flex; flex-direction: column; gap: 4px; z-index: 1; }
+  .zoombtns button { width: 32px; height: 32px; padding: 0; display: grid; place-items: center; background: rgba(21, 19, 15, .92); }
+  .zoombtns .ic { width: 15px; height: 15px; }
   aside h2 { font: 700 12px var(--body); letter-spacing: .08em; text-transform: uppercase; color: var(--dim); margin: 18px 4px 6px; }
   aside h2:first-child { margin-top: 0; }
   ol { list-style: none; margin: 0; padding: 0; }
@@ -133,11 +213,24 @@
   .empty { margin: auto; max-width: 440px; padding: 24px; color: var(--dim); font-size: 15px; text-align: center; }
   .empty b { color: var(--alloc); }
   .empty button { margin-top: 14px; }
-  #tip {
-    position: fixed; pointer-events: none; max-width: 320px; padding: 9px 12px; border-radius: 8px;
-    background: rgba(11, 10, 8, .97); border: 1px solid #6e5a3a; font-size: 13.5px; display: none; z-index: 2; box-shadow: 0 6px 18px rgba(0, 0, 0, .5);
-  }
-  #tip strong { display: block; color: var(--alloc); margin-bottom: 4px; font-size: 14.5px; }
+  /* the shared game-style tooltip: a header band tinted by what it is, centred lines below separators.
+     Drawn by us, no GGG frame art. Kinds: passive, gem, and an item's rarity (normal, magic, rare, unique). */
+  #tip { position: fixed; z-index: 2; display: none; pointer-events: none; min-width: 200px; max-width: 340px; text-align: center;
+    background: rgba(8, 7, 5, .97); border: 1px solid #6e5a3a; font-size: 13.5px; line-height: 1.4;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, .65), inset 0 0 0 1px #000, inset 0 0 0 2px #2e261b; }
+  #tip .th { padding: 7px 14px 6px; border-bottom: 1px solid #6e5a3a; font: 600 15px/1.25 var(--body); }
+  #tip .th.passive { background: linear-gradient(#2e2615, #17130a); color: var(--alloc); }
+  #tip .th.refund { background: linear-gradient(#3a1612, #1d0b09); color: var(--refund); }
+  #tip .th.gem { background: linear-gradient(#11302c, #081816); color: #1ba29b; }
+  #tip .th.normal { background: linear-gradient(#2a2a2a, #151515); color: var(--inormal); }
+  #tip .th.magic { background: linear-gradient(#1d1d3a, #0f0f1d); color: var(--next); }
+  #tip .th.rare { background: linear-gradient(#36321a, #1b190d); color: var(--irare); }
+  #tip .th.unique { background: linear-gradient(#3a230f, #1d1309); color: var(--iunique); }
+  #tip .tb { padding: 7px 14px 9px; }
+  #tip .tb:empty { display: none; }
+  #tip .tb > * + .sep { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--panel-rule); }
+  #tip .m { color: var(--imod); } #tip .c { color: var(--icraft); } #tip .f { color: var(--ifrac); }
+  #tip .d { color: var(--dim); font-size: 12.5px; }
 
   /* Gems: the Skill set beside the Character's gems. Every mark has a drawn icon and a word,
      never colour alone: check had, plus missing, broken link unlinked, minus remove, ring optional.
@@ -151,16 +244,11 @@
   .gnote { margin: 0; padding: 10px 12px; border-radius: 8px; font-size: 14px; background: var(--card); border: 1px solid var(--edge); color: var(--dim); }
   .gnote.ok { color: var(--alloc); border-color: rgba(217, 180, 90, .5); background: var(--alloc-bg); }
   .ghead { margin: 14px 2px 0; font: 700 15px var(--display); letter-spacing: .04em; color: var(--alloc); }
-  .gcard { background: var(--card); border: 1px solid var(--edge); border-radius: 12px; padding: 10px 14px 8px; }
-  .gcard h3 { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin: 0 0 2px; font: 700 15.5px var(--body); color: var(--ink); }
-  .gcard h3 small { font-weight: 400; font-size: 13px; color: var(--dim); }
-  .gcard.remove { border-color: rgba(232, 87, 75, .5); }
-  .grow { display: grid; grid-template-columns: 112px 1fr auto auto; gap: 12px; align-items: center; padding: 4px 0; border-top: 1px solid var(--other); font-size: 15px; }
-  .grow:first-of-type { border-top: 0; }
-  .grow > span:first-child { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; }
-  .grow > span:first-child .hint { font-size: 12px; padding-left: 4px; }
-  .grow .gname small { color: var(--dim); }
-  .grow .gname { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .gcard { background: var(--panel-bg); border: 1px solid var(--panel-edge); box-shadow: var(--panel-inset); border-radius: 4px; padding: 0 14px 8px; }
+  .gcard h3 { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin: 0 -14px 4px; padding: 8px 14px 7px; border-bottom: 1px solid var(--panel-rule); font: 700 15px var(--display); letter-spacing: .05em; color: var(--alloc); }
+  .gcard h3 small { font: 500 12.5px var(--body); letter-spacing: 0; color: var(--dim); white-space: nowrap; }
+  .gcard.remove { border-color: rgba(232, 87, 75, .6); }
+  .gcard.remove h3 { color: var(--refund); }
   /* the gem's own picture: the socketed gem's from the items import, else from the bundled table */
   .gicon { flex: none; width: 30px; height: 30px; object-fit: contain; }
   .gicon.none { visibility: hidden; }
@@ -169,9 +257,6 @@
   .gcopy:hover { color: var(--alloc); text-decoration: underline dotted; text-underline-offset: 3px; }
   .gcopy:focus-visible { outline: 2px solid var(--alloc); outline-offset: 1px; }
   .copied { margin-left: 6px; font: 600 12px var(--body); color: var(--alloc); }
-  .grow.optional .gicon, .grow.missing .gicon { opacity: .6; }
-  .grow .lv { font: 500 13px var(--body); font-variant-numeric: tabular-nums; color: var(--dim); text-align: right; min-width: 64px; }
-  .grow .lv.head { font: 700 11.5px var(--body); letter-spacing: .08em; text-transform: uppercase; color: var(--plan); }
   .mark { display: inline-flex; align-items: center; gap: 5px; padding: 1px 9px 1px 6px; border-radius: 999px; border: 1px solid transparent;
     font: 700 13px/1.5 var(--body); white-space: nowrap; }
   .mark .ic { width: 14px; height: 14px; stroke-width: 2; }
@@ -180,8 +265,46 @@
   .mark.unlinked { color: var(--unlinked); background: var(--unlinked-bg); border-color: rgba(224, 154, 79, .5); }
   .mark.remove { color: var(--refund); background: var(--refund-bg); border-color: rgba(232, 87, 75, .5); }
   .mark.optional { color: var(--plan); font-weight: 600; padding-left: 4px; }
-  .grow.optional .gname { color: var(--dim); }
-  .grow.support .gname { padding-left: 14px; }
+
+  /* socket groups: cards in a grid, each the group's sockets in the game's two-column layout and its gem list */
+  .ggrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(400px, 1fr)); gap: 12px; align-items: start; }
+  .sgroup { padding-bottom: 10px; }
+  .sgroup h3 > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sgbody { display: flex; gap: 12px; align-items: flex-start; padding-top: 6px; }
+  .sframe { position: relative; flex: none; background: #0a0907; border: 1px solid var(--panel-rule); border-radius: 4px; }
+  .sock { position: absolute; width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; border: 3px solid;
+    background: radial-gradient(circle at 50% 40%, #1a1712, #070605); }
+  .sock.r { border-color: #c0483e; } .sock.g { border-color: #6aa84a; } .sock.b { border-color: #5370e0; } .sock.w { border-color: #d6d6d6; }
+  .sock .gicon { width: 28px; height: 28px; }
+  /* states, never by hue alone: missing an empty dashed socket, optional a thin ring, the main skill ringed in gold */
+  .sock.missing { border-style: dashed; background: var(--scene); }
+  .sock.missing .gicon { opacity: .3; filter: grayscale(1); }
+  .sock.optional { border-width: 2px; opacity: .8; }
+  .sock.remove { opacity: .85; }
+  .sock.main { box-shadow: 0 0 0 2px var(--scene), 0 0 0 3.5px var(--alloc); }
+  .sframe .link { position: absolute; z-index: 1; background: linear-gradient(#e2c98f, #8a6f3c); border-radius: 2px; }
+  .sframe .link.h { height: 8px; } .sframe .link.v { width: 8px; }
+  /* an unlinked gem's link: broken, a dashed orange line where the gold bar would be */
+  .sframe .link.h.broken { background: none; border-radius: 0; height: 0; margin-top: 3px; border-top: 2px dashed var(--unlinked); }
+  .sframe .link.v.broken { background: none; border-radius: 0; width: 0; margin-left: 3px; border-left: 2px dashed var(--unlinked); }
+  /* one grid for the whole list, rows on its columns (subgrid): names take what the levels and marks leave */
+  .glist { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto auto; column-gap: 8px; row-gap: 1px; align-content: start; }
+  .glist .gl { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: center; padding: 3px 4px; cursor: default; font-size: 14px; }
+  .glist .gl:hover { background: var(--scene2); }
+  .glist .gl .nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .glist .gl .nm small { color: var(--dim); }
+  .glist .gl.main .nm { font-weight: 700; }
+  .glist .gl.sup .nm { padding-left: 10px; color: var(--ink); }
+  .glist .gl.missing .nm, .glist .gl.optional .nm { color: var(--dim); }
+  .glist .lvs { font: 500 12.5px var(--body); color: var(--plan); text-align: right; }
+  .glist .st { justify-self: end; }
+  .glist .lvs i { font-style: normal; color: var(--faint); margin: 0 1px; }
+  .glist .st .mark { font-size: 12px; }
+  .glist .st .mark.had { padding: 0 2px; }
+  /* each scrolling body holds its own absolutely placed bits (the .sr labels): else they escape it and scroll the page */
+  .gemsbody, .itemsbody, .guidebody, .form, aside { position: relative; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .gemsbody > div { max-width: 1100px; }
 
   /* Guide: the whole Leveling guide by act; done steps step back behind a check, the current one
      outlined and tinted, any step clickable to make it current */
@@ -191,7 +314,7 @@
   .guidebody { flex: 1; overflow-y: auto; padding: 0 20px 32px; }
   .guidebody > div { max-width: 840px; margin: 0 auto; display: flex; flex-direction: column; gap: 2px; }
   .guidebody h2 { position: sticky; top: 0; z-index: 1; margin: 0; padding: 18px 6px 8px; background: var(--scene);
-    font: 700 17px var(--display); letter-spacing: .05em; color: var(--alloc); border-bottom: 1px solid var(--edge); margin-bottom: 4px; }
+    font: 700 17px var(--display); letter-spacing: .05em; color: var(--alloc); border-bottom: 1px solid var(--panel-edge); margin-bottom: 4px; }
   .gstep { display: grid; grid-template-columns: 34px 1fr; gap: 0 10px; padding: 8px 10px; border: 1px solid transparent; border-radius: 8px;
     cursor: pointer; text-align: left; background: none; color: var(--ink); font: 15px/1.5 var(--body); width: 100%; }
   .gstep:hover { border-color: var(--edge); background: var(--card); }
@@ -215,12 +338,44 @@
 
   /* Items: the Item set as checklist rows, one per slot (or jewel), the first mods inline and a
      Trade button; a click opens all its mods. Rarity colours follow the game's own item text. */
+  /* Items: the paperdoll on the left (an overview: hover for the item, click for its row), the rows on the right */
+  .itemspane { flex: 1; min-height: 0; display: flex; }
+  .dollnav { flex: none; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 14px 12px; overflow-y: auto;
+    background: #0e0c09; border-right: 1px solid var(--edge); }
+  .doll { --c: 30px; display: grid; grid-template-columns: repeat(8, var(--c)); grid-template-rows: repeat(6, var(--c)); gap: 4px; }
+  .doll, .dflasks, .djewels { padding: 10px; background: var(--panel-bg); border: 1px solid var(--panel-edge); box-shadow: var(--panel-inset); border-radius: 4px; }
+  .dflasks, .djewels { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; max-width: 288px; }
+  .dflasks .dslot { width: 30px; height: 60px; } .djewels .dslot { width: 30px; height: 30px; }
+  .dslot { padding: 0; border: 0; background: none; border-radius: 3px; cursor: pointer; }
+  .dslot.empty { cursor: default; }
+  .dslot .ipic { width: 100%; height: 100%; }
+  .dslot:hover:not(.empty) .ipic, .dslot:focus-visible .ipic { border-color: var(--alloc); }
+  .dslot:focus-visible { outline: 2px solid var(--alloc); outline-offset: 1px; }
+  /* a picture: the item's art in a well tinted by rarity; empty slots dashed */
+  .ipic { position: relative; display: grid; place-items: center; overflow: hidden; border-radius: 3px; border: 1px solid var(--panel-rule);
+    background: radial-gradient(circle at 50% 40%, #1d1912, #080706); color: var(--faint); }
+  .ipic img { max-width: 92%; max-height: 92%; object-fit: contain; }
+  .ipic .flask { width: 50%; height: 100%; max-width: 92%; background-size: 300% 100%; background-position: 0 0; background-repeat: no-repeat; }
+  .ipic > .ic { width: 45%; height: 45%; }
+  .ipic.r-unique { border-color: rgba(207, 122, 60, .6); background: radial-gradient(circle at 50% 40%, #2a1a0d, #080706); }
+  .ipic.r-rare { border-color: rgba(255, 255, 119, .35); }
+  .ipic.r-magic { border-color: rgba(136, 136, 255, .45); }
+  .ipic.empty { border-style: dashed; background: transparent; }
+  .ipic .x { position: absolute; right: 1px; bottom: 0; padding: 0 3px; border-radius: 3px; background: rgba(0, 0, 0, .75); font: 700 10.5px var(--body); font-style: normal; color: var(--alloc); }
   .itemsbody { flex: 1; overflow-y: auto; padding: 18px 20px 32px; }
   .itemsbody > div { max-width: 1000px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
-  .igroup { border: 1px solid var(--edge); border-radius: 12px; overflow: hidden; background: var(--card); }
-  .igroup > h2 { margin: 0; padding: 9px 14px; background: var(--scene2); font: 700 15px var(--display); letter-spacing: .04em; color: var(--alloc); }
-  .irow { border-top: 1px solid var(--edge); }
-  .irow summary { list-style: none; display: grid; grid-template-columns: 116px minmax(0, 240px) minmax(0, 1fr) auto; gap: 14px; align-items: center; padding: 9px 14px; cursor: pointer; }
+  .igroup { border: 1px solid var(--panel-edge); border-radius: 4px; overflow: hidden; background: var(--panel-bg); box-shadow: var(--panel-inset); }
+  .igroup > h2 small { margin-left: 8px; font: 500 12.5px var(--body); letter-spacing: 0; color: var(--dim); }
+  .igroup > h2 { margin: 0; padding: 8px 14px 7px; border-bottom: 1px solid var(--panel-rule); font: 700 15px var(--display); letter-spacing: .05em; color: var(--alloc); }
+  .irow { border-top: 1px solid var(--panel-rule); }
+  .igroup > h2 + .irow { border-top: 0; }
+  .irow summary { list-style: none; display: grid; grid-template-columns: 48px minmax(0, 240px) minmax(0, 1fr) auto; gap: 14px; align-items: center; padding: 8px 14px; cursor: pointer; }
+  .irow summary .ipic { width: 48px; height: 48px; }
+  .irow .it .sn { display: block; font-size: 12px; line-height: 1.3; }
+  /* the row the paperdoll pointed at */
+  .irow.hl summary { animation: rowhl 1.6s cubic-bezier(.16, 1, .3, 1); }
+  @keyframes rowhl { from { background: var(--alloc-bg); box-shadow: inset 0 0 0 1px var(--alloc); } to { background: transparent; box-shadow: inset 0 0 0 1px transparent; } }
+  @media (prefers-reduced-motion: reduce) { .irow.hl summary { animation-duration: .01s; } }
   .irow summary::-webkit-details-marker { display: none; }
   .irow summary:hover, .irow[open] summary { background: var(--scene2); }
   .irow summary:focus-visible { outline: 2px solid var(--alloc); outline-offset: -2px; }
@@ -230,7 +385,7 @@
   .irow .it span { color: var(--dim); font-size: 13px; }
   .irow .gist { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--imod); font-size: 14px; }
   .irow .gist i { font-style: normal; color: var(--plan); }
-  .irow .full { padding: 6px 14px 14px 144px; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 8px 24px; }
+  .irow .full { padding: 6px 14px 14px 76px; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 8px 24px; }
   .irow .full h4 { margin: 0 0 3px; font: 700 11.5px var(--body); letter-spacing: .08em; text-transform: uppercase; color: var(--dim); }
   .imods { list-style: none; margin: 0; padding: 0; }
   .imods li { color: var(--imod); padding: 1px 0; cursor: default; }
@@ -255,17 +410,16 @@
   .trade.any:hover { color: var(--alloc); border-color: var(--alloc); }
   .iempty { padding: 10px 14px; border-top: 1px solid var(--edge); color: var(--dim); }
   .inote { margin: 0; color: var(--dim); font-size: 13px; max-width: 80ch; }
-  @media (max-width: 720px) {
-    .irow summary { grid-template-columns: minmax(0, 1fr) auto; }
-    .irow .sn, .irow .gist { display: none; }
-    .irow .full { padding-left: 14px; }
+  @media (max-width: 1000px) {
+    .irow summary { grid-template-columns: 48px minmax(0, 1fr) auto; }
+    .irow .gist { display: none; }
   }
 
   /* Build and Settings: forms in a readable column */
   .form { flex: 1; overflow-y: auto; padding: 26px 24px 36px; }
   .form > div { max-width: 600px; margin: 0 auto; }
   .form h1 { margin: 0 0 18px; font: 700 21px var(--display); letter-spacing: .04em; color: var(--alloc); }
-  fieldset { background: var(--card); border: 1px solid var(--edge); border-radius: 12px; padding: 16px; margin: 0 0 14px; min-width: 0; }
+  fieldset { background: var(--panel-bg); border: 1px solid var(--panel-edge); box-shadow: var(--panel-inset); border-radius: 4px; padding: 16px; margin: 0 0 14px; min-width: 0; }
   fieldset.off { opacity: .45; pointer-events: none; }
   label { display: block; font-weight: 700; font-size: 14.5px; margin-bottom: 6px; }
   label small { font-weight: 400; font-size: 13px; color: var(--dim); }
@@ -310,27 +464,35 @@
 </style>
 </head>
 <body>
-<nav>
-  <p class="brand">POE Tracker</p>
+<header id="banner">
+  <div id="portrait" aria-hidden="true"></div>
+  <div class="bn-main">
+    <button id="curLoadout" data-i18n-title="nav.followingHint">POE Tracker</button>
+    <div class="who-line"><span id="curWho"></span>
+      <span class="sync" id="sync" hidden><button class="ghost" id="resync" data-i18n-title="nav.resyncHint" data-i18n="nav.resync"></button><span id="synced" role="status"></span></span>
+    </div>
+  </div>
+  <div class="bn-side" id="bnSide" hidden>
+    <div><span data-i18n="header.passivePoints"></span><strong id="bnPts"></strong></div>
+    <div class="bar"><i id="bnBar"></i></div>
+    <div id="bnAscRow"><span data-i18n="header.ascPoints"></span><strong id="bnAsc"></strong></div>
+  </div>
+</header>
+<nav class="tabs">
   <button class="go" data-go="tree" data-i18n="section.tree"></button>
   <button class="go" data-go="gems" data-i18n="section.gems"></button>
   <button class="go" data-go="items" data-i18n="section.items"></button>
   <button class="go" data-go="guide" data-i18n="section.guide"></button>
-  <button class="go" data-go="build"><span data-i18n="section.build"></span> <i class="dot" id="draftDot" hidden data-i18n-title="nav.notSaved"></i></button>
-  <button class="go" data-go="settings" data-i18n="section.settings"></button>
-  <footer>
-    <button class="cur-lo" id="curLoadout" hidden data-i18n-title="nav.followingHint"><small data-i18n="nav.following"></small><b id="curName"></b><span id="curWho"></span></button>
-    <div class="sync" id="sync" hidden>
-      <button class="ghost" id="resync" data-i18n-title="nav.resyncHint" data-i18n="nav.resync"></button>
-      <span id="synced" role="status"></span>
-    </div>
-    <div class="upd" id="updBox" hidden>
-      <small id="updHead" data-i18n="nav.newVersion"></small>
-      <span id="updText"></span>
-      <button id="update"></button>
-      <span class="upd-err" id="updErr"></span>
-    </div>
-    <span id="version"></span></footer>
+  <span class="sb-fill"></span>
+  <div class="upd" id="updBox" hidden>
+    <small id="updHead" data-i18n="nav.newVersion"></small>
+    <span id="updText"></span>
+    <button id="update"></button>
+    <span class="upd-err" id="updErr"></span>
+  </div>
+  <button class="go util" data-go="build"><svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 2.5a3.5 3.5 0 0 0-3.3 4.6L2.5 11.3v2.2h2.2l4.2-4.2A3.5 3.5 0 1 0 10 2.5z"/></svg><span data-i18n="section.build"></span><i class="dot" id="draftDot" hidden data-i18n-title="nav.notSaved"></i></button>
+  <button class="go util" data-go="settings"><svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="2.2"/><path d="M8 1.8v2M8 12.2v2M1.8 8h2M12.2 8h2M3.6 3.6l1.4 1.4M11 11l1.4 1.4M3.6 12.4 5 11M11 5l1.4-1.4"/></svg><span data-i18n="section.settings"></span></button>
+  <span id="version"></span>
 </nav>
 
 <div id="content">
@@ -424,6 +586,7 @@
 <script src="treeart.js"></script>
 <script src="keys.js"></script>
 <script src="gem-icons.js"></script>
+<script src="item-icons.js"></script>
 <script src="icons.js"></script>
 <script src="guide-parts.js"></script>
 <script type="module">
@@ -471,6 +634,9 @@
     document.querySelectorAll('nav button.go').forEach(b => b.dataset.go === name ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'))
     document.title = `POE Tracker · ${t(`section.${name}`)}`
     remember('section', name)
+    fitChips($(name))
+    // the bundled fonts change the chips' widths once they've loaded
+    document.fonts?.ready.then(() => { if (current === name) fitChips($(name)) })
     if (name === 'tree') drawTree()
     if (name === 'gems') { loadGems(); invoke('refresh_gems') }
     if (name === 'items') { loadItems(); invoke('refresh_items') }
@@ -506,6 +672,97 @@
     if (fix === 'log') { show('settings'); $('chooseLog').click() }
   }
 
+  // ---- the build banner: the followed Loadout, its Character, how far along ----
+  // GGG's class order (a spec's class_id), for the class start art when an Ascendancy has no portrait
+  const CLASSES = ['Scion', 'Marauder', 'Ranger', 'Witch', 'Duelist', 'Templar', 'Shadow']
+  // the tree data names Ranger's Ascendancy by its id; the game and PoB call it Warden
+  const ascName = n => n === 'Raider' ? 'Warden' : n
+  function renderBanner() {
+    const cur = loadoutList[activeLoadout()]
+    const v = data?.view
+    const asc = ascName(v?.asc?.name), cls = data ? CLASSES[data.class_id] : null
+    $('curLoadout').textContent = cur?.name || 'POE Tracker'
+    const who = []
+    const character = data?.character || cur?.character
+    if (character) who.push(`<b>${esc(character)}</b>`)
+    if (data) {
+      const lvl = data.level ? t('header.level', { level: `<b class="num">${data.level}</b>` }) : ''
+      const what = esc(asc || cls || '')
+      if (lvl || what) who.push([lvl, what].filter(Boolean).join(' '))
+    }
+    if (!hasBuild) who.push(t('nav.chooseBuildFirst'))
+    $('curWho').innerHTML = who.join('<span class="sep" aria-hidden="true">·</span>')
+    $('bnSide').hidden = !v || !v.total
+    if (v && v.total) {
+      $('bnPts').textContent = `${v.done} / ${v.total}`
+      $('bnBar').style.width = `${100 * v.done / v.total}%`
+      $('bnAscRow').hidden = !v.asc
+      if (v.asc) $('bnAsc').textContent = `${v.asc.done} / ${v.asc.total}`
+    }
+    portrait(asc, cls)
+  }
+  // The Ascendancy's round plate from the tree's sprite sheet (tree-art.json's portraits), else the
+  // class's start art, else its initial: loaded from GGG's image server, never bundled (PRODUCT.md)
+  let portraitKey = null
+  async function portrait(asc, cls) {
+    const key = `${asc}|${cls}`
+    if (key === portraitKey) return
+    portraitKey = key
+    const el = $('portrait')
+    el.classList.remove('art'); el.style.backgroundImage = ''; el.style.backgroundSize = ''; el.style.backgroundPosition = ''
+    el.textContent = (asc || cls || 'P').charAt(0)
+    const art = await TreeArt.layout()
+    if (!art || portraitKey !== key) return
+    let rect = asc && art.portraits?.rects[asc], url = rect && art.portraits.sheets[rect[0]]
+    if (!rect && cls) {
+      const i = art.named?.[`center${cls.toLowerCase()}`]
+      if (i >= 0) { rect = art.rects[i]; url = art.sheets[rect[0]] }
+    }
+    if (!rect || !url) return
+    const img = new Image()
+    img.onload = () => {
+      if (portraitKey !== key) return
+      // the centred square of the sprite, scaled to fill the circle at whatever size it is
+      const [, x, y, w, h] = rect, side = Math.min(w, h), sx = x + (w - side) / 2, sy = y + (h - side) / 2
+      const W = img.naturalWidth, H = img.naturalHeight
+      el.style.backgroundImage = `url("${url.replace(/"/g, '%22')}")`
+      el.style.backgroundSize = `${100 * W / side}% ${100 * H / side}%`
+      el.style.backgroundPosition = `${W > side ? 100 * sx / (W - side) : 0}% ${H > side ? 100 * sy / (H - side) : 0}%`
+      el.classList.add('art')
+    }
+    img.src = url
+  }
+
+  // The Tree spec chips heading Tree, Gems and Items: a click makes that spec the current one
+  function specBar(extra = '') {
+    if (!data?.specs?.length) return extra ? `<div class="treebar specbar"><span class="sb-fill"></span><div class="extra">${extra}</div></div>` : ''
+    const chips = data.specs.map((s, i) => `<button class="chip" data-spec="${i}" aria-pressed="${i === data.spec}"><b>${esc(s.title)}</b><small>${t('build.specPoints', { count: s.points })}${s.ascendancy ? ` · ${esc(ascName(s.ascendancy))} ${s.asc_points}` : ''}</small></button>`).join('')
+    return `<div class="treebar specbar"><span class="sb-label">${t('build.spec')}</span><div class="chips" role="group" aria-label="${t('build.spec')}">${chips}</div><span class="sb-fill"></span>${extra ? `<div class="extra">${extra}</div>` : ''}</div>`
+  }
+  // after a section draws its bar: the current chip in view, the edges faded where more chips hide
+  function fitChips(root) {
+    const row = root.querySelector('.chips')
+    if (!row) return
+    const on = row.querySelector('.chip[aria-pressed="true"]')
+    // the row is the chips' offset parent: positions within it don't move as it scrolls; clear of the faded edges
+    if (on && (on.offsetLeft < row.scrollLeft + 40 || on.offsetLeft + on.offsetWidth > row.scrollLeft + row.clientWidth - 40))
+      row.scrollLeft = on.offsetLeft - 44
+    const edges = () => {
+      row.classList.toggle('more-l', row.scrollLeft > 2)
+      row.classList.toggle('more-r', row.scrollLeft + row.clientWidth < row.scrollWidth - 2)
+    }
+    edges()
+    row.onscroll = edges
+    // a mouse wheel scrolls the row sideways
+    row.onwheel = e => { if (row.scrollWidth > row.clientWidth && Math.abs(e.deltaY) > Math.abs(e.deltaX)) { e.preventDefault(); row.scrollLeft += e.deltaY } }
+  }
+  document.addEventListener('click', e => {
+    const c = e.target.closest('.chip[data-spec]')
+    if (!c || c.getAttribute('aria-pressed') === 'true') return
+    cam.zoom = 1; cam.center = null
+    invoke('set_spec', { spec: Number(c.dataset.spec) })
+  })
+
   // ---- Tree ----
   const cam = MiniTree.camera(1)
   function drawTree() {
@@ -513,7 +770,6 @@
     if (!stage || !data || current !== 'tree') return
     const w = Math.max(1, stage.clientWidth), h = Math.max(1, stage.clientHeight)
     stage.querySelector('svg.minitree')?.remove()
-    stage.querySelector('.asc')?.remove()
     // GGG's tree art underneath once its sheets have loaded from their server; the plain Mini-tree until then
     const art = TreeArt.ready()
     stage.insertAdjacentHTML('afterbegin', MiniTree.draw(data.view, w, h / w, cam, { art }))
@@ -523,8 +779,6 @@
       stage.prepend(canvas) // first, so the SVG's marks sit on top of it
       TreeArt.draw(canvas, cam.frame, new Map(data.view.nodes.map(n => [n.id, n.s])))
     }
-    const a = data.view.asc
-    if (a) stage.insertAdjacentHTML('beforeend', MiniTree.inset(a, Math.round(Math.min(280, Math.max(160, w * .3))), { names: true, pending: data.view.pending }))
   }
 
   function renderTree() {
@@ -534,38 +788,50 @@
       return
     }
     const v = data.view
-    const top = `<div class="treebar">
-      ${data.character ? `<span class="who">${esc(data.character)}</span>` : ''}
-      <select id="treeSpec" aria-label="${t('build.spec')}">${data.specs.map((s, i) => `<option value="${i}"${i === data.spec ? ' selected' : ''}>${esc(specLabel(s))}</option>`).join('')}</select>
-      <div class="progress"><div class="bar"><i style="width:${v.total ? 100 * v.done / v.total : 0}%"></i></div><span>${v.done} / ${v.total}</span></div></div>`
+    const top = specBar()
     if (v.error) {
-      el.innerHTML = `${top}<p class="empty">${t('tree.cantDraw', { spec: esc(v.spec), why: esc(v.error) })}</p>`
+      el.innerHTML = `${top}<p class="empty">${t('tree.cantDraw', { spec: esc(v.spec), why: esc(v.error) })}</p>`; fitChips(el)
     } else if (!v.total) {
-      el.innerHTML = `${top}<p class="empty">${t('tree.noPoints', { spec: esc(v.spec) })}</p>`
+      el.innerHTML = `${top}<p class="empty">${t('tree.noPoints', { spec: esc(v.spec) })}</p>`; fitChips(el)
     } else {
       let n = 0
       const items = data.points.map(p => {
         const kind = p.taken ? 'taken' : (++n <= v.next.length ? 'next' : 'later')
         return `<li class="${kind}" data-id="${p.id}"><b>${p.taken ? Icons.icon('check') : n}</b><span>${esc(p.name)}</span></li>`
       }).join('')
+      // Next points large: number, name, the node's first stat
+      const byId = new Map(v.nodes.map(x => [x.id, x]))
+      const nexts = data.points.filter(p => !p.taken).slice(0, v.next.length)
+      const nextCards = nexts.map((p, i) => {
+        const stat = byId.get(p.id)?.d?.[0]
+        return `<li data-id="${p.id}"><b>${i + 1}</b><span>${esc(p.name)}${stat ? `<small>${esc(stat)}</small>` : ''}</span></li>`
+      }).join('')
       // the Refunds as drawn on the tree (the Ascendancy's too), so clicking one finds it like any point
       const refunded = [...v.nodes, ...(v.asc?.nodes ?? [])].filter(x => x.s === 'refund').sort((a, b) => a.n.localeCompare(b.n))
       const refunds = refunded.length
-        ? `<h2>${t('tree.refunds', { count: refunded.length })}</h2><ol>${refunded.map(r => `<li class="refund" data-id="${r.id}"><b>✕</b><span>${esc(r.n)}</span></li>`).join('')}</ol>`
+        ? `<section class="tcard"><h3>${t('tree.refunds', { count: refunded.length })}</h3><ol>${refunded.map(r => `<li class="refund" data-id="${r.id}"><b>✕</b><span>${esc(r.n)}</span></li>`).join('')}</ol></section>`
         : ''
-      // the Ascendancy's points, numbered on their own
+      // the Ascendancy: its own small tree (a card in the column, not over the tree) and its points, numbered apart
       const a = v.asc
       let m = 0
       const ascItems = a ? data.asc_points.map(p => `<li class="${p.taken ? 'taken' : 'next'}" data-id="${p.id}"><b>${p.taken ? Icons.icon('check') : ++m}</b><span>${esc(p.name)}</span></li>`).join('') : ''
-      const ascList = a ? `<h2>${t('tree.progress', { name: esc(a.name), done: a.done, left: a.total - a.done })}</h2><ol>${ascItems}</ol>` : ''
+      const ascCard = a ? `<section class="tcard ascard">${MiniTree.inset({ ...a, name: ascName(a.name) }, innerWidth <= 1000 ? 234 : 294, { names: true, pending: v.pending, fixed: true })}<ol>${ascItems}</ol></section>` : ''
       const notices = (v.pending_note ? `<p class="note pending">${MiniTree.swatch('pending')}<span>${t('corner.pendingRefund', { nodes: esc(v.pending_note) })}</span></p>` : '')
         + v.notices.map(x => `<p class="note">${esc(x)}</p>`).join('')
-      // a tick redraws everything: keep the list where the player scrolled it
+      const zoom = `<div class="zoombtns">
+          <button class="ghost" data-zoom="in" aria-label="${t('tree.zoomIn')}" title="${t('tree.zoomIn')}">${Icons.icon('plus')}</button>
+          <button class="ghost" data-zoom="out" aria-label="${t('tree.zoomOut')}" title="${t('tree.zoomOut')}">${Icons.icon('minus')}</button>
+          <button class="ghost" data-zoom="fit" aria-label="${t('tree.zoomFit')}" title="${t('tree.zoomFit')}"><svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10"/></svg></button></div>`
+      // a tick redraws everything: keep the column where the player scrolled it
       const scrolled = el.querySelector('aside')?.scrollTop ?? 0
       el.innerHTML = `${top}<div class="treebody">
-        <div id="stage"><span id="hint">${t('tree.hint')}</span></div>
-        <aside>${notices}${refunds}<h2>${t('tree.progress', { name: t('tree.points'), done: v.done, left: v.total - v.done })}</h2><ol>${items}</ol>${ascList}</aside></div>`
+        <div id="stage"><span id="hint">${t('tree.hint')}</span>${zoom}</div>
+        <aside class="tcol">${notices}
+          ${nextCards ? `<section class="tcard"><h3>${t('tree.next')}<small>${t('tree.toGo', { count: v.total - v.done })}</small></h3><ol class="nextcards">${nextCards}</ol></section>` : ''}
+          ${refunds}${ascCard}
+          <section class="tcard"><h3>${t('tree.everyPoint')}<small class="num">${v.done} / ${v.total}</small></h3><ol>${items}</ol></section></aside></div>`
       el.querySelector('aside').scrollTop = scrolled
+      fitChips(el)
       drawTree()
       MiniTree.attach($('stage'), cam, drawTree)
       el.querySelector('aside').onclick = e => {
@@ -575,11 +841,17 @@
         cam.zoom = Math.max(cam.zoom, 3); cam.center = [node.x, node.y]
         drawTree()
       }
+      el.querySelector('.zoombtns').onclick = e => {
+        const z = e.target.closest('[data-zoom]')?.dataset.zoom
+        if (!z) return
+        if (z === 'fit') { cam.zoom = 1; cam.center = null } else cam.zoom *= z === 'in' ? 1.5 : 1 / 1.5
+        drawTree()
+      }
+      el.querySelector('aside').addEventListener('mousemove', tip)
+      el.querySelector('aside').addEventListener('mouseleave', () => { $('tip').style.display = 'none' })
       $('stage').addEventListener('mousemove', tip)
       $('stage').addEventListener('mouseleave', () => { $('tip').style.display = 'none' })
     }
-    // the everyday switch: a spec picked here is the current one straight away
-    $('treeSpec').onchange = () => { cam.zoom = 1; cam.center = null; invoke('set_spec', { spec: Number($('treeSpec').value) }) }
   }
   $('tree').addEventListener('click', e => { const go = e.target.closest('[data-go]'); if (go) show(go.dataset.go) })
 
@@ -590,7 +862,7 @@
     const node = el && (data.view.nodes.find(x => x.id === id) || data.view.asc?.nodes.find(x => x.id === id))
     const box = $('tip')
     if (!node) { box.style.display = 'none'; return }
-    box.innerHTML = `<strong>${esc(node.n.split(' → ')[0])}</strong>${node.d.map(s => `<div>${esc(s)}</div>`).join('')}`
+    box.innerHTML = `<div class="th ${node.s === 'refund' ? 'refund' : 'passive'}">${esc(node.n.split(' → ')[0])}</div><div class="tb">${node.d.map(s => `<div class="m">${esc(s)}</div>`).join('')}</div>`
     box.style.display = 'block'
     const x = Math.min(e.clientX + 14, innerWidth - box.offsetWidth - 8), y = Math.min(e.clientY + 14, innerHeight - box.offsetHeight - 8)
     box.style.left = `${x}px`; box.style.top = `${y}px`
@@ -654,6 +926,43 @@
     if (el && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); copyGem(el) }
   })
   const loadGems = () => invoke('gems_view').then(v => { gems = v; renderGems() })
+  // a gem's socket colour (RePoE, by name): r strength, g dexterity, b intelligence, w white
+  const gemColour = n => window.GemColours?.[gemKey(n)] || 'w'
+  // Sockets laid out as the game draws them on an item: two columns, snaking left→right, then down,
+  // then right→left. `linked` joins each socket to the one before with a gold link, broken and dashed
+  // for an unlinked gem; the gems to remove aren't linked to anything.
+  let gemTips = []
+  function frame(list, linked) {
+    const step = 50, size = 38, pad = 8
+    const pos = list.map((_, i) => { const r = Math.floor(i / 2); return { r, c: r % 2 ? 1 - i % 2 : i % 2 } })
+    const cols = list.length > 1 ? 2 : 1, rows = Math.ceil(list.length / 2)
+    let links = ''
+    if (linked) for (let i = 1; i < list.length; i++) {
+      const a = pos[i - 1], b = pos[i], broken = list[i].state === 'unlinked' ? ' broken' : ''
+      links += a.r === b.r
+        ? `<i class="link h${broken}" style="left:${pad + size - 5}px;top:${pad + a.r * step + size / 2 - 4}px;width:${step - size + 10}px"></i>`
+        : `<i class="link v${broken}" style="left:${pad + b.c * step + size / 2 - 4}px;top:${pad + a.r * step + size - 5}px;height:${step - size + 10}px"></i>`
+    }
+    const cells = list.map((x, i) => {
+      const k = gemTips.push(x.tip) - 1
+      return `<span class="sock ${gemColour(x.name)} ${x.state}${x.main ? ' main' : ''}" data-gtip="${k}" style="left:${pad + pos[i].c * step}px;top:${pad + pos[i].r * step}px">${gemIcon(x.name, x.icon)}</span>`
+    }).join('')
+    return `<div class="sframe" style="width:${pad * 2 + (cols - 1) * step + size}px;height:${pad * 2 + (rows - 1) * step + size}px">${links}${cells}</div>`
+  }
+  // the game-style tooltip over a socket
+  $('gems').addEventListener('mousemove', e => {
+    const el = e.target.closest('[data-gtip]'), box = $('tip')
+    const g = el && gemTips[Number(el.dataset.gtip)]
+    if (!g) { box.style.display = 'none'; return }
+    const kind = g.st === 'remove' ? t('gems.removeHint') : t(g.support ? 'gems.support' : 'gems.skill')
+    box.innerHTML = `<div class="th gem">${esc(g.name)}</div><div class="tb"><div class="d">${esc(kind)}${g.have ? ` · ${esc(g.have)}` : ''}</div>`
+      + `${g.want ? `<div class="sep">${t('section.build')} <b>${g.want}</b>${g.mine != null ? ` · ${t('gems.yours')} <b>${g.mine}</b>` : ''}</div>` : g.mine ? `<div class="sep">${esc(g.slot || '')} · <b>${g.mine}</b></div>` : ''}`
+      + `${g.st ? `<div class="sep">${mark(g.st)}</div>` : ''}</div>`
+    box.style.display = 'block'
+    const x = Math.min(e.clientX + 14, innerWidth - box.offsetWidth - 8), y = Math.min(e.clientY + 14, innerHeight - box.offsetHeight - 8)
+    box.style.left = `${x}px`; box.style.top = `${y}px`
+  })
+  $('gems').addEventListener('mouseleave', () => { $('tip').style.display = 'none' })
 
   function renderGems() {
     const el = $('gems')
@@ -668,10 +977,8 @@
     const follow = v.chosen === 'picked' ? `<button class="ghost" id="followSpec" style="padding:6px 12px;font-size:13px">${t('common.followSpec')}</button>` : ''
     const asof = v.busy ? t('gems.importingGems') : v.as_of ? t('gems.gemsAsOf', { when: ago(v.as_of) }) : ''
     const old = v.as_of && Date.now() / 1000 - v.as_of > 600
-    const top = `<div class="treebar gemsbar">
-      ${v.character ? `<span class="who">${esc(v.character)}</span>` : ''}
-      ${v.skill_sets.length ? `<select id="skillSet" aria-label="${t('gems.skillSet')}">${options}</select><span class="who how">${esc(how)}</span>` : ''}
-      ${follow}<span style="flex:1"></span><span class="asof${old ? ' old' : ''}" title="${t('gems.source')}">${asof}</span></div>`
+    const top = specBar(`<span class="gemsbar" style="display:contents">${v.skill_sets.length ? `<select id="skillSet" aria-label="${t('gems.skillSet')}">${options}</select><span class="who how">${esc(how)}</span>` : ''}
+      ${follow}<span class="asof${old ? ' old' : ''}" title="${t('gems.source')}">${asof}</span></span>`)
     const c = v.comparison
     const groups = c ? c.groups : v.groups
     const parts = []
@@ -682,24 +989,39 @@
         ? `<p class="gnote ok">${mark('had')} ${t('gems.allMatchSet')}</p>`
         : `<div class="tally">${mark('missing')}<b>${n.missing}</b>${mark('unlinked')}<b>${n.unlinked}</b>${mark('remove')}<b>${n.remove}</b></div>`)
     }
+    // each socket group a card: its sockets as the game lays them out on an item, the gem list beside them
+    gemTips = []
+    let cards = []
+    const flush = () => { if (cards.length) parts.push(`<div class="ggrid">${cards.join('')}</div>`); cards = [] }
     for (const g of groups) {
-      if (g.heading) { parts.push(`<p class="ghead">${esc(g.title)}</p>`); continue }
-      const rows = g.gems.map(r => {
-        const st = r.status === 'optional' ? 'optional' : r.status
-        const name = gemIcon(r.have_name || r.name, r.have_icon) + `<span>${copyName(r.name)}${r.have_name ? ` <small>(${esc(r.have_name)})</small>` : ''}</span>`
-        const shown = c ? mark(st) + (st === 'optional' && r.socketed ? ` <small class="hint" style="margin:0">${t('gems.socketed')}</small>` : '') : (r.status === 'optional' ? mark('optional') : '')
-        return `<div class="grow${r.support ? ' support' : ''}${st === 'optional' ? ' optional' : ''}${c && st === 'missing' ? ' missing' : ''}"><span>${shown}</span><span class="gname">${name}</span>
-          <span class="lv">${lq(r.want_level, r.want_quality)}</span><span class="lv">${c ? lq(r.have_level, r.have_quality) : ''}</span></div>`
+      if (g.heading) { flush(); parts.push(`<p class="ghead">${esc(g.title)}</p>`); continue }
+      const main = g.gems.findIndex(r => !r.support)
+      const gems = g.gems.map((r, i) => ({
+        name: r.have_name || r.name, icon: r.have_icon, main: i === main,
+        state: c ? (r.status === 'optional' ? 'optional' : r.status) : (r.status === 'optional' ? 'optional' : 'plain'),
+        tip: { name: r.name, have: r.have_name, support: r.support, st: c ? r.status : null, want: lq(r.want_level, r.want_quality), mine: c ? lq(r.have_level, r.have_quality) : null },
+      }))
+      const rows = g.gems.map((r, i) => {
+        const st = gems[i].state
+        const levels = `${t('section.build')} ${lq(r.want_level, r.want_quality)}${c ? ` · ${t('gems.yours')} ${lq(r.have_level, r.have_quality)}` : ''}`
+        const shown = st === 'plain' ? '' : st === 'had' ? `<span class="mark had" title="${t('gemState.had')}">${Icons.icon('check')}<span class="sr">${t('gemState.had')}</span></span>`
+          : mark(st) + (st === 'optional' && r.socketed ? ` <small class="hint" style="margin:0">${t('gems.socketed')}</small>` : '')
+        return `<li class="gl ${st}${i === main ? ' main' : ''}${r.support ? ' sup' : ''}"><span class="nm">${copyName(r.name)}${r.have_name ? ` <small>(${esc(r.have_name)})</small>` : ''}</span>
+          <span class="lvs num" title="${esc(levels)}">${c && r.have_level != null ? `${r.have_level}<i>/</i>` : ''}${r.want_level ?? '—'}</span><span class="st">${shown}</span></li>`
       }).join('')
-      parts.push(`<div class="gcard"><h3><span>${esc(g.title)}</span><small>${esc(g.slot)}</small></h3>
-        <div class="grow"><span></span><span></span><span class="lv head">${t('section.build')}</span><span class="lv head">${c ? t('gems.yours') : ''}</span></div>${rows}</div>`)
+      const slot = g.slot ? `${esc(g.slot)} · ` : ''
+      cards.push(`<section class="gcard sgroup"><h3><span>${esc(g.title)}</span><small>${slot}${t('gems.links', { count: g.gems.length })}</small></h3>
+        <div class="sgbody">${frame(gems, true)}<ol class="glist">${rows}</ol></div></section>`)
     }
     if (c && c.remove.length) {
-      parts.push(`<div class="gcard remove"><h3><span>${t('gemState.remove')}</span><small>${t('gems.removeHint')}</small></h3>${c.remove.map(x =>
-        `<div class="grow"><span>${mark('remove')}</span><span class="gname">${gemIcon(x.name, x.icon)}<span>${copyName(x.name)} <small>· ${esc(x.slot)}</small></span></span><span class="lv"></span><span class="lv">${lq(x.level, x.quality)}</span></div>`).join('')}</div>`)
+      const gems = c.remove.map(x => ({ name: x.name, icon: x.icon, state: 'remove', tip: { name: x.name, st: 'remove', mine: lq(x.level, x.quality), slot: x.slot } }))
+      cards.push(`<section class="gcard sgroup remove"><h3><span>${t('gemState.remove')}</span><small>${t('gems.removeHint')}</small></h3>
+        <div class="sgbody">${frame(gems, false)}<ol class="glist">${c.remove.map(x => `<li class="gl remove"><span class="nm">${copyName(x.name)} <small>· ${esc(x.slot)}</small></span><span class="lvs num">${x.level ?? '—'}</span><span class="st">${mark('remove')}</span></li>`).join('')}</ol></div></section>`)
     }
+    flush()
     const scrolled = el.querySelector('.gemsbody')?.scrollTop ?? 0
     el.innerHTML = `${top}<div class="gemsbody"><div>${parts.join('')}</div></div>`
+    fitChips(el)
     el.querySelector('.gemsbody').scrollTop = scrolled
     if ($('skillSet')) $('skillSet').onchange = () => invoke('set_skill_set', { skillSet: Number($('skillSet').value) })
     if ($('followSpec')) $('followSpec').onclick = () => invoke('set_skill_set', { skillSet: null })
@@ -720,6 +1042,64 @@
     const off = m.searched === false ? ` <small>· ${t('items.notSearched')}</small>` : ''
     return `<li class="${m.kind ? 'k-' + m.kind : ''}${m.searched === false ? ' off' : ''}">${esc(m.text)}${tag}${off}</li>`
   }).join('')}</ul>`
+  // An item's picture on GGG's image server, from the bundled table (item-icons.js): the unique's art,
+  // else its base's (as named, without PoB's " (…)" suffix, or the longest base name inside a magic
+  // item's name); a drawn slot glyph when none is known or it fails to load. Never bundled (PRODUCT.md).
+  const bases = () => window.ItemIcons?.bases || {}
+  let baseNames = null
+  function itemArt(r) {
+    const I = window.ItemIcons
+    if (!I) return ''
+    if (r.rarity === 'unique') {
+      const u = I.uniques[r.title.replace(/^Foulborn /, '').toLowerCase()]
+      if (u) return u
+    }
+    const base = (r.base || (r.rarity === 'rare' || r.rarity === 'unique' ? r.subtitle : '')).toLowerCase()
+    if (base && bases()[base]) return bases()[base]
+    const bare = base.replace(/ \(.*\)$/, '')
+    if (bare && bases()[bare]) return bases()[bare]
+    baseNames ??= Object.keys(bases()).sort((a, b) => b.length - a.length)
+    const name = r.title.toLowerCase(), hit = baseNames.find(b => name.includes(b))
+    return hit ? bases()[hit] : ''
+  }
+  const SLOT_GLYPH = '<svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><rect x="3" y="3" width="10" height="10" rx="1.5"/><path d="M6 8h4M8 6v4"/></svg>'
+  window.itemArtFailed = el => { el.parentElement.classList.add('none'); el.outerHTML = SLOT_GLYPH }
+  function itemPic(r) {
+    if (!r) return `<span class="ipic empty">${SLOT_GLYPH}</span>`
+    const art = itemArt(r), url = art ? `https://web.poecdn.com/image/${art}.png` : ''
+    // a flask's picture is three frames side by side: show the first
+    const inner = !url ? SLOT_GLYPH : r.slot.startsWith('Flask')
+      ? `<span class="flask" style="background-image:url('${esc(url)}')"></span>`
+      : `<img src="${esc(url)}" alt="" loading="lazy" onerror="itemArtFailed(this)">`
+    return `<span class="ipic r-${r.rarity}${url ? '' : ' none'}">${inner}${r.copies > 1 ? `<i class="x">×${r.copies}</i>` : ''}</span>`
+  }
+  // the paperdoll: gear where the game's inventory puts it (8 × 6 cells), then the flask and jewel rows
+  const DOLL = { 'Weapon 1': '1 / 1 / 5 / 3', 'Weapon 2': '1 / 7 / 5 / 9', 'Helmet': '1 / 4 / 3 / 6', 'Amulet': '2 / 6 / 3 / 7', 'Ring 1': '3 / 3 / 4 / 4',
+    'Body Armour': '3 / 4 / 6 / 6', 'Ring 2': '3 / 6 / 4 / 7', 'Ring 3': '4 / 3 / 5 / 4', 'Gloves': '5 / 1 / 7 / 3', 'Belt': '6 / 4 / 7 / 6', 'Boots': '5 / 7 / 7 / 9',
+    'Graft 1': '5 / 3 / 6 / 4', 'Graft 2': '4 / 6 / 5 / 7' }
+  const OPTIONAL_SLOTS = new Set(['Ring 3', 'Graft 1', 'Graft 2'])
+  let itemRows = []
+  function paperdoll(g) {
+    const slot = (r, area) => {
+      const k = r ? itemRows.indexOf(r) : -1
+      return `<button class="dslot${r ? '' : ' empty'}" ${r ? `data-ik="${k}" aria-label="${esc(r.slot)}: ${esc(r.title)}"` : 'disabled tabindex="-1"'} style="grid-area:${area}">${itemPic(r)}</button>`
+    }
+    const gear = Object.entries(DOLL).filter(([name]) => !OPTIONAL_SLOTS.has(name) || g.gear.some(r => r.slot === name))
+      .map(([name, area]) => slot(g.gear.find(r => r.slot === name), area)).join('')
+    const flasks = [1, 2, 3, 4, 5].map(i => slot(g.flasks.find(r => r.slot === `Flask ${i}`))).join('')
+    const jewels = g.jewels.map(r => slot(r)).join('')
+    return `<div class="doll">${gear}</div><div class="dflasks">${flasks}</div>${jewels ? `<div class="djewels">${jewels}</div>` : ''}`
+  }
+  // the game-style item tooltip over a paperdoll slot
+  function itemTip(r) {
+    const two = r.rarity === 'rare' || r.rarity === 'unique'
+    const line = m => `<div class="${m.searched === false ? 'd' : m.kind === 'crafted' || m.kind === 'enchant' ? 'c' : m.kind === 'fractured' ? 'f' : 'm'}">${esc(m.text)}</div>`
+    return `<div class="th ${r.rarity}">${esc(r.title)}${two && r.subtitle !== 'Rare' ? `<br>${esc(r.subtitle)}` : ''}</div><div class="tb"><div class="d">${esc(r.slot)}${r.copies > 1 ? ` · ×${r.copies}` : ''}</div>`
+      + (r.implicits.length ? `<div class="sep">${r.implicits.map(line).join('')}</div>` : '')
+      + `<div class="sep">${r.mods.length ? r.mods.map(line).join('') : `<span class="d">${t('items.byName')}</span>`}</div>`
+      + (r.influences.length ? `<div class="sep d">${r.influences.map(x => esc(t('items.influence', { name: x }))).join(' · ')}</div>` : '') + '</div>'
+  }
+
   function irow(r) {
     const shown = r.mods.filter(m => m.searched !== false)
     const gist = r.rarity === 'unique'
@@ -730,9 +1110,9 @@
     if (r.implicits.length) cols.push(`<div><h4>${t('items.implicit')}</h4>${imods(r.implicits)}</div>`)
     cols.push(`<div><h4>${t(r.rarity === 'unique' ? (r.mods.length ? 'items.pickedMods' : 'items.unique') : 'items.mods')}</h4>${r.mods.length ? imods(r.mods) : `<p class="inote">${t('items.nothingToChoose')}</p>`}${extra.map(([f, c]) => `<div class="iflag ${c}">${esc(f)}</div>`).join('')}</div>`)
     if (r.notes.length) cols.push(`<div><h4>${t('items.notes')}</h4><div class="inotes">${r.notes.map(n => `<p>${esc(n)}</p>`).join('')}</div></div>`)
-    return `<details class="irow"><summary>
-      <span class="sn">${esc(r.slot)}${r.copies > 1 ? `<span class="copies">×${r.copies}</span>` : ''}</span>
-      <span class="it"><b class="r-${r.rarity}">${esc(r.title)}${r.notes.length ? `<span class="hasnotes" title="${t('items.hasNotesHint')}">${t('items.hasNotes')}</span>` : ''}</b><span>${esc(r.subtitle)}${r.flags.length ? ' · ' + esc(r.flags.join(', ')) : ''}</span></span>
+    return `<details class="irow" data-row="${itemRows.indexOf(r)}"><summary>
+      ${itemPic(r)}
+      <span class="it"><small class="sn">${esc(r.slot)}${r.copies > 1 ? `<span class="copies">×${r.copies}</span>` : ''}</small><b class="r-${r.rarity}">${esc(r.title)}${r.notes.length ? `<span class="hasnotes" title="${t('items.hasNotesHint')}">${t('items.hasNotes')}</span>` : ''}</b><span>${esc(r.subtitle)}${r.flags.length ? ' · ' + esc(r.flags.join(', ')) : ''}</span></span>
       <span class="gist">${gist}</span>
       <span class="trades">
         <button class="ghost trade" data-trade="${esc(r.trade)}" title="${t(r.rarity === 'unique' ? 'items.tradeUnique' : 'items.tradeBase')}">${t('items.trade')} ↗</button>
@@ -751,11 +1131,11 @@
     const how = t(v.chosen === 'active' ? 'items.howActive' : `gems.how.${v.chosen}`, { spec: v.spec })
     const options = v.item_sets.map((x, i) => `<option value="${i}"${i === v.item_set ? ' selected' : ''}>${esc(x)}</option>`).join('')
     const follow = v.chosen === 'picked' ? `<button class="ghost" id="followSpecItems" style="padding:6px 12px;font-size:13px">${t('common.followSpec')}</button>` : ''
-    const top = `<div class="treebar">
-      ${v.item_sets.length ? `<select id="itemSet" aria-label="${t('items.itemSet')}">${options}</select><span class="who how">${esc(how)}</span>` : ''}
-      ${follow}<span style="flex:1"></span><span class="who how" title="${t('items.leagueHint')}">${v.league ? t('items.tradeIn', { league: esc(v.league) }) : ''}</span></div>`
+    const top = specBar(`<span class="who how" title="${t('items.leagueHint')}">${v.league ? t('items.tradeIn', { league: esc(v.league) }) : ''}</span>
+      ${v.item_sets.length ? `<select id="itemSet" aria-label="${t('items.itemSet')}">${options}</select><span class="who how">${esc(how)}</span>` : ''}${follow}`)
     const g = v.groups
-    const group = (title, rows, none) => `<div class="igroup"><h2>${title}</h2>${rows.length ? rows.map(irow).join('') : `<div class="iempty">${none}</div>`}</div>`
+    itemRows = [...g.gear, ...g.flasks, ...g.jewels]
+    const group = (title, rows, none) => `<div class="igroup"><h2>${title}<small>${rows.length || ''}</small></h2>${rows.length ? rows.map(irow).join('') : `<div class="iempty">${none}</div>`}</div>`
     const parts = []
     if (v.notice) parts.push(`<p class="inote">${esc(v.notice)}</p>`)
     if (v.item_sets.length) {
@@ -766,18 +1146,39 @@
     }
     const scrolled = el.querySelector('.itemsbody')?.scrollTop ?? 0
     const open = [...el.querySelectorAll('details.irow[open]')].map(d => d.dataset.k)
-    el.innerHTML = `${top}<div class="itemsbody"><div>${parts.join('')}</div></div>`
+    const doll = v.item_sets.length ? `<nav class="dollnav" aria-label="${t('items.gear')}">${paperdoll(g)}</nav>` : ''
+    el.innerHTML = `${top}<div class="itemspane">${doll}<div class="itemsbody"><div>${parts.join('')}</div></div></div>`
+    fitChips(el)
     el.querySelectorAll('details.irow').forEach((d, i) => { d.dataset.k = String(i); if (open.includes(d.dataset.k)) d.open = true })
     el.querySelector('.itemsbody').scrollTop = scrolled
     if ($('itemSet')) $('itemSet').onchange = () => invoke('set_item_set', { itemSet: Number($('itemSet').value) })
     if ($('followSpecItems')) $('followSpecItems').onclick = () => invoke('set_item_set', { itemSet: null })
   }
   $('items').addEventListener('click', e => {
+    const slot = e.target.closest('.dslot[data-ik]')
+    if (slot) {
+      const row = $('items').querySelector(`details.irow[data-row="${slot.dataset.ik}"]`)
+      if (row) {
+        row.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+        row.classList.remove('hl'); void row.offsetWidth; row.classList.add('hl')
+      }
+      return
+    }
     const link = e.target.closest('[data-trade]')
     if (link) { e.preventDefault(); invoke('open_link', { url: link.dataset.trade }); return }
     const go = e.target.closest('[data-go]'); if (go) show(go.dataset.go)
   })
   listen('items', whenShown(loadItems))
+  $('items').addEventListener('mousemove', e => {
+    const el = e.target.closest('.dslot[data-ik]'), box = $('tip')
+    const r = el && itemRows[Number(el.dataset.ik)]
+    if (!r) { box.style.display = 'none'; return }
+    box.innerHTML = itemTip(r)
+    box.style.display = 'block'
+    const x = Math.min(e.clientX + 14, innerWidth - box.offsetWidth - 8), y = Math.min(e.clientY + 14, innerHeight - box.offsetHeight - 8)
+    box.style.left = `${x}px`; box.style.top = `${y}px`
+  })
+  $('items').addEventListener('mouseleave', () => { $('tip').style.display = 'none' })
   // a new Build or Tree spec changes the Item set
   listen('gems', whenShown(() => { if (current === 'items') loadItems() }))
 
@@ -792,7 +1193,6 @@
     const o = v.options
     const bandits = ['kill', 'oak', 'kraityn', 'alira'].map(b => [b, t(`guide.bandit.${b}`)])
     const top = `<div class="treebar guidebar">
-      ${v.character ? `<span class="who">${esc(v.character)}</span>` : ''}
       <div class="progress"><div class="bar"><i style="width:${total ? 100 * done / total : 0}%"></i></div><span>${done} / ${total}</span></div>
       ${GuideParts.exp(v)}
       ${GuideParts.stats(v)}
@@ -980,7 +1380,7 @@
       $('save').disabled = false; $('save').textContent = t('common.save')
     }
   }
-  // ---- Re-sync (sidebar) ----
+  // ---- Re-sync (build banner) ----
   function synced(text, bad) {
     $('synced').textContent = text; $('synced').classList.toggle('bad', !!bad)
     $('resync').disabled = false; $('resync').textContent = t('nav.resync')
@@ -1004,6 +1404,7 @@
     const s = await invoke('current_setup')
     hasBuild = s.specs.length > 0
     lockTabs()
+    renderBanner()
     showLog(s.log_path)
     if (document.activeElement !== $('points')) $('points').value = s.points
     $('runTimer').checked = s.run_timer
@@ -1031,9 +1432,7 @@
         <button class="ghost" data-copy="${i}"${l.spec ? '' : ` disabled title="${t('build.nothingToCopy')}"`}>${t('build.duplicate')}</button>
         <button class="ghost" data-del="${i}"${list.length < 2 ? ` disabled title="${t('build.onlyOne')}"` : ''}>${t('build.delete')}</button>
       </div>`).join('')
-    const cur = list[activeLoadout()]
-    $('curLoadout').hidden = !cur
-    if (cur) { $('curName').textContent = cur.name; $('curWho').textContent = [cur.character, cur.spec].filter(Boolean).join(' · ') }
+    renderBanner()
   }
   listen('loadouts', e => showLoadouts(e.payload))
   invoke('loadouts').then(showLoadouts)
@@ -1260,7 +1659,9 @@
   $('whatsNew').addEventListener('close', () => invoke('whats_new_seen'))
 
   // ---- load ----
-  const loadTree = () => invoke('build_view').then(d => { data = d; renderTree(); banners() })
+  const loadTree = () => invoke('build_view').then(d => { data = d; renderTree(); renderBanner(); renderGems(); renderItems(); banners() })
+  // the Character's level comes with the gems import and the log: the banner shows it
+  listen('guide', whenShown(() => invoke('build_view').then(d => { data = d; renderBanner() })))
   TreeArt.load().then(ok => { if (ok) drawTree() })
   // any change to the plan (a tick, a re-sync, a new spec, new settings) reloads what shows it;
   // the gems and guide have events of their own. While the window is hidden (closed to the
