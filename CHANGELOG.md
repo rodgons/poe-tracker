@@ -5,7 +5,7 @@ version is a `## x.y.z` heading followed by `- ` bullets written for players.
 
 ## 0.20.1
 
-- A test build: 0.20.0, plus the Gems section no longer shows a second scrollbar beside its own.
+- A test build: 0.20.0, plus the Gems section no longer shows a second scrollbar beside its own, and the Tree section always shows your Ascendancy's tree and points (it stayed folded to its name if you had minimized it over the tree in an earlier version).
 
 ## 0.20.0
 
