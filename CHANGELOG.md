@@ -3,6 +3,10 @@
 What changed in each version, as the app shows it once after updating. Newest first; each
 version is a `## x.y.z` heading followed by `- ` bullets written for players.
 
+## 0.20.1
+
+- A test build: 0.20.0, plus the Gems section no longer shows a second scrollbar beside its own.
+
 ## 0.20.0
 
 - **A new look for the Main window**, closer to a build guide you can see at a glance. Everything it did before is still there.
