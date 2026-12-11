@@ -128,6 +128,12 @@ pub fn tr(key: &str, args: &[(&str, &dyn std::fmt::Display)]) -> String {
     out
 }
 
+/// Whether `text` is `key`'s plain text in any language: a message kept from before the player
+/// changed Language still matches.
+pub fn is_any(key: &str, text: &str) -> bool {
+    locales().iter().any(|l| l.strings.get(key).and_then(Value::as_str) == Some(text))
+}
+
 /// The CLDR plural category for a whole number (the UI uses Intl.PluralRules instead).
 fn plural(lang: &str, n: u64) -> &'static str {
     let one = match lang.split('-').next().unwrap_or("") {
@@ -140,6 +146,15 @@ fn plural(lang: &str, n: u64) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn is_any_matches_every_language() {
+        for l in locales() {
+            let text = l.strings.get("msg.private").and_then(Value::as_str).unwrap_or_default();
+            assert!(is_any("msg.private", text), "{}", l.tag);
+        }
+        assert!(!is_any("msg.private", "something else"));
+    }
 
     #[test]
     fn picks_the_closest_language() {

@@ -438,10 +438,6 @@ fn upgrade_build(handle: AppHandle) {
         if build.specs.len() == fresh.specs.len() {
             for (old, new) in build.specs.iter_mut().zip(&fresh.specs) {
                 old.raw_title = new.raw_title.clone();
-            }
-        }
-        if build.specs.len() == fresh.specs.len() {
-            for (old, new) in build.specs.iter_mut().zip(&fresh.specs) {
                 old.sockets = new.sockets.clone();
             }
         }

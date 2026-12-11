@@ -119,7 +119,7 @@
       <div class="bar"><i style="width:${v.total ? 100 * v.done / v.total : 0}%"></i></div>
       ${stopped}${warn}
       <div class="stage${v.stopped ? ' stopped' : ''}">${tree}${v.asc ? MiniTree.inset(v.asc, 140, { pending: v.pending }) : ''}</div>
-      <div class="meta">${legend}${picks}${refunds}${pendingNote}${notes}<span class="keys">${t('corner.keys', { key: hotkey })}</span></div>`
+      <div class="meta">${legend}${picks}${refunds}${pendingNote}${notes}<span class="keys">${t('corner.keys', { key: esc(hotkey) })}</span></div>`
   }
 
   const zoomText = () => cam.zoom !== 1 ? ` · ×${cam.zoom.toFixed(1)}` : ''
@@ -147,7 +147,7 @@
     if (h !== fitted) { fitted = h; invoke('fit_panel', { height: h }) }
   }).observe(panel)
   invoke('initial_status').then(s => { permission = s.permission; render(view) })
-  listen('status', e => { permission = e.payload.permission })
+  listen('status', e => { if (e.payload.permission !== permission) { permission = e.payload.permission; render(view) } })
   // the controls hint stays up for the first few launches
   try {
     const runs = Number(localStorage.getItem('runs')) || 0
