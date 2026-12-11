@@ -352,10 +352,12 @@
   .dslot:hover:not(.empty) .ipic, .dslot:focus-visible .ipic { border-color: var(--alloc); }
   .dslot:focus-visible { outline: 2px solid var(--alloc); outline-offset: 1px; }
   /* a picture: the item's art in a well tinted by rarity; empty slots dashed */
-  .ipic { position: relative; display: grid; place-items: center; overflow: hidden; border-radius: 3px; border: 1px solid var(--panel-rule);
+  .ipic { position: relative; display: grid; grid-template: 100% / 100%; place-items: center; overflow: hidden; border-radius: 3px; border: 1px solid var(--panel-rule);
     background: radial-gradient(circle at 50% 40%, #1d1912, #080706); color: var(--faint); }
-  .ipic img { max-width: 92%; max-height: 92%; object-fit: contain; }
-  .ipic .flask { width: 50%; height: 100%; max-width: 92%; background-size: 300% 100%; background-position: 0 0; background-repeat: no-repeat; }
+  /* the well's one cell is the well itself, so these percentages hold: tall weapon art shrinks to fit, never cut */
+  .ipic img { width: 92%; height: 92%; object-fit: contain; }
+  /* a flask's frame is 1 : 2 (its art is three frames side by side), as tall as the well allows */
+  .ipic .flask { height: 92%; aspect-ratio: 1 / 2; background-size: 300% 100%; background-position: 0 0; background-repeat: no-repeat; }
   .ipic > .ic { width: 45%; height: 45%; }
   .ipic.r-unique { border-color: rgba(207, 122, 60, .6); background: radial-gradient(circle at 50% 40%, #2a1a0d, #080706); }
   .ipic.r-rare { border-color: rgba(255, 255, 119, .35); }
@@ -703,6 +705,11 @@
   }
   // The Ascendancy's round plate from the tree's sprite sheet (tree-art.json's portraits), else the
   // class's start art, else its initial: loaded from GGG's image server, never bundled (PRODUCT.md)
+  // A plate is zoomed in on its character: the point (as fractions of the plate) where the figure's
+  // head and shoulders sit, PORTRAIT_FOCUS by default, else that Ascendancy's own where it stands apart.
+  const PORTRAIT_ZOOM = 1.6, PORTRAIT_FOCUS = [0.45, 0.38]
+  const PORTRAIT_FOCI = { Slayer: [0.45, 0.55], Gladiator: [0.4, 0.58], Champion: [0.45, 0.55],
+    Deadeye: [0.56, 0.38], Pathfinder: [0.62, 0.4], Trickster: [0.56, 0.42] }
   let portraitKey = null
   async function portrait(asc, cls) {
     const key = `${asc}|${cls}`
@@ -713,7 +720,7 @@
     el.textContent = (asc || cls || 'P').charAt(0)
     const art = await TreeArt.layout()
     if (!art || portraitKey !== key) return
-    let rect = asc && art.portraits?.rects[asc], url = rect && art.portraits.sheets[rect[0]]
+    let rect = asc && art.portraits?.rects[asc], url = rect && art.portraits.sheets[rect[0]], zoom = rect ? PORTRAIT_ZOOM : 1
     if (!rect && cls) {
       const i = art.named?.[`center${cls.toLowerCase()}`]
       if (i >= 0) { rect = art.rects[i]; url = art.sheets[rect[0]] }
@@ -722,8 +729,11 @@
     const img = new Image()
     img.onload = () => {
       if (portraitKey !== key) return
-      // the centred square of the sprite, scaled to fill the circle at whatever size it is
-      const [, x, y, w, h] = rect, side = Math.min(w, h), sx = x + (w - side) / 2, sy = y + (h - side) / 2
+      // a square of the sprite (centred, or zoomed in on the plate's character), scaled to fill the circle
+      const [, x, y, w, h] = rect, side = Math.min(w, h) / zoom
+      const [fx, fy] = zoom > 1 ? PORTRAIT_FOCI[asc] || PORTRAIT_FOCUS : [0.5, 0.5]
+      const clamp = (v, lo, hi) => Math.min(Math.max(v, lo), hi)
+      const sx = clamp(x + fx * w - side / 2, x, x + w - side), sy = clamp(y + fy * h - side / 2, y, y + h - side)
       const W = img.naturalWidth, H = img.naturalHeight
       el.style.backgroundImage = `url("${url.replace(/"/g, '%22')}")`
       el.style.backgroundSize = `${100 * W / side}% ${100 * H / side}%`
