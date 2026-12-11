@@ -49,7 +49,7 @@ pub fn characters(account: &str) -> Result<Vec<Character>, String> {
     let current = get("https://www.pathofexile.com/api/leagues?type=main&realm=pc").ok().and_then(|b| current_leagues(&b));
     for c in &mut chars {
         c.current = match &current {
-            Some(leagues) => leagues.iter().any(|l| *l == c.league),
+            Some(leagues) => leagues.contains(&c.league),
             // the league list is down: anything that isn't a permanent league
             None => !PERMANENT.contains(&c.league.as_str()),
         };
@@ -325,7 +325,7 @@ fn unreadable(body: &str) -> String {
 
 /// Whether an import failed on a private profile (the player must change a setting on the site).
 pub fn is_private(error: &str) -> bool {
-    error == crate::i18n::tr("msg.private", &[])
+    crate::i18n::is_any("msg.private", error)
 }
 
 fn parse_characters(body: &str) -> Result<Vec<Character>, String> {

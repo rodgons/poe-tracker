@@ -99,7 +99,7 @@ const FLAGS: [&str; 6] = ["Corrupted", "Mirrored", "Split", "Fractured Item", "S
 
 /// Reads PoB's item text (`Item:BuildRaw` in PoB's source; docs/research/pob-items.md).
 pub fn parse(text: &str) -> Option<Parsed> {
-    let lines: Vec<String> = text.lines().map(|l| crate::pob::clean_title(l)).filter(|l| !l.is_empty()).collect();
+    let lines: Vec<String> = text.lines().map(crate::pob::clean_title).filter(|l| !l.is_empty()).collect();
     let rarity = match lines.first()?.strip_prefix("Rarity: ")?.trim() {
         "MAGIC" => Rarity::Magic,
         "RARE" => Rarity::Rare,
@@ -537,6 +537,8 @@ pub struct Row {
     pub slot: String,
     /// the same item in this many slots or sockets
     pub copies: usize,
+    /// every slot it's in, `slot` first, so the paperdoll shows it in each one
+    pub slots: Vec<String>,
     pub rarity: Rarity,
     /// an unnamed rare goes by its base
     pub title: String,
@@ -557,7 +559,8 @@ pub struct Row {
     pub trade_any: Option<String>,
 }
 
-fn row(slot: &str, copies: usize, item: &Parsed, league: &str) -> Row {
+fn row(slots: Vec<String>, item: &Parsed, league: &str) -> Row {
+    let slot = slots[0].as_str();
     let s = search(item, slot);
     let rows = |lines: &[Line], searched: &[Option<bool>]| -> Vec<ModRow> {
         lines.iter().zip(searched).map(|(l, s)| ModRow { text: l.text.clone(), kind: l.kind, searched: *s }).collect()
@@ -578,7 +581,7 @@ fn row(slot: &str, copies: usize, item: &Parsed, league: &str) -> Row {
     let kept: Vec<(&Line, &Option<bool>)> = item.explicits.iter().zip(&s.explicits).filter(|(l, s)| !note(l, s)).collect();
     Row {
         slot: slot.to_string(),
-        copies,
+        copies: slots.len(),
         rarity: item.rarity,
         title,
         subtitle,
@@ -594,6 +597,7 @@ fn row(slot: &str, copies: usize, item: &Parsed, league: &str) -> Row {
         influences: item.influences.clone(),
         trade: trade_url(league, &s.query),
         trade_any: s.any_base.as_ref().map(|q| trade_url(league, q)),
+        slots,
     }
 }
 
@@ -647,14 +651,14 @@ pub fn groups(build: &Build, set: usize, spec: usize, league: &str) -> Groups {
         .map(|s| s.sockets.iter().filter(|(node, _)| s.nodes.contains(node)).map(|(_, id)| ("Jewel".to_string(), *id)).collect())
         .unwrap_or_default();
     let fold = |places: Vec<(String, u32)>| -> Vec<Row> {
-        let mut seen: Vec<(u32, usize, String)> = Vec::new();
+        let mut seen: Vec<(u32, Vec<String>)> = Vec::new();
         for (name, id) in places {
-            match seen.iter_mut().find(|(i, _, _)| *i == id) {
-                Some(s) => s.1 += 1,
-                None => seen.push((id, 1, name)),
+            match seen.iter_mut().find(|(i, _)| *i == id) {
+                Some(s) => s.1.push(name),
+                None => seen.push((id, vec![name])),
             }
         }
-        seen.into_iter().filter_map(|(id, n, name)| Some(row(&name, n, items.get(&id)?, league))).collect()
+        seen.into_iter().filter_map(|(id, names)| Some(row(names, items.get(&id)?, league))).collect()
     };
     out.gear = fold(gear);
     out.flasks = fold(flasks);
@@ -806,7 +810,7 @@ mod tests {
             r1.is_some() && r1 == s.slots.iter().find(|(n, _)| n == "Ring 2").map(|x| x.1)
         });
         let g = groups(&b, set.unwrap(), 0, "Standard");
-        assert!(g.gear.iter().any(|r| r.slot == "Ring 1" && r.copies == 2));
+        assert!(g.gear.iter().any(|r| r.slot == "Ring 1" && r.copies == 2 && r.slots == ["Ring 1", "Ring 2"]));
         // spec 1 (index 0) has no jewels
         assert!(g.jewels.is_empty());
     }
@@ -833,7 +837,7 @@ mod tests {
         assert!(!is_note(&Line { text: "Grants Level 30 Aspect of the Spider Skill".into(), kind: Some(Kind::Custom), picked: false }));
 
         let p = parse("Rarity: RARE\nNew Item\nCogwork Ring\nImplicits: 0\n+110 to maximum Life\nGain 3 Charges when you are Hit by an Enemy\nT2 Suffixes + Catalysts").unwrap();
-        let r = row("Ring 1", 1, &p, "Keepers");
+        let r = row(vec!["Ring 1".into()], &p, "Keepers");
         assert_eq!(r.notes, vec!["T2 Suffixes + Catalysts"]);
         assert_eq!(r.mods.len(), 2);
         assert_eq!(r.mods[1].searched, Some(false));

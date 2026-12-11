@@ -93,10 +93,17 @@
     panel.setPointerCapture(e.pointerId)
     drag('start', 0, 0)
   })
+  // at most one move per frame: pointer events can come faster than the window can follow
+  let moveQueued = false
   panel.addEventListener('pointermove', e => {
     if (!moving) return
     moving.dx = e.screenX - moving.x; moving.dy = e.screenY - moving.y
-    drag('move', moving.dx, moving.dy)
+    if (moveQueued) return
+    moveQueued = true
+    requestAnimationFrame(() => {
+      moveQueued = false
+      if (moving) drag('move', moving.dx, moving.dy)
+    })
   })
   const endMove = e => {
     if (!moving) return

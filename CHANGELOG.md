@@ -3,6 +3,13 @@
 What changed in each version, as the app shows it once after updating. Newest first; each
 version is a `## x.y.z` heading followed by `- ` bullets written for players.
 
+## 0.20.3
+
+- **Items**: an item you wear in two slots (the same ring on both hands, the same flask in several flask slots) now shows in every one of them on the paperdoll, not just the first.
+- **Items**: empty paperdoll slots, like the off-hand next to a two-handed weapon, fill their whole space like the game's inventory instead of showing as a small box.
+- **Gems**: after you change Language, a private profile still gets its own message explaining what to change on pathofexile.com.
+- The Corner panel's missing-permission warning appears and clears as soon as the permission changes, and dragging the Gem and Guide panels is smoother.
+
 ## 0.20.2
 
 - **Items**: weapons and shields now show whole in the Items list instead of cut in half, and flasks keep their real shape instead of looking stretched.

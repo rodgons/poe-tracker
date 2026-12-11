@@ -210,9 +210,9 @@
   .note { color: var(--dim); font-size: 14px; margin: 4px 4px 8px; }
   .note.pending { display: flex; gap: 6px; align-items: flex-start; }
   .note.pending svg { width: 15px; height: 15px; flex: none; margin-top: 2px; }
-  .empty { margin: auto; max-width: 440px; padding: 24px; color: var(--dim); font-size: 15px; text-align: center; }
-  .empty b { color: var(--alloc); }
-  .empty button { margin-top: 14px; }
+  p.empty { margin: auto; max-width: 440px; padding: 24px; color: var(--dim); font-size: 15px; text-align: center; }
+  p.empty b { color: var(--alloc); }
+  p.empty button { margin-top: 14px; }
   /* the shared game-style tooltip: a header band tinted by what it is, centred lines below separators.
      Drawn by us, no GGG frame art. Kinds: passive, gem, and an item's rarity (normal, magic, rare, unique). */
   #tip { position: fixed; z-index: 2; display: none; pointer-events: none; min-width: 200px; max-width: 340px; text-align: center;
@@ -1074,14 +1074,15 @@
   }
   const SLOT_GLYPH = '<svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><rect x="3" y="3" width="10" height="10" rx="1.5"/><path d="M6 8h4M8 6v4"/></svg>'
   window.itemArtFailed = el => { el.parentElement.classList.add('none'); el.outerHTML = SLOT_GLYPH }
-  function itemPic(r) {
+  // `one`: a paperdoll slot, which shows one place of an item that fills several, so no ×N
+  function itemPic(r, one) {
     if (!r) return `<span class="ipic empty">${SLOT_GLYPH}</span>`
     const art = itemArt(r), url = art ? `https://web.poecdn.com/image/${art}.png` : ''
     // a flask's picture is three frames side by side: show the first
     const inner = !url ? SLOT_GLYPH : r.slot.startsWith('Flask')
       ? `<span class="flask" style="background-image:url('${esc(url)}')"></span>`
       : `<img src="${esc(url)}" alt="" loading="lazy" onerror="itemArtFailed(this)">`
-    return `<span class="ipic r-${r.rarity}${url ? '' : ' none'}">${inner}${r.copies > 1 ? `<i class="x">×${r.copies}</i>` : ''}</span>`
+    return `<span class="ipic r-${r.rarity}${url ? '' : ' none'}">${inner}${r.copies > 1 && !one ? `<i class="x">×${r.copies}</i>` : ''}</span>`
   }
   // the paperdoll: gear where the game's inventory puts it (8 × 6 cells), then the flask and jewel rows
   const DOLL = { 'Weapon 1': '1 / 1 / 5 / 3', 'Weapon 2': '1 / 7 / 5 / 9', 'Helmet': '1 / 4 / 3 / 6', 'Amulet': '2 / 6 / 3 / 7', 'Ring 1': '3 / 3 / 4 / 4',
@@ -1090,13 +1091,15 @@
   const OPTIONAL_SLOTS = new Set(['Ring 3', 'Graft 1', 'Graft 2'])
   let itemRows = []
   function paperdoll(g) {
-    const slot = (r, area) => {
+    // the same item in several slots (two rings, three flasks) is one row, shown in each of its slots
+    const slot = (r, area, name) => {
       const k = r ? itemRows.indexOf(r) : -1
-      return `<button class="dslot${r ? '' : ' empty'}" ${r ? `data-ik="${k}" aria-label="${esc(r.slot)}: ${esc(r.title)}"` : 'disabled tabindex="-1"'} style="grid-area:${area}">${itemPic(r)}</button>`
+      return `<button class="dslot${r ? '' : ' empty'}" ${r ? `data-ik="${k}" aria-label="${esc(name || r.slot)}: ${esc(r.title)}"` : 'disabled tabindex="-1"'}${area ? ` style="grid-area:${area}"` : ''}>${itemPic(r, !!name)}</button>`
     }
-    const gear = Object.entries(DOLL).filter(([name]) => !OPTIONAL_SLOTS.has(name) || g.gear.some(r => r.slot === name))
-      .map(([name, area]) => slot(g.gear.find(r => r.slot === name), area)).join('')
-    const flasks = [1, 2, 3, 4, 5].map(i => slot(g.flasks.find(r => r.slot === `Flask ${i}`))).join('')
+    const at = (rows, name) => rows.find(r => r.slots.includes(name))
+    const gear = Object.entries(DOLL).filter(([name]) => !OPTIONAL_SLOTS.has(name) || at(g.gear, name))
+      .map(([name, area]) => slot(at(g.gear, name), area, name)).join('')
+    const flasks = [1, 2, 3, 4, 5].map(i => slot(at(g.flasks, `Flask ${i}`), undefined, `Flask ${i}`)).join('')
     const jewels = g.jewels.map(r => slot(r)).join('')
     return `<div class="doll">${gear}</div><div class="dflasks">${flasks}</div>${jewels ? `<div class="djewels">${jewels}</div>` : ''}`
   }
