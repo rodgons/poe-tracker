@@ -288,7 +288,7 @@
   .sframe .link.h.broken { background: none; border-radius: 0; height: 0; margin-top: 3px; border-top: 2px dashed var(--unlinked); }
   .sframe .link.v.broken { background: none; border-radius: 0; width: 0; margin-left: 3px; border-left: 2px dashed var(--unlinked); }
   /* one grid for the whole list, rows on its columns (subgrid): names take what the levels and marks leave */
-  .glist { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto auto; column-gap: 8px; row-gap: 1px; align-content: start; }
+  .glist { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; column-gap: 8px; row-gap: 1px; align-content: start; }
   .glist .gl { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: center; padding: 3px 4px; cursor: default; font-size: 14px; }
   .glist .gl:hover { background: var(--scene2); }
   .glist .gl .nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -298,6 +298,7 @@
   .glist .gl.missing .nm, .glist .gl.optional .nm { color: var(--dim); }
   .glist .lvs { font: 500 12.5px var(--body); color: var(--plan); text-align: right; }
   .glist .st { justify-self: end; }
+  .glist .price { font-size: 12.5px; text-align: right; }
   .glist .lvs i { font-style: normal; color: var(--faint); margin: 0 1px; }
   .glist .st .mark { font-size: 12px; }
   .glist .st .mark.had { padding: 0 2px; }
@@ -406,7 +407,15 @@
   .r-normal { color: var(--inormal); } .r-magic { color: var(--next); } .r-rare { color: var(--irare); } .r-unique { color: var(--iunique); }
   .copies { margin-left: 6px; padding: 0 6px; border: 1px solid var(--line); border-radius: 4px; font: 600 12px var(--body); font-variant-numeric: tabular-nums; color: var(--alloc); }
   .trade { padding: 5px 12px; font-size: 13px; white-space: nowrap; }
-  .trades { display: flex; gap: 6px; justify-content: flex-end; }
+  .trades { display: flex; gap: 6px; justify-content: flex-end; align-items: center; }
+  /* poe.ninja prices: a guess (few listed) is dimmed and marked */
+  .price { font: 600 13px var(--body); font-variant-numeric: tabular-nums; color: var(--iunique); white-space: nowrap; }
+  .price.few { color: var(--dim); font-weight: 500; }
+  .price small { color: var(--dim); font-weight: 400; }
+  .pricebar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; font-size: 13.5px; color: var(--dim); }
+  .pricebar b { color: var(--iunique); font-variant-numeric: tabular-nums; }
+  .pricebar .err { color: var(--refund); }
+  .pricebar button { padding: 5px 12px; font-size: 13px; }
   /* the second choice: same search, any base of the item's kind */
   .trade.any { border-color: var(--line); color: var(--dim); }
   .trade.any:hover { color: var(--alloc); border-color: var(--alloc); }
@@ -884,6 +893,28 @@
   const marks = { had: 'check', missing: 'plus', unlinked: 'unlink', remove: 'minus', optional: 'ring' }
   const mark = st => `<span class="mark ${st}">${Icons.icon(marks[st])}${t(`gemState.${st}`)}</span>`
   const lq = (l, q) => l == null ? '—' : `${l}/${q}`
+  // ---- Prices (poe.ninja, when the player asks) ----
+  // chaos as the game's traders say it: "12c", or "1.4 div" from one divine up
+  function money(chaos, p) {
+    if (p.divine && chaos >= p.divine) return t('prices.div', { n: (chaos / p.divine).toFixed(chaos >= p.divine * 10 ? 0 : 1) })
+    return t('prices.chaos', { n: chaos < 10 ? Math.round(chaos * 10) / 10 : Math.round(chaos) })
+  }
+  // one row's price; `from`: what makes it (a unique's picked mods) isn't priced
+  function priceTag(pr, p, from) {
+    if (!pr) return ''
+    const few = pr.listings < p.few
+    const tip = [t('prices.source', { count: pr.listings }), pr.what, few ? t('prices.fewHint') : '', from ? t('prices.fromHint') : ''].filter(Boolean).join(' · ')
+    return `<span class="price${few ? ' few' : ''}" title="${esc(tip)}">${from ? `<small>${t('prices.from')}</small> ` : ''}${money(pr.chaos, p)}${few ? '?' : ''}</span>`
+  }
+  // the Check prices button with what the last check found; `total`: [label, chaos] once priced
+  function priceBar(p, total) {
+    if (!p.can) return ''
+    const btn = `<button class="ghost" data-prices ${p.busy ? 'disabled' : ''} title="${t('prices.hint')}">${t(p.busy ? 'prices.checking' : p.at ? 'prices.again' : 'prices.check')}</button>`
+    const sum = p.at && total ? `<span>${total[0]} <b>≈ ${money(total[1], p)}</b></span><span data-prices-at="${p.at}">${t('prices.asOf', { when: ago(p.at) })}</span>` : ''
+    const err = p.error ? `<span class="err">${esc(p.error)}</span>` : ''
+    return `<div class="pricebar">${btn}${sum}${err}</div>`
+  }
+  document.addEventListener('click', e => { if (e.target.closest('[data-prices]')) invoke('check_prices') })
   // the socketed gem's own picture, else GGG's picture for the gem's name (transfigured gems show their base's)
   const gemKey = n => n.trim().toLowerCase().replace(/ support$/, '')
   function gemIcon(name, own) {
@@ -993,6 +1024,11 @@
     const groups = c ? c.groups : v.groups
     const parts = []
     if (v.notice) parts.push(`<p class="gnote">${esc(v.notice)}</p>`)
+    {
+      // what's left to buy: the missing gems once imported, else the whole Skill set; optional picks left out
+      const buy = groups.flatMap(g => g.gems || []).filter(r => r.price && (c ? r.status === 'missing' : r.status !== 'optional'))
+      parts.push(priceBar(v.prices, [t(c ? 'prices.missingGems' : 'prices.skillSet'), buy.reduce((n, r) => n + r.price.chaos, 0)]))
+    }
     if (c) {
       const n = c.counts
       parts.push(n.missing + n.unlinked + n.remove === 0
@@ -1017,7 +1053,7 @@
         const shown = st === 'plain' ? '' : st === 'had' ? `<span class="mark had" title="${t('gemState.had')}">${Icons.icon('check')}<span class="sr">${t('gemState.had')}</span></span>`
           : mark(st) + (st === 'optional' && r.socketed ? ` <small class="hint" style="margin:0">${t('gems.socketed')}</small>` : '')
         return `<li class="gl ${st}${i === main ? ' main' : ''}${r.support ? ' sup' : ''}"><span class="nm">${copyName(r.name)}${r.have_name ? ` <small>(${esc(r.have_name)})</small>` : ''}</span>
-          <span class="lvs num" title="${esc(levels)}">${c && r.have_level != null ? `${r.have_level}<i>/</i>` : ''}${r.want_level ?? '—'}</span><span class="st">${shown}</span></li>`
+          <span class="lvs num" title="${esc(levels)}">${c && r.have_level != null ? `${r.have_level}<i>/</i>` : ''}${r.want_level ?? '—'}</span><span>${priceTag(r.price, v.prices)}</span><span class="st">${shown}</span></li>`
       }).join('')
       const slot = g.slot ? `${esc(g.slot)} · ` : ''
       cards.push(`<section class="gcard sgroup"><h3><span>${esc(g.title)}</span><small>${slot}${t('gems.links', { count: g.gems.length })}</small></h3>
@@ -1026,7 +1062,7 @@
     if (c && c.remove.length) {
       const gems = c.remove.map(x => ({ name: x.name, icon: x.icon, state: 'remove', tip: { name: x.name, st: 'remove', mine: lq(x.level, x.quality), slot: x.slot } }))
       cards.push(`<section class="gcard sgroup remove"><h3><span>${t('gemState.remove')}</span><small>${t('gems.removeHint')}</small></h3>
-        <div class="sgbody">${frame(gems, false)}<ol class="glist">${c.remove.map(x => `<li class="gl remove"><span class="nm">${copyName(x.name)} <small>· ${esc(x.slot)}</small></span><span class="lvs num">${x.level ?? '—'}</span><span class="st">${mark('remove')}</span></li>`).join('')}</ol></div></section>`)
+        <div class="sgbody">${frame(gems, false)}<ol class="glist">${c.remove.map(x => `<li class="gl remove"><span class="nm">${copyName(x.name)} <small>· ${esc(x.slot)}</small></span><span class="lvs num">${x.level ?? '—'}</span><span></span><span class="st">${mark('remove')}</span></li>`).join('')}</ol></div></section>`)
     }
     flush()
     const scrolled = el.querySelector('.gemsbody')?.scrollTop ?? 0
@@ -1128,6 +1164,7 @@
       <span class="it"><small class="sn">${esc(r.slot)}${r.copies > 1 ? `<span class="copies">×${r.copies}</span>` : ''}</small><b class="r-${r.rarity}">${esc(r.title)}${r.notes.length ? `<span class="hasnotes" title="${t('items.hasNotesHint')}">${t('items.hasNotes')}</span>` : ''}</b><span>${esc(r.subtitle)}${r.flags.length ? ' · ' + esc(r.flags.join(', ')) : ''}</span></span>
       <span class="gist">${gist}</span>
       <span class="trades">
+        ${priceTag(r.price, items.prices, r.mods.length > 0)}
         <button class="ghost trade" data-trade="${esc(r.trade)}" title="${t(r.rarity === 'unique' ? 'items.tradeUnique' : 'items.tradeBase')}">${t('items.trade')} ↗</button>
         ${r.trade_any ? `<button class="ghost trade any" data-trade="${esc(r.trade_any)}" title="${t('items.anyBaseHint')}">${t('items.anyBase')} ↗</button>` : ''}
       </span>
@@ -1152,6 +1189,9 @@
     const parts = []
     if (v.notice) parts.push(`<p class="inote">${esc(v.notice)}</p>`)
     if (v.item_sets.length) {
+      const priced = itemRows.filter(r => r.price)
+      parts.push(priceBar(v.prices, [t('prices.uniques', { count: priced.reduce((n, r) => n + r.copies, 0) }), priced.reduce((n, r) => n + r.price.chaos * r.copies, 0)]))
+      if (v.prices.at && itemRows.some(r => r.rarity !== 'unique')) parts.push(`<p class="inote">${t('prices.raresHint')}</p>`)
       parts.push(group(t('items.gear'), g.gear, t('items.noGear')))
       parts.push(group(t('items.flasks'), g.flasks, t('items.noFlasks')))
       parts.push(group(t('items.jewels'), g.jewels, t('items.noJewels', { spec: esc(v.spec) })))

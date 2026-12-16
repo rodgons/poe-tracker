@@ -3,6 +3,12 @@
 What changed in each version, as the app shows it once after updating. Newest first; each
 version is a `## x.y.z` heading followed by `- ` bullets written for players.
 
+## 0.21.0
+
+- **Check prices** in the Items and Gems sections gets your league's prices from poe.ninja. Each unique shows its price, and the top shows what the Build's uniques cost in all. In Gems, each gem shows its price at the level and quality the Build wants, with the total for the gems you're missing.
+- A price with only a few listings is dimmed and marked "?", since it's a guess. Rares aren't priced, because their worth is in their mods: use Trade ↗ for those.
+- Prices are fetched only when you press the button, never in the background.
+
 ## 0.20.3
 
 - **Items**: an item you wear in two slots (the same ring on both hands, the same flask in several flask slots) now shows in every one of them on the paperdoll, not just the first.

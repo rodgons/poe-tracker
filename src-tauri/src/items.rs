@@ -557,6 +557,8 @@ pub struct Row {
     pub trade: String,
     /// the same search for any base of its kind; None for uniques
     pub trade_any: Option<String>,
+    /// a unique's poe.ninja price, once the player checked prices
+    pub price: Option<crate::prices::Price>,
 }
 
 fn row(slots: Vec<String>, item: &Parsed, league: &str) -> Row {
@@ -597,6 +599,7 @@ fn row(slots: Vec<String>, item: &Parsed, league: &str) -> Row {
         influences: item.influences.clone(),
         trade: trade_url(league, &s.query),
         trade_any: s.any_base.as_ref().map(|q| trade_url(league, q)),
+        price: None,
         slots,
     }
 }

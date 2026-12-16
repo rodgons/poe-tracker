@@ -335,5 +335,22 @@
   "msg.anotherClass": "another class",
   "msg.otherClass": "{character} is a {class}, but this tree spec is for a {spec_class}.",
   "msg.slowDown": "pathofexile.com asked us to slow down. Try again in {seconds} seconds.",
-  "msg.poeError": "pathofexile.com answered with an error ({code}). Try again later."
+  "msg.poeError": "pathofexile.com answered with an error ({code}). Try again later.",
+  "prices.check": "Check prices",
+  "prices.again": "Check again",
+  "prices.checking": "Checking prices…",
+  "prices.hint": "Get this league's prices from poe.ninja",
+  "prices.asOf": "poe.ninja, {when}",
+  "prices.chaos": "{n}c",
+  "prices.div": "{n} div",
+  "prices.source": {"one": "poe.ninja: {count} listed", "other": "poe.ninja: {count} listed"},
+  "prices.fewHint": "few listed, so the price is a guess",
+  "prices.from": "from",
+  "prices.fromHint": "the base price: the picked mods can cost much more",
+  "prices.uniques": {"one": "{count} unique", "other": "{count} uniques"},
+  "prices.missingGems": "Missing gems",
+  "prices.skillSet": "Skill set",
+  "prices.raresHint": "Rares and magic items aren't priced: their worth is in their mods. Use Trade ↗ to see what they cost.",
+  "msg.pricesFailed": "Couldn't get prices from poe.ninja: {error}",
+  "msg.pricesNone": "poe.ninja has no prices for {league}."
 }

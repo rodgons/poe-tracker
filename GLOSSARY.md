@@ -12,6 +12,9 @@ _Avoid_: Gear set, loadout
 
 **Items section**: The Main window section that shows the Item set: each slot's expected item (a unique by name, anything else by base and mods) with a Trade link to search for it. It shows what the Build expects, not what the Character wears.
 
+**Check prices**: The button in the Items and Gems sections that fetches the league's prices from poe.ninja, for the Build's uniques and gems. Nothing is priced until the player presses it. Rares aren't priced.
+_Avoid_: price check (Awakened PoE Trade's name for pricing a held item)
+
 **Ascendancy**: The class's own small sub-tree (e.g. Necromancer, Juggernaut) that a Tree spec may include, with its own points earned in the Labyrinth rather than by levelling. Shown apart from the main passive tree, headed by its name.
 
 **Ascendancy points**: The Ascendancy nodes of the chosen Tree spec, counted as taken out of the spec's total (e.g. "4 / 8"), apart from the main tree's count.

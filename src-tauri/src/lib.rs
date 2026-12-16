@@ -31,6 +31,7 @@ mod macos;
 mod placement;
 mod pob;
 mod poeapi;
+mod prices;
 mod store;
 mod tree;
 
@@ -80,6 +81,39 @@ struct App {
     season_tried: bool,
     /// seconds since 1970 when the log last moved the run timer (this session only)
     timer_wall: Option<u64>,
+    /// poe.ninja prices, fetched when the player presses Check prices
+    prices: Prices,
+}
+
+/// The last price check, for the league Trade links search.
+#[derive(Default)]
+struct Prices {
+    table: Option<prices::Table>,
+    busy: bool,
+    /// why the last check failed
+    error: Option<String>,
+}
+
+/// What the Items and Gems sections show about prices.
+#[derive(Serialize)]
+struct PricesView {
+    /// SSF and no league known yet have none
+    can: bool,
+    busy: bool,
+    /// seconds since 1970 of the prices shown; None before a check for this league
+    at: Option<u64>,
+    /// chaos per divine
+    divine: Option<f64>,
+    error: Option<String>,
+    /// fewer listings than this and a price is a guess
+    few: u32,
+}
+
+/// Checks again at most this often: poe.ninja updates its prices about hourly.
+const PRICES_EVERY: u64 = 5 * 60;
+
+fn now_secs() -> u64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
 }
 
 /// The last items import from pathofexile.com, and when it can run again.
@@ -271,6 +305,7 @@ struct GemsView {
     busy: bool,
     /// why gems can't be compared (no account, private profile…)
     notice: Option<String>,
+    prices: PricesView,
 }
 
 fn gems_view_of(app: &App) -> Option<GemsView> {
@@ -279,14 +314,20 @@ fn gems_view_of(app: &App) -> Option<GemsView> {
     let spec = build.specs.get(s.spec)?;
     let chosen = gems::choose(build, s.spec, s.skill_set);
     let set = chosen.and_then(|(i, _)| build.skill_sets.get(i));
-    let comparison = match (set, &app.gems.owned) {
+    let mut comparison = match (set, &app.gems.owned) {
         (Some(set), Some(owned)) => Some(gems::compare(set, owned)),
         _ => None,
     };
-    let groups = match (set, &comparison) {
+    let mut groups = match (set, &comparison) {
         (Some(set), None) => gems::compare(set, &[]).groups,
         _ => Vec::new(),
     };
+    if let Some(table) = prices_for(app) {
+        let rows = comparison.as_mut().map(|c| &mut c.groups).unwrap_or(&mut groups);
+        for r in rows.iter_mut().flat_map(|g| g.gems.iter_mut()) {
+            r.price = table.gem(&r.name, r.support, r.want_level, r.want_quality);
+        }
+    }
     let notice = if build.skill_sets.is_empty() {
         Some(i18n::tr("msg.noGems", &[]))
     } else if s.account.is_empty() {
@@ -311,7 +352,62 @@ fn gems_view_of(app: &App) -> Option<GemsView> {
         as_of: app.gems.at,
         busy: app.gems.busy,
         notice,
+        prices: prices_view(app),
     })
+}
+
+/// The league Trade links and prices are for: the Character's, else this season's.
+fn trade_league(app: &App) -> String {
+    if app.saved.league.is_empty() { app.season_league.clone().unwrap_or_default() } else { app.saved.league.clone() }
+}
+
+/// The checked prices, when they're for the league shown.
+fn prices_for(app: &App) -> Option<&prices::Table> {
+    app.prices.table.as_ref().filter(|t| t.league == trade_league(app))
+}
+
+fn prices_view(app: &App) -> PricesView {
+    let league = trade_league(app);
+    let table = prices_for(app);
+    PricesView {
+        can: !league.is_empty() && prices::tradeable(&league),
+        busy: app.prices.busy,
+        at: table.map(|t| t.at),
+        divine: table.and_then(|t| t.divine),
+        error: app.prices.error.clone(),
+        few: prices::FEW,
+    }
+}
+
+/// Check prices: poe.ninja's for the league, unless the last check is under five minutes old.
+#[tauri::command]
+fn check_prices(app: AppHandle, state: State<'_, AppState>) {
+    let mut st = state.lock().unwrap();
+    let league = trade_league(&st);
+    if st.prices.busy || league.is_empty() || !prices::tradeable(&league) {
+        return;
+    }
+    if prices_for(&st).is_some_and(|t| now_secs().saturating_sub(t.at) < PRICES_EVERY) {
+        return;
+    }
+    st.prices.busy = true;
+    st.prices.error = None;
+    drop(st);
+    let _ = app.emit("items", ());
+    let _ = app.emit("gems", ());
+    std::thread::spawn(move || {
+        let result = prices::fetch(&league, now_secs());
+        let st = app.state::<AppState>();
+        let mut st = st.lock().unwrap();
+        st.prices.busy = false;
+        match result {
+            Ok(table) => st.prices.table = Some(table),
+            Err(e) => st.prices.error = Some(e),
+        }
+        drop(st);
+        let _ = app.emit("items", ());
+        let _ = app.emit("gems", ());
+    });
 }
 
 // The view commands run `async`: off the main thread, which drives every window, since
@@ -349,6 +445,7 @@ struct ItemsView {
     league: String,
     groups: items::Groups,
     notice: Option<String>,
+    prices: PricesView,
 }
 
 fn items_view_of(app: &App) -> Option<ItemsView> {
@@ -356,8 +453,8 @@ fn items_view_of(app: &App) -> Option<ItemsView> {
     let build = s.build.as_ref()?;
     let spec = build.specs.get(s.spec)?;
     let chosen = items::choose(build, s.spec, s.item_set);
-    let league = if s.league.is_empty() { app.season_league.clone().unwrap_or_default() } else { s.league.clone() };
-    let groups = chosen.map(|(i, _)| items::groups(build, i, s.spec, if league.is_empty() { "Standard" } else { &league })).unwrap_or_default();
+    let league = trade_league(app);
+    let mut groups = chosen.map(|(i, _)| items::groups(build, i, s.spec, if league.is_empty() { "Standard" } else { &league })).unwrap_or_default();
     let notice = if !build.has_items {
         Some(i18n::tr("msg.readingItems", &[]))
     } else if build.item_sets.is_empty() {
@@ -365,7 +462,15 @@ fn items_view_of(app: &App) -> Option<ItemsView> {
     } else {
         None
     };
+    if let Some(table) = prices_for(app) {
+        for r in groups.gear.iter_mut().chain(&mut groups.flasks).chain(&mut groups.jewels) {
+            if r.rarity == items::Rarity::Unique {
+                r.price = table.unique(&r.title, Some(&r.base).filter(|b| !b.is_empty()).map(|b| b.as_str()));
+            }
+        }
+    }
     Some(ItemsView {
+        prices: prices_view(app),
         item_sets: build.item_sets.iter().map(|t| pob::clean_title(&t.title)).collect(),
         item_set: chosen.map(|(i, _)| i),
         chosen: chosen.map(|(_, c)| c),
@@ -2115,6 +2220,7 @@ pub fn run() {
             set_skill_set,
             items_view,
             refresh_items,
+            check_prices,
             set_item_set,
             open_link,
             guide_view,
@@ -2154,7 +2260,7 @@ pub fn run() {
                 Vec::new()
             };
             let show_whats_new = !whats_new.is_empty();
-            app.manage(Mutex::new(App { path, saved, pending: None, watching: None, playing: None, synced: None, frame: None, drag_from: None, refunding: Vec::new(), refund_unchecked: false, refund_job: None, epoch: 0, editor_epoch: None, gems_job: 0, update_ready: None, update_offer: None, whats_new, gems: Gems::default(), area: None, season_league: None, season_tried: false, timer_wall: None }));
+            app.manage(Mutex::new(App { path, saved, pending: None, watching: None, playing: None, synced: None, frame: None, drag_from: None, refunding: Vec::new(), refund_unchecked: false, refund_job: None, epoch: 0, editor_epoch: None, gems_job: 0, update_ready: None, update_offer: None, whats_new, gems: Gems::default(), area: None, season_league: None, season_tried: false, timer_wall: None, prices: Prices::default() }));
             upgrade_build(app.handle().clone());
 
             // opening the app opens the Main window, as any app does; it stays in the tray after
