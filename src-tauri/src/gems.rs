@@ -87,6 +87,8 @@ pub struct GemRow {
     pub have_name: Option<String>,
     /// the socketed gem's own picture, when it's socketed
     pub have_icon: Option<String>,
+    /// its poe.ninja price at the wanted level and quality, once the player checked prices
+    pub price: Option<crate::prices::Price>,
 }
 
 #[derive(Debug, Serialize)]
@@ -247,6 +249,7 @@ pub fn compare(set: &SkillSet, owned: &[OwnedGem]) -> Comparison {
                     have_quality: have.map(|h| h.quality),
                     have_name: have.filter(|h| key(&h.name) != key(&gem.name)).map(|h| h.name.clone()),
                     have_icon: have.map(|h| h.icon.clone()).filter(|i| !i.is_empty()),
+                    price: None,
                 }
             })
             .collect();

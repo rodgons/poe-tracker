@@ -335,5 +335,22 @@
   "msg.anotherClass": "otra clase",
   "msg.otherClass": "{character} es {class}, pero esta versión del árbol es para {spec_class}.",
   "msg.slowDown": "pathofexile.com pidió ir más despacio. Vuelve a intentarlo en {seconds} segundos.",
-  "msg.poeError": "pathofexile.com respondió con un error ({code}). Inténtalo más tarde."
+  "msg.poeError": "pathofexile.com respondió con un error ({code}). Inténtalo más tarde.",
+  "prices.check": "Ver precios",
+  "prices.again": "Ver de nuevo",
+  "prices.checking": "Buscando precios…",
+  "prices.hint": "Busca los precios de esta liga en poe.ninja",
+  "prices.asOf": "poe.ninja, {when}",
+  "prices.chaos": "{n}c",
+  "prices.div": "{n} div",
+  "prices.source": {"one": "poe.ninja: {count} a la venta", "other": "poe.ninja: {count} a la venta"},
+  "prices.fewHint": "pocos a la venta, así que el precio es una estimación",
+  "prices.from": "desde",
+  "prices.fromHint": "el precio de la base: los modificadores elegidos pueden costar mucho más",
+  "prices.uniques": {"one": "{count} único", "other": "{count} únicos"},
+  "prices.missingGems": "Gemas que faltan",
+  "prices.skillSet": "Conjunto de gemas",
+  "prices.raresHint": "Los raros y mágicos no tienen precio aquí: su valor está en sus modificadores. Usa Trade ↗ para ver cuánto cuestan.",
+  "msg.pricesFailed": "No se pudieron obtener los precios de poe.ninja: {error}",
+  "msg.pricesNone": "poe.ninja no tiene precios para {league}."
 }
