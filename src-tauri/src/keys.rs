@@ -5,6 +5,7 @@
 // are also registered as OS hot keys, so the game never sees them. The game ignores
 // modifiers, so without that ⌥P would also open its passive tree. Nothing is ever
 // simulated or sent to the game. Each panel opens and closes only with its own hotkey.
+use crate::locks::ReadWrite;
 use rdev::{listen, EventType, Key};
 use serde::{Deserialize, Serialize};
 use std::sync::{
@@ -36,6 +37,13 @@ pub struct Bind {
 impl Bind {
     fn alt(code: &str) -> Bind {
         Bind { code: code.into(), alt: true, ctrl: false, shift: false, meta: false }
+    }
+
+    /// Alt, Ctrl or Cmd held with the key. While the game is in front a bind is the OS's
+    /// hot key and the game never sees it: a bare key (or Shift + key, a capital letter)
+    /// would vanish from the game, chat included.
+    fn has_modifier(&self) -> bool {
+        self.alt || self.ctrl || self.meta
     }
 }
 
@@ -91,18 +99,53 @@ impl Binds {
         ]
     }
 
-    /// Refuses empty binds and two actions on the same keys.
+    /// Refuses empty binds, binds without Alt, Ctrl or Cmd, and two actions on the same keys.
     pub fn check(&self) -> Result<(), String> {
         let all = self.all();
         for (i, (a, _)) in all.iter().enumerate() {
             if a.code.is_empty() {
                 return Err(crate::i18n::tr("msg.bindNeeded", &[]));
             }
+            if !a.has_modifier() {
+                return Err(crate::i18n::tr("msg.bindNeedsModifier", &[]));
+            }
             if all[..i].iter().any(|(b, _)| b == a) {
                 return Err(crate::i18n::tr("msg.bindShared", &[]));
             }
         }
         Ok(())
+    }
+}
+
+impl Binds {
+    /// Binds saved before a modifier was required: each bare one goes back to its default,
+    /// or all of them do if that would put two actions on the same keys. True when it changed.
+    pub fn repair(&mut self) -> bool {
+        if self.check().is_ok() {
+            return false;
+        }
+        let d = Binds::default();
+        let fields = [
+            (&mut self.toggle, d.toggle),
+            (&mut self.zoom_in, d.zoom_in),
+            (&mut self.zoom_out, d.zoom_out),
+            (&mut self.zoom_whole, d.zoom_whole),
+            (&mut self.pan_left, d.pan_left),
+            (&mut self.pan_right, d.pan_right),
+            (&mut self.pan_up, d.pan_up),
+            (&mut self.pan_down, d.pan_down),
+            (&mut self.gem_toggle, d.gem_toggle),
+            (&mut self.guide_toggle, d.guide_toggle),
+        ];
+        for (bind, default) in fields {
+            if bind.code.is_empty() || !bind.has_modifier() {
+                *bind = default;
+            }
+        }
+        if self.check().is_err() {
+            *self = Binds::default();
+        }
+        true
     }
 }
 
@@ -118,7 +161,7 @@ pub const VIEW: u16 = 0b1111_1110;
 
 /// Swaps the binds the hook listens for; takes effect on the next key press.
 pub fn set(binds: Binds) {
-    *BINDS.write().unwrap() = binds;
+    *BINDS.write_ok() = binds;
 }
 
 fn shortcut(b: &Bind) -> Option<Shortcut> {
@@ -134,7 +177,7 @@ fn shortcut(b: &Bind) -> Option<Shortcut> {
 /// The message for a hot key the OS delivered, when it's one of the grabbed binds.
 pub fn grabbed_message(pressed: &Shortcut) -> Option<Msg> {
     let grabbed = GRABBED.load(Ordering::Relaxed);
-    let binds = BINDS.read().unwrap();
+    let binds = BINDS.read_ok();
     let hit = binds
         .all()
         .into_iter()
@@ -153,7 +196,7 @@ pub fn grab(app: &AppHandle, want: u16) {
         return;
     }
     let os = app.global_shortcut();
-    let binds = BINDS.read().unwrap().clone();
+    let binds = BINDS.read_ok().clone();
     let mut now = had;
     for (i, (b, _)) in binds.all().iter().enumerate() {
         let bit = 1 << i;
@@ -254,7 +297,7 @@ pub fn spawn(tx: Sender<Msg>) {
                 held = Some(key);
                 let Some(code) = web_code(key) else { return };
                 // the callback runs inside the OS hook: hand off and return at once
-                let binds = BINDS.read().unwrap();
+                let binds = BINDS.read_ok();
                 let grabbed = GRABBED.load(Ordering::Relaxed);
                 let hit = binds.all().into_iter().enumerate().find(|(i, (b, _))| {
                     grabbed & 1 << i == 0
@@ -313,5 +356,35 @@ mod tests {
         assert!(b.check().is_err());
         b.zoom_in.code.clear();
         assert!(b.check().is_err());
+    }
+
+    #[test]
+    fn a_bind_needs_alt_ctrl_or_cmd() {
+        let bare = |code: &str, shift: bool| Bind { code: code.into(), alt: false, ctrl: false, shift, meta: false };
+        for (bind, ok) in [
+            (bare("KeyP", false), false),
+            (bare("KeyP", true), false),
+            (Bind { ctrl: true, ..bare("KeyP", false) }, true),
+            (Bind { meta: true, ..bare("KeyP", true) }, true),
+        ] {
+            let b = Binds { toggle: bind, ..Binds::default() };
+            assert_eq!(b.check().is_ok(), ok, "{:?}", (b.toggle.code, b.toggle.ctrl, b.toggle.shift, b.toggle.meta));
+        }
+    }
+
+    #[test]
+    fn saved_bare_binds_are_repaired() {
+        let mut b = Binds::default();
+        assert!(!b.repair(), "good binds stay");
+        b.toggle = Bind { code: "KeyT".into(), alt: false, ctrl: false, shift: false, meta: false };
+        b.zoom_in = Bind { code: "KeyZ".into(), alt: false, ctrl: true, shift: false, meta: false };
+        assert!(b.repair());
+        assert!(b.toggle == Binds::default().toggle, "the bare one goes back to its default");
+        assert_eq!(b.zoom_in.code, "KeyZ", "the others keep the player's choice");
+        // its default is taken by another custom bind: all go back
+        let mut b = Binds { toggle: Bind { code: "KeyT".into(), alt: false, ctrl: false, shift: false, meta: false }, gem_toggle: Bind::alt("KeyP"), ..Binds::default() };
+        assert!(b.repair());
+        assert!(b.check().is_ok());
+        assert!(b.gem_toggle == Binds::default().gem_toggle);
     }
 }

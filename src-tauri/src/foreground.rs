@@ -44,7 +44,7 @@ pub(crate) mod xconn {
             if cell.get().is_null() {
                 let d = xlib::XOpenDisplay(std::ptr::null());
                 if !d.is_null() {
-                    OURS.lock().unwrap().push(d as usize);
+                    crate::locks::Locked::locked(&OURS).push(d as usize);
                     INSTALL.call_once(|| {
                         let _ = PREVIOUS.set(xlib::XSetErrorHandler(Some(on_error)));
                     });

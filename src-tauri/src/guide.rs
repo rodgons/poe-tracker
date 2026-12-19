@@ -1,6 +1,7 @@
 // The Leveling guide: the campaign route (bundled by scripts/extract_route.py: our own act
 // files in Cyclon's order where written, exile-leveling's elsewhere), cut into Guide steps that each end with the area to enter next. Entering that area, or a
 // later step's area, moves the guide on; nothing moves it back except the player.
+use crate::locks::Locked;
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 use std::sync::OnceLock;
@@ -403,7 +404,7 @@ pub fn shop_searches(route: &Route, names: &[&str]) -> Vec<String> {
 fn search_token(route: &Route, name: &str) -> String {
     static CACHE: std::sync::OnceLock<std::sync::Mutex<HashMap<String, String>>> = std::sync::OnceLock::new();
     let cache = CACHE.get_or_init(Default::default);
-    if let Some(t) = cache.lock().unwrap().get(name) {
+    if let Some(t) = cache.locked().get(name) {
         return t.clone();
     }
     let lower = name.to_lowercase();
@@ -429,7 +430,7 @@ fn search_token(route: &Route, name: &str) -> String {
         Some(p) => p,
         None => format!("\"{lower}\""),
     };
-    cache.lock().unwrap().insert(name.to_string(), token.clone());
+    cache.locked().insert(name.to_string(), token.clone());
     token
 }
 
@@ -556,8 +557,9 @@ pub fn same_place(before: &[Step], current: usize, after: &[Step]) -> usize {
             return j;
         }
     }
-    // the last lines (no target) or the campaign done
-    after.len() - (before.len() - current).min(after.len())
+    // the last lines (no target) or the campaign done. A saved step past the end (the route
+    // got shorter in an update) is the campaign done, not an underflow.
+    after.len().saturating_sub(before.len().saturating_sub(current))
 }
 
 #[cfg(test)]
@@ -850,6 +852,8 @@ mod tests {
         assert_eq!(same_place(&oak, ruins(&oak), &kill), ruins(&kill));
         // done stays done
         assert_eq!(same_place(&kill, kill.len(), &oak), oak.len());
+        // a step saved past the end, as after an update that shortened the route
+        assert_eq!(same_place(&kill, kill.len() + 5, &oak), oak.len());
     }
 
     #[test]

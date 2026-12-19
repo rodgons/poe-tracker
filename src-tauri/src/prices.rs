@@ -150,6 +150,16 @@ impl Table {
     }
 }
 
+/// A league's table from poe.ninja answers already in hand: for benches/hot_paths.rs.
+#[cfg(feature = "bench")]
+pub fn table_from(league: &str, answers: &[(&str, &[u8])]) -> Result<Table, String> {
+    let mut table = Table { league: league.to_string(), ..Default::default() };
+    for (kind, body) in answers {
+        table.add(kind, serde_json::from_slice(body).map_err(|e| e.to_string())?);
+    }
+    Ok(table)
+}
+
 /// poe.ninja's league parameter: everything but letters and digits escaped.
 fn encode(s: &str) -> String {
     s.bytes()

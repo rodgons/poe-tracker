@@ -1,12 +1,16 @@
 [package]
 name = "poe-tracker"
-version = "0.21.0"
+version = "0.21.1"
 edition = "2021"
 license = "GPL-3.0-only"
 
 [lib]
 name = "poe_tracker_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
+
+[features]
+# exposes the app's hot paths to the benchmarks in benches/ (cargo bench --features bench)
+bench = []
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
@@ -46,3 +50,14 @@ windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_Graphic
 
 [target.'cfg(target_os = "linux")'.dependencies]
 x11 = { version = "2.18", features = ["xlib"] }
+
+[dev-dependencies]
+criterion = { version = "0.8.2", default-features = false, features = ["cargo_bench_support"] }
+# a mock app to run the log handler against in tests
+tauri = { version = "2", features = ["tray-icon", "test"] }
+
+# cargo bench --features bench (see benches/hot_paths.rs)
+[[bench]]
+name = "hot_paths"
+harness = false
+required-features = ["bench"]

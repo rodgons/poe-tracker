@@ -4,7 +4,7 @@ How the app says each GLOSSARY term and game word in Brazilian Portuguese (pt-BR
 
 ## Rules
 
-- Game words take the **game client's own word**, even where GGG's website or trade site differs (source: [poe-localized-terms.md](https://github.com/rodgons/poe-tracker/blob/research/poe-localized-terms/docs/research/poe-localized-terms.md), from the client's `ClientStrings`). Class names exactly as the client has them, including those it leaves in English.
+- Game words take the **game client's own word**, even where GGG's website or trade site differs (source: [poe-localized-terms.md](../research/poe-localized-terms.md), from the client's `ClientStrings`). Class names exactly as the client has them, including those it leaves in English.
 - **Build** and **Loadout** stay in English: it's what players say.
 - GGG writes pt-BR game terms in Title Case (Árvore de Passivas, Gema de Suporte); the app keeps that for game words and uses normal sentence case for its own text.
 - "Trade" stays as the site and players call it.

@@ -1,6 +1,7 @@
 // A corner panel showing the next passive points of a Path of Building tree spec,
 // toggled by the panel hotkey (Alt/Option+P) while Path of Exile is frontmost,
 // via a listen-only key hook. Nothing here ever sends input to the game.
+use locks::Locked;
 use serde::Serialize;
 use std::{
     collections::HashSet,
@@ -26,12 +27,16 @@ mod guide;
 mod i18n;
 mod items;
 mod keys;
+mod locks;
 #[cfg(target_os = "macos")]
 mod macos;
 mod placement;
 mod pob;
 mod poeapi;
 mod prices;
+#[cfg(feature = "bench")]
+#[doc(hidden)]
+pub mod bench;
 mod store;
 mod tree;
 
@@ -83,15 +88,38 @@ struct App {
     timer_wall: Option<u64>,
     /// poe.ninja prices, fetched when the player presses Check prices
     prices: Prices,
+    /// what the log changed while it hadn't said who is playing, so it can be undone when
+    /// that turns out to be another Character
+    unconfirmed: Option<Unconfirmed>,
 }
+
+/// The followed Character as it was when the log began changing it without having named who
+/// is playing (the game or the app just started), and the lines that changed it since. A
+/// level-up line settles it: the followed Character's keeps the changes; another's undoes
+/// them and, when that Character has a Loadout, plays the lines again there.
+struct Unconfirmed {
+    /// the `epoch` it was taken at: once the player changes Loadout or spec it no longer applies
+    epoch: u64,
+    allocated: Vec<u32>,
+    refunding: Vec<u32>,
+    /// the Character's Leveling guide progress; None when it had none
+    guide: Option<store::GuideProgress>,
+    best_acts: Vec<Option<u64>>,
+    lines: Vec<String>,
+    /// a passive changed since the profile last said what the followed Character's tree holds
+    passives: bool,
+}
+
+/// The most lines kept for replaying on another Character: a long session's worth.
+const UNCONFIRMED_LINES: usize = 5000;
 
 /// The last price check, for the league Trade links search.
 #[derive(Default)]
 struct Prices {
     table: Option<prices::Table>,
     busy: bool,
-    /// why the last check failed
-    error: Option<String>,
+    /// the league of the last check, and why it failed
+    error: Option<(String, String)>,
 }
 
 /// What the Items and Gems sections show about prices.
@@ -135,6 +163,81 @@ struct Gems {
 const GEMS_EVERY: Duration = Duration::from_secs(60);
 
 impl App {
+    fn new(path: PathBuf, saved: store::Saved, whats_new: Vec<changelog::Entry>) -> App {
+        App {
+            path,
+            saved,
+            pending: None,
+            watching: None,
+            playing: None,
+            synced: None,
+            frame: None,
+            drag_from: None,
+            refunding: Vec::new(),
+            refund_unchecked: false,
+            refund_job: None,
+            epoch: 0,
+            editor_epoch: None,
+            gems_job: 0,
+            update_ready: None,
+            update_offer: None,
+            whats_new,
+            gems: Gems::default(),
+            area: None,
+            season_league: None,
+            season_tried: false,
+            timer_wall: None,
+            prices: Prices::default(),
+            unconfirmed: None,
+        }
+    }
+
+    /// Before a line changes the followed Character while nobody is known to be playing:
+    /// remember how it was (once), and the line.
+    fn note_unconfirmed(&mut self, line: &str, passive: bool) {
+        if self.playing.is_some() {
+            return;
+        }
+        if self.unconfirmed.as_ref().is_some_and(|u| u.epoch != self.epoch) {
+            self.unconfirmed = None;
+        }
+        if self.unconfirmed.is_none() {
+            let s = &self.saved;
+            self.unconfirmed = Some(Unconfirmed {
+                epoch: self.epoch,
+                allocated: s.allocated.clone(),
+                refunding: self.refunding.clone(),
+                guide: s.guide.get(&s.character.to_lowercase()).cloned(),
+                best_acts: s.best_acts.clone(),
+                lines: Vec::new(),
+                passives: false,
+            });
+        }
+        if let Some(u) = self.unconfirmed.as_mut() {
+            if u.lines.len() < UNCONFIRMED_LINES {
+                u.lines.push(line.to_string());
+            }
+            u.passives |= passive;
+        }
+    }
+
+    /// The log named another Character: put the followed one back as it was before the
+    /// unconfirmed lines. Returns those lines, for that other Character.
+    fn undo_unconfirmed(&mut self) -> Option<Vec<String>> {
+        let u = self.unconfirmed.take().filter(|u| u.epoch == self.epoch)?;
+        let s = &mut self.saved;
+        s.allocated = u.allocated;
+        let key = s.character.to_lowercase();
+        match u.guide {
+            Some(g) => drop(s.guide.insert(key, g)),
+            None => drop(s.guide.remove(&key)),
+        }
+        s.best_acts = u.best_acts;
+        self.refunding = u.refunding;
+        self.timer_wall = None;
+        Some(u.lines)
+    }
+
     /// Ticking pauses while the log shows a different character playing.
     fn paused_for(&self) -> Option<&str> {
         let playing = self.playing.as_deref()?;
@@ -204,7 +307,7 @@ pub enum Msg {
     /// the frontmost app, and its window frame when it's the game
     Frontmost(String, Option<gamewin::Frame>),
     /// the player saved new key binds
-    Rebind(keys::Binds),
+    Rebind(Box<keys::Binds>),
 }
 
 /// Where key presses go: the toggle loop.
@@ -229,10 +332,10 @@ fn permission() -> &'static str {
 
 /// Imports the Character's gems in the background. `asked` (Save, Re-sync) skips the
 /// throttle; area changes and opening the Gems section don't.
-fn import_gems(handle: &AppHandle, asked: bool) {
+fn import_gems<R: tauri::Runtime>(handle: &AppHandle<R>, asked: bool) {
     let job = {
         let st = handle.state::<AppState>();
-        let mut st = st.lock().unwrap();
+        let mut st = st.locked();
         let s = &st.saved;
         let ready = s.build.is_some() && !s.account.is_empty() && !s.character.is_empty();
         let recent = st.gems.tried.is_some_and(|t| t.elapsed() < GEMS_EVERY);
@@ -252,7 +355,7 @@ fn import_gems(handle: &AppHandle, asked: bool) {
     std::thread::spawn(move || {
         let got = poeapi::items(&account, &character);
         let st = app.state::<AppState>();
-        let mut st = st.lock().unwrap();
+        let mut st = st.locked();
         // the Character changed while importing: this answer is someone else's. A newer
         // import (after a Loadout switch) owns `busy`; the windows still hear it ended.
         let latest = st.gems_job == job;
@@ -374,7 +477,8 @@ fn prices_view(app: &App) -> PricesView {
         busy: app.prices.busy,
         at: table.map(|t| t.at),
         divine: table.and_then(|t| t.divine),
-        error: app.prices.error.clone(),
+        // a failed check for another league says nothing about this one
+        error: app.prices.error.as_ref().filter(|(l, _)| *l == league).map(|(_, e)| e.clone()),
         few: prices::FEW,
     }
 }
@@ -382,7 +486,7 @@ fn prices_view(app: &App) -> PricesView {
 /// Check prices: poe.ninja's for the league, unless the last check is under five minutes old.
 #[tauri::command]
 fn check_prices(app: AppHandle, state: State<'_, AppState>) {
-    let mut st = state.lock().unwrap();
+    let mut st = state.locked();
     let league = trade_league(&st);
     if st.prices.busy || league.is_empty() || !prices::tradeable(&league) {
         return;
@@ -398,11 +502,11 @@ fn check_prices(app: AppHandle, state: State<'_, AppState>) {
     std::thread::spawn(move || {
         let result = prices::fetch(&league, now_secs());
         let st = app.state::<AppState>();
-        let mut st = st.lock().unwrap();
+        let mut st = st.locked();
         st.prices.busy = false;
         match result {
             Ok(table) => st.prices.table = Some(table),
-            Err(e) => st.prices.error = Some(e),
+            Err(e) => st.prices.error = Some((league, e)),
         }
         drop(st);
         let _ = app.emit("items", ());
@@ -414,7 +518,7 @@ fn check_prices(app: AppHandle, state: State<'_, AppState>) {
 // building a view takes a few milliseconds under the state lock.
 #[tauri::command(async)]
 fn gems_view(state: State<'_, AppState>) -> Option<GemsView> {
-    gems_view_of(&state.lock().unwrap())
+    gems_view_of(&state.locked())
 }
 
 /// The Gems section opened: import again if the last import is over a minute old.
@@ -426,7 +530,7 @@ fn refresh_gems(app: AppHandle) {
 /// The player's Skill set pick; None follows the Tree spec again.
 #[tauri::command]
 fn set_skill_set(skill_set: Option<usize>, app: AppHandle, state: State<'_, AppState>) -> Result<(), String> {
-    let mut st = state.lock().unwrap();
+    let mut st = state.locked();
     st.saved.skill_set = skill_set;
     store::save(&st.path, &st.saved)?;
     drop(st);
@@ -483,13 +587,13 @@ fn items_view_of(app: &App) -> Option<ItemsView> {
 
 #[tauri::command(async)]
 fn items_view(state: State<'_, AppState>) -> Option<ItemsView> {
-    items_view_of(&state.lock().unwrap())
+    items_view_of(&state.locked())
 }
 
 /// The Items section opened: without a Character's league, learn this season's once, for Trade links.
 #[tauri::command]
 fn refresh_items(app: AppHandle, state: State<'_, AppState>) {
-    let mut st = state.lock().unwrap();
+    let mut st = state.locked();
     if !st.saved.league.is_empty() || st.season_tried {
         return;
     }
@@ -498,7 +602,7 @@ fn refresh_items(app: AppHandle, state: State<'_, AppState>) {
     std::thread::spawn(move || {
         let league = poeapi::season_league();
         let st = app.state::<AppState>();
-        let mut st = st.lock().unwrap();
+        let mut st = st.locked();
         // offline or the site down: the next time the Items section opens asks again
         let Some(league) = league else {
             st.season_tried = false;
@@ -513,7 +617,7 @@ fn refresh_items(app: AppHandle, state: State<'_, AppState>) {
 /// The player's Item set pick; None follows the Tree spec again.
 #[tauri::command]
 fn set_item_set(item_set: Option<usize>, app: AppHandle, state: State<'_, AppState>) -> Result<(), String> {
-    let mut st = state.lock().unwrap();
+    let mut st = state.locked();
     st.saved.item_set = item_set;
     store::save(&st.path, &st.saved)?;
     drop(st);
@@ -523,10 +627,10 @@ fn set_item_set(item_set: Option<usize>, app: AppHandle, state: State<'_, AppSta
 
 /// Builds saved before v0.6 kept only their trees: read the pasted build again for its
 /// Skill sets (and the raw spec titles that pair with them).
-fn upgrade_build(handle: AppHandle) {
+fn upgrade_build<R: tauri::Runtime>(handle: AppHandle<R>) {
     let input = {
         let st = handle.state::<AppState>();
-        let st = st.lock().unwrap();
+        let st = st.locked();
         match &st.saved.build {
             Some(b) if (b.skill_sets.is_empty() || !b.has_items) && !st.saved.input.is_empty() => st.saved.input.clone(),
             _ => return,
@@ -535,7 +639,7 @@ fn upgrade_build(handle: AppHandle) {
     std::thread::spawn(move || {
         let Ok(fresh) = pob::code_from_input(&input).and_then(|c| pob::decode(&c)) else { return };
         let st = handle.state::<AppState>();
-        let mut st = st.lock().unwrap();
+        let mut st = st.locked();
         if st.saved.input != input {
             return;
         }
@@ -602,7 +706,7 @@ fn position_panel(app: &AppHandle, win: &WebviewWindow) {
     let label = win.label();
     let (frame, spot, dragging) = {
         let st = app.state::<AppState>();
-        let st = st.lock().unwrap();
+        let st = st.locked();
         let spot = match label {
             GEM_PANEL => st.saved.gem_spot,
             GUIDE_PANEL => st.saved.guide_spot,
@@ -662,10 +766,10 @@ fn window(app: &AppHandle, label: &str) -> Option<WebviewWindow> {
         let handle = app.clone();
         win.on_window_event(move |e| {
             if let tauri::WindowEvent::Destroyed = e {
-                MAIN_QUEUE.lock().unwrap().0 = false;
+                MAIN_QUEUE.locked().0 = false;
                 // an editor left open closes with it, as if closed without saving
                 if let Some(st) = handle.try_state::<AppState>() {
-                    let mut st = st.lock().unwrap();
+                    let mut st = st.locked();
                     st.pending = None;
                     st.editor_epoch = None;
                 }
@@ -743,7 +847,7 @@ static MAIN_QUEUE: Mutex<(bool, Vec<(&'static str, serde_json::Value)>)> = Mutex
 /// Sends `event` to the Main window, or keeps it until the window has loaded: it's made on
 /// opening and destroyed on closing, so it may not exist yet.
 fn emit_main<S: Serialize + Clone>(app: &AppHandle, event: &'static str, payload: S) {
-    let mut queue = MAIN_QUEUE.lock().unwrap();
+    let mut queue = MAIN_QUEUE.locked();
     if queue.0 {
         drop(queue);
         let _ = app.emit_to("main", event, payload);
@@ -757,7 +861,7 @@ fn emit_main<S: Serialize + Clone>(app: &AppHandle, event: &'static str, payload
 /// The Main window has loaded: it takes what was sent to it before, and hears the rest live.
 #[tauri::command]
 fn main_ready() -> Vec<(&'static str, serde_json::Value)> {
-    let mut queue = MAIN_QUEUE.lock().unwrap();
+    let mut queue = MAIN_QUEUE.locked();
     queue.0 = true;
     std::mem::take(&mut queue.1)
 }
@@ -809,7 +913,7 @@ fn run_toggle_loop(app: AppHandle, rx: mpsc::Receiver<Msg>) {
                 let shown = visible || gems_visible || guide_visible;
                 let moved = {
                     let st = app.state::<AppState>();
-                    let mut st = st.lock().unwrap();
+                    let mut st = st.locked();
                     // the poll looks for the game window only while a panel shows; one sent just
                     // before a panel opened has none, so the frame found on opening stays
                     let frame = match frame {
@@ -832,7 +936,7 @@ fn run_toggle_loop(app: AppHandle, rx: mpsc::Receiver<Msg>) {
                 }
                 frontmost = name;
             }
-            Msg::Rebind(binds) => keys::rebind(&app, binds),
+            Msg::Rebind(binds) => keys::rebind(&app, *binds),
             _ => continue,
         }
         let shown = visible || gems_visible || guide_visible;
@@ -840,10 +944,10 @@ fn run_toggle_loop(app: AppHandle, rx: mpsc::Receiver<Msg>) {
         // a panel opening needs the game window now, not at the next poll
         if shown && foreground::is_poe(&frontmost) {
             let st = app.state::<AppState>();
-            let missing = st.lock().unwrap().frame.is_none();
+            let missing = st.locked().frame.is_none();
             if missing {
                 let frame = gamewin::frontmost_frame();
-                st.lock().unwrap().frame = frame;
+                st.locked().frame = frame;
             }
         }
         // take the binds from the game only while it's in front (zoom and pan only with the panel shown)
@@ -944,20 +1048,42 @@ fn panel_view_of(app: &App) -> Option<tree::PanelView> {
 }
 
 /// Applies one Client.txt line to the Allocated nodes, then saves and redraws.
-fn on_log_line(handle: &AppHandle, line: &str) {
-    let Some(event) = clientlog::parse(line) else { return };
+fn on_log_line<R: tauri::Runtime>(handle: &AppHandle<R>, line: &str) {
     let state = handle.state::<AppState>();
-    let mut guard = state.lock().unwrap();
-    let app = &mut *guard;
+    let mut guard = state.locked();
+    apply_line(handle, &mut guard, line);
+}
+
+fn apply_line<R: tauri::Runtime>(handle: &AppHandle<R>, app: &mut App, line: &str) {
+    let Some(event) = clientlog::parse(line) else { return };
     let t = tree::tree();
     let changed = match event {
         clientlog::Event::LevelUp { character, level } => {
+            let followed = character.eq_ignore_ascii_case(&app.saved.character);
+            let mut undone = None;
+            if followed {
+                // it was the followed Character all along: what the log did stands
+                app.unconfirmed = None;
+            } else {
+                // someone else was playing: what the log did since the game started wasn't the
+                // followed Character's
+                undone = app.undo_unconfirmed();
+                if undone.is_some() {
+                    let _ = store::save(&app.path, &app.saved);
+                    let _ = handle.emit("guide", ());
+                }
+            }
+            let mut changed = undone.is_some();
             // another Character with a Loadout of its own: follow it there
-            if !character.eq_ignore_ascii_case(&app.saved.character) {
+            if !followed {
                 if let Some(i) = app.saved.latest_for(&character) {
                     if app.saved.switch_to(i).is_ok() {
                         app.playing = Some(character.clone());
                         switched(handle, app);
+                        // the lines were this Character's: they count here
+                        for l in undone.take().unwrap_or_default() {
+                            apply_line(handle, app, &l);
+                        }
                     }
                 }
             }
@@ -966,12 +1092,22 @@ fn on_log_line(handle: &AppHandle, line: &str) {
                 let _ = store::save(&app.path, &app.saved);
                 let _ = handle.emit("guide", ());
             }
-            let changed = app.playing.as_deref() != Some(character.as_str());
+            changed |= app.playing.as_deref() != Some(character.as_str());
             app.playing = Some(character);
             changed
         }
+        // the game started: whoever plays now is anyone's guess until a level-up says
+        clientlog::Event::Opened => {
+            if let Some(timer) = app.saved.guide_mut().timer.as_mut() {
+                timer.last = None;
+            }
+            let was_paused = app.paused_for().is_some();
+            app.playing = None;
+            was_paused
+        }
         _ if app.paused_for().is_some() => false,
         clientlog::Event::Allocated { id, name } => {
+            app.note_unconfirmed(line, true);
             let Some(build) = app.saved.build.as_ref() else { return };
             let Some(Ok(plan)) = build.specs.get(app.saved.spec).map(tree::Plan::cached) else { return };
             let have: HashSet<u32> = app.saved.allocated.iter().copied().collect();
@@ -993,6 +1129,7 @@ fn on_log_line(handle: &AppHandle, line: &str) {
         }
         // logged on the click, before Apply or Cancel: keep the node until an import says
         clientlog::Event::Unallocated { id, name } => {
+            app.note_unconfirmed(line, true);
             let have = app.saved.allocated.clone();
             match t.node_for_log(&id, &name, have) {
                 Some(hash) if app.saved.allocated.contains(&hash) && !app.refunding.contains(&hash) => {
@@ -1002,13 +1139,8 @@ fn on_log_line(handle: &AppHandle, line: &str) {
                 _ => false,
             }
         }
-        clientlog::Event::Opened => {
-            if let Some(timer) = app.saved.guide_mut().timer.as_mut() {
-                timer.last = None;
-            }
-            false
-        }
         clientlog::Event::Entered { area, level, at } => {
+            app.note_unconfirmed(line, false);
             app.area = Some((area.clone(), level));
             if let Some(at) = at.filter(|_| !app.saved.run_timer_off) {
                 let route = guide::route();
@@ -1044,7 +1176,11 @@ fn on_log_line(handle: &AppHandle, line: &str) {
             let s = &app.saved;
             let spec = s.build.as_ref().and_then(|b| b.specs.get(s.spec));
             let idle = app.refund_job != Some(app.epoch);
-            if let Some(spec) = spec.filter(|_| idle && !app.refunding.is_empty() && !app.refund_unchecked && !s.account.is_empty()) {
+            // refunds to settle, or points taken before the log said who is playing: the
+            // profile says what the followed Character's tree really holds
+            let refunds = !app.refunding.is_empty() && !app.refund_unchecked;
+            let unsure = app.unconfirmed.as_ref().is_some_and(|u| u.passives);
+            if let Some(spec) = spec.filter(|_| idle && (refunds || unsure) && !s.account.is_empty()) {
                 let job = (s.account.clone(), s.character.clone(), spec.clone());
                 app.refund_job = Some(app.epoch);
                 settle_refunds(handle, job, app.epoch, app.refunding.clone());
@@ -1062,12 +1198,12 @@ fn on_log_line(handle: &AppHandle, line: &str) {
 /// Imports the Character from pathofexile.com to learn which pending refunds (`sent`)
 /// were applied. When it can't, the refunds wait for a Re-sync. `epoch` is the Loadout's
 /// when it started: if another became active since, the answer isn't its.
-fn settle_refunds(handle: &AppHandle, (account, character, spec): (String, String, pob::Spec), epoch: u64, sent: Vec<u32>) {
+fn settle_refunds<R: tauri::Runtime>(handle: &AppHandle<R>, (account, character, spec): (String, String, pob::Spec), epoch: u64, sent: Vec<u32>) {
     let app = handle.clone();
     std::thread::spawn(move || {
         let imported = import_allocated(&account, &character, &spec);
         let st = app.state::<AppState>();
-        let mut st = st.lock().unwrap();
+        let mut st = st.locked();
         if st.refund_job == Some(epoch) {
             st.refund_job = None;
         }
@@ -1078,11 +1214,25 @@ fn settle_refunds(handle: &AppHandle, (account, character, spec): (String, Strin
             Ok(allocated) => {
                 st.saved.allocated = allocated;
                 // refunds clicked after the import set out wait for the next area change
-                let App { refunding, saved, .. } = &mut *st;
+                let App { refunding, saved, unconfirmed, .. } = &mut *st;
                 refunding.retain(|n| !sent.contains(n) && saved.allocated.contains(n));
+                // the profile is the followed Character's whoever plays: undoing goes back to it
+                if let Some(u) = unconfirmed.as_mut() {
+                    u.allocated = saved.allocated.clone();
+                    u.refunding = refunding.clone();
+                    u.passives = false;
+                }
                 let _ = store::save(&st.path, &st.saved);
             }
-            Err(_) => st.refund_unchecked = true,
+            Err(_) => {
+                if !sent.is_empty() {
+                    st.refund_unchecked = true;
+                }
+                // a private profile: don't ask again every area change
+                if let Some(u) = st.unconfirmed.as_mut() {
+                    u.passives = false;
+                }
+            }
         }
         emit_plan(&app, panel_view_of(&st));
     });
@@ -1094,14 +1244,14 @@ fn settle_refunds(handle: &AppHandle, (account, character, spec): (String, Strin
 /// window, so a shared name let the Main window's empty one blank the Corner panel.
 /// Sends every view again, so text Rust wrote into them follows a new Language.
 fn refresh_views(app: &AppHandle) {
-    let view = app.try_state::<AppState>().and_then(|st| panel_view_of(&st.lock().unwrap()));
+    let view = app.try_state::<AppState>().and_then(|st| panel_view_of(&st.locked()));
     emit_plan(app, view);
     for event in ["gems", "items", "guide"] {
         let _ = app.emit(event, ());
     }
 }
 
-fn emit_plan(handle: &AppHandle, view: Option<tree::PanelView>) {
+fn emit_plan<R: tauri::Runtime>(handle: &AppHandle<R>, view: Option<tree::PanelView>) {
     let _ = handle.emit_to("corner", "plan", view);
     let _ = handle.emit_to("main", "points_changed", ());
 }
@@ -1109,10 +1259,10 @@ fn emit_plan(handle: &AppHandle, view: Option<tree::PanelView>) {
 /// Follows Client.txt for the app's lifetime, switching files when the player picks another.
 fn follow_log(handle: AppHandle) {
     loop {
-        let path = handle.state::<AppState>().lock().unwrap().log_path();
+        let path = handle.state::<AppState>().locked().log_path();
         {
             let state = handle.state::<AppState>();
-            let mut app = state.lock().unwrap();
+            let mut app = state.locked();
             if app.watching != path {
                 app.watching = path.clone();
                 emit_plan(&handle, panel_view_of(&app));
@@ -1128,7 +1278,7 @@ fn follow_log(handle: AppHandle) {
             |line| on_log_line(&handle, line),
             || {
                 let app = handle.state::<AppState>();
-                let app = app.lock().unwrap();
+                let app = app.locked();
                 // switch when the player picks another file, or, when they haven't picked
                 // one, when the game starts writing a different usual log
                 let still = match &app.saved.log_path {
@@ -1148,23 +1298,23 @@ async fn load_build(input: String, state: State<'_, AppState>) -> Result<Loaded,
         .await
         .map_err(|e| e.to_string())??;
     let loaded = Loaded { specs: spec_choices(&build), active: build.active };
-    state.lock().unwrap().pending = Some((input, build));
+    state.locked().pending = Some((input, build));
     Ok(loaded)
 }
 
 /// The spec's points in the order the panel will suggest them.
 #[tauri::command(async)]
 fn spec_order(spec: usize, state: State<'_, AppState>) -> Result<Vec<String>, String> {
-    let app = state.lock().unwrap();
+    let app = state.locked();
     let build = app.pending.as_ref().map(|(_, b)| b).or(app.saved.build.as_ref()).ok_or_else(|| i18n::tr("msg.noBuild", &[]))?;
     let plan = tree::Plan::cached(build.specs.get(spec).ok_or_else(|| i18n::tr("msg.noSuchSpec", &[]))?)?;
     let t = tree::tree();
-    Ok(plan.order(t, &HashSet::new()).iter().map(|id| t.nodes[id].name.clone()).collect())
+    Ok(plan.order(t, &HashSet::new()).iter().filter_map(|id| t.nodes.get(id)).map(|n| n.name.clone()).collect())
 }
 
 #[tauri::command(async)]
 fn current_setup(state: State<'_, AppState>) -> Setup {
-    current_setup_of(&state.lock().unwrap())
+    current_setup_of(&state.locked())
 }
 
 fn current_setup_of(app: &App) -> Setup {
@@ -1189,7 +1339,7 @@ fn current_setup_of(app: &App) -> Setup {
 
 #[tauri::command]
 fn key_binds(state: State<'_, AppState>) -> keys::Binds {
-    state.lock().unwrap().saved.binds.clone()
+    state.locked().saved.binds.clone()
 }
 
 /// Saves new key binds and listens for them at once; None puts back the defaults.
@@ -1197,10 +1347,10 @@ fn key_binds(state: State<'_, AppState>) -> keys::Binds {
 fn set_binds(binds: Option<keys::Binds>, app: AppHandle, state: State<'_, AppState>) -> Result<keys::Binds, String> {
     let binds = binds.unwrap_or_default();
     binds.check()?;
-    let mut guard = state.lock().unwrap();
+    let mut guard = state.locked();
     guard.saved.binds = binds.clone();
     store::save(&guard.path, &guard.saved)?;
-    let _ = app.state::<KeyTx>().0.lock().unwrap().send(Msg::Rebind(binds.clone()));
+    let _ = app.state::<KeyTx>().0.locked().send(Msg::Rebind(Box::new(binds.clone())));
     let _ = app.emit("binds", &binds);
     Ok(binds)
 }
@@ -1211,7 +1361,7 @@ async fn choose_log(app: AppHandle, state: State<'_, AppState>) -> Result<Option
     use tauri_plugin_dialog::DialogExt;
     let picked = app.dialog().file().set_title(i18n::tr("msg.findLog", &[])).blocking_pick_file();
     let Some(path) = picked.and_then(|p| p.into_path().ok()) else { return Ok(None) };
-    let mut guard = state.lock().unwrap();
+    let mut guard = state.locked();
     guard.saved.log_path = Some(path.clone());
     store::save(&guard.path, &guard.saved)?;
     Ok(Some(path.display().to_string()))
@@ -1232,7 +1382,7 @@ fn import_allocated(account: &str, character: &str, spec: &pob::Spec) -> Result<
             &[("character", &character), ("class", &class(passives.class_id)), ("spec_class", &class(spec.class_id))],
         ));
     }
-    let mut allocated: Vec<u32> = plan.from_import(t, &passives.hashes).into_iter().collect();
+    let mut allocated: Vec<u32> = plan.allocated_from_import(t, &passives.hashes).into_iter().collect();
     allocated.sort_unstable();
     Ok(allocated)
 }
@@ -1269,7 +1419,7 @@ async fn save_setup(
         return Err(i18n::tr("build.nameIt", &[]));
     }
     let (chosen, kept, tracked, epoch) = {
-        let st = state.lock().unwrap();
+        let st = state.locked();
         if st.editor_epoch.is_some_and(|e| e != st.epoch) {
             return Err(switched_under());
         }
@@ -1307,7 +1457,7 @@ async fn save_setup(
                 .map_err(|e| if poeapi::is_private(&e) { e } else { i18n::tr("msg.orByHand", &[("error", &e)]) })?
         }
     };
-    let mut guard = state.lock().unwrap();
+    let mut guard = state.locked();
     let st = &mut *guard;
     // the game log switched Loadouts while importing: these points are for the one being edited
     if st.epoch != epoch {
@@ -1343,7 +1493,8 @@ async fn save_setup(
     st.refunding.clear();
     st.refund_unchecked = false;
     // saving (or re-syncing) says the Character is the one playing
-    st.playing = None;
+    st.playing = Some(st.saved.character.clone());
+    st.unconfirmed = None;
     st.synced = None;
     loadouts_changed(&app, st)?;
     emit_plan(&app, panel_view_of(st));
@@ -1358,7 +1509,7 @@ async fn save_setup(
 /// How many Next points the panel numbers: saved as soon as the player changes it.
 #[tauri::command]
 fn set_points(points: usize, app: AppHandle, state: State<'_, AppState>) -> Result<usize, String> {
-    let mut guard = state.lock().unwrap();
+    let mut guard = state.locked();
     let st = &mut *guard;
     st.saved.points = points.clamp(1, MAX_POINTS);
     store::save(&st.path, &st.saved)?;
@@ -1371,7 +1522,7 @@ fn set_points(points: usize, app: AppHandle, state: State<'_, AppState>) -> Resu
 /// starts counting at the next area change, so the time it was off isn't counted.
 #[tauri::command]
 fn set_run_timer(on: bool, app: AppHandle, state: State<'_, AppState>) -> Result<bool, String> {
-    let mut st = state.lock().unwrap();
+    let mut st = state.locked();
     st.saved.run_timer_off = !on;
     if let Some(timer) = st.saved.guide_mut().timer.as_mut() {
         timer.last = None;
@@ -1386,7 +1537,7 @@ fn set_run_timer(on: bool, app: AppHandle, state: State<'_, AppState>) -> Result
 /// Every page's strings in the current Language, and the choices for the Settings picker.
 #[tauri::command]
 fn i18n(state: State<'_, AppState>) -> i18n::Strings {
-    i18n::strings(state.lock().unwrap().saved.language.clone())
+    i18n::strings(state.locked().saved.language.clone())
 }
 
 /// The Settings Language picker: a language's tag, or None to follow the system. Saved at once;
@@ -1394,7 +1545,7 @@ fn i18n(state: State<'_, AppState>) -> i18n::Strings {
 #[tauri::command]
 fn set_language(language: Option<String>, app: AppHandle, state: State<'_, AppState>) -> Result<String, String> {
     let lang = {
-        let mut guard = state.lock().unwrap();
+        let mut guard = state.locked();
         let st = &mut *guard;
         st.saved.language = language;
         store::save(&st.path, &st.saved)?;
@@ -1424,7 +1575,7 @@ struct AppInfo {
 
 #[tauri::command]
 fn app_info(app: AppHandle, state: State<'_, AppState>) -> AppInfo {
-    let st = state.lock().unwrap();
+    let st = state.locked();
     AppInfo {
         version: app.package_info().version.to_string(),
         update: st.update_ready.clone(),
@@ -1435,14 +1586,14 @@ fn app_info(app: AppHandle, state: State<'_, AppState>) -> AppInfo {
 /// What's new since the version the player last ran; empty once they've closed it.
 #[tauri::command]
 fn whats_new(state: State<'_, AppState>) -> Vec<changelog::Entry> {
-    let st = state.lock().unwrap();
+    let st = state.locked();
     st.whats_new.iter().map(|e| changelog::Entry { version: e.version.clone(), changes: e.changes.clone() }).collect()
 }
 
 /// The player closed the What's new pop-up: it won't show again until the next version.
 #[tauri::command]
 fn whats_new_seen(app: AppHandle, state: State<'_, AppState>) -> Result<(), String> {
-    let mut st = state.lock().unwrap();
+    let mut st = state.locked();
     st.whats_new.clear();
     st.saved.seen_version = app.package_info().version.to_string();
     store::save(&st.path, &st.saved)
@@ -1452,7 +1603,7 @@ fn whats_new_seen(app: AppHandle, state: State<'_, AppState>) -> Result<(), Stri
 /// into it. (On Windows the installer closes the app itself.)
 #[tauri::command]
 async fn install_update(app: AppHandle) -> Result<(), String> {
-    let update = app.state::<AppState>().lock().unwrap().update_offer.clone().ok_or_else(|| i18n::tr("msg.noUpdate", &[]))?;
+    let update = app.state::<AppState>().locked().update_offer.clone().ok_or_else(|| i18n::tr("msg.noUpdate", &[]))?;
     let _ = app.emit("update_progress", &update.version);
     update.download_and_install(|_, _| {}, || {}).await.map_err(|e| i18n::tr("msg.updateFailed", &[("error", &e)]))?;
     app.restart();
@@ -1510,7 +1661,7 @@ struct ResyncError {
 fn resync(app: &AppHandle) {
     let job = {
         let st = app.state::<AppState>();
-        let st = st.lock().unwrap();
+        let st = st.locked();
         let s = &st.saved;
         match s.build.as_ref().and_then(|b| b.specs.get(s.spec)) {
             Some(spec) if !s.account.is_empty() && !s.character.is_empty() => {
@@ -1523,7 +1674,7 @@ fn resync(app: &AppHandle) {
         import_gems(app, true);
     }
     let Some((account, character, spec, epoch)) = job else {
-        let has_build = app.state::<AppState>().lock().unwrap().saved.build.is_some();
+        let has_build = app.state::<AppState>().locked().saved.build.is_some();
         if has_build {
             emit_main(app, "resync_error", ResyncError { message: i18n::tr("msg.resyncNeedsAccount", &[]), needs_account: true });
         }
@@ -1533,7 +1684,7 @@ fn resync(app: &AppHandle) {
     std::thread::spawn(move || match import_allocated(&account, &character, &spec) {
         Ok(allocated) => {
             let st = app.state::<AppState>();
-            let mut st = st.lock().unwrap();
+            let mut st = st.locked();
             // another Loadout became active while importing: these points aren't its
             if st.epoch != epoch {
                 drop(st);
@@ -1541,7 +1692,8 @@ fn resync(app: &AppHandle) {
                 return;
             }
             st.saved.allocated = allocated;
-            st.playing = None;
+            st.playing = Some(character.clone());
+            st.unconfirmed = None;
             st.refunding.clear();
             st.refund_unchecked = false;
             st.synced = Some(i18n::tr("msg.resyncedFrom", &[("character", &character)]));
@@ -1587,7 +1739,7 @@ fn drag_panel(
     let scale = win.scale_factor().map_err(|e| e.to_string())?;
     let pos = win.outer_position().map_err(|e| e.to_string())?;
     let size = logical_size(&win);
-    let mut st = state.lock().unwrap();
+    let mut st = state.locked();
     if phase == "start" {
         st.drag_from = Some((pos.x as f64 / scale, pos.y as f64 / scale));
         return Ok(());
@@ -1684,11 +1836,14 @@ struct TimerView {
 /// `current`: only the current step, for the Guide panel, which shows nothing else. The
 /// whole campaign is ~125 KB of JSON, sent again on every area change.
 fn guide_view(current: Option<bool>, state: State<'_, AppState>) -> GuideView {
-    let st = state.lock().unwrap();
+    guide_view_of(&state.locked(), current == Some(true))
+}
+
+fn guide_view_of(st: &App, current: bool) -> GuideView {
     let route = guide::route();
     let progress = st.saved.guide_progress();
     let mut steps = guide::steps(route, &progress.options);
-    let plan = gem_plan(&st);
+    let plan = gem_plan(st);
     if let Some(plan) = &plan {
         guide::pick_gems(route, &mut steps, plan);
     }
@@ -1725,7 +1880,7 @@ fn guide_view(current: Option<bool>, state: State<'_, AppState>) -> GuideView {
         acts: (1..=10).filter_map(|a| Some((a, t.act_time(a)?, st.saved.best_acts.get(a as usize).copied().flatten()))).collect(),
         break_secs: guide::BREAK_SECS,
     });
-    if current == Some(true) {
+    if current {
         steps = steps.into_iter().skip(step).take(1).collect();
     }
     GuideView {
@@ -1776,7 +1931,7 @@ fn gem_plan(st: &App) -> Option<guide::GemPlan> {
 /// The player moving the guide by hand: the Guide panel's ‹ › or a click in the Guide section.
 #[tauri::command]
 fn guide_jump(step: usize, app: AppHandle, state: State<'_, AppState>) -> Result<(), String> {
-    let mut st = state.lock().unwrap();
+    let mut st = state.locked();
     let count = guide::steps(guide::route(), &st.saved.guide_progress().options).len();
     st.saved.guide_mut().step = step.min(count);
     store::save(&st.path, &st.saved)?;
@@ -1789,7 +1944,7 @@ fn guide_jump(step: usize, app: AppHandle, state: State<'_, AppState>) -> Result
 /// since the switches add or remove steps before it.
 #[tauri::command]
 fn guide_options(options: guide::Options, app: AppHandle, state: State<'_, AppState>) -> Result<(), String> {
-    let mut st = state.lock().unwrap();
+    let mut st = state.locked();
     let old = st.saved.guide_progress();
     let route = guide::route();
     let (before, after) = (guide::steps(route, &old.options), guide::steps(route, &options));
@@ -1806,7 +1961,7 @@ fn guide_options(options: guide::Options, app: AppHandle, state: State<'_, AppSt
 /// Starts the Character's run timer over: it begins again at the next area change.
 #[tauri::command]
 fn guide_timer_reset(app: AppHandle, state: State<'_, AppState>) -> Result<(), String> {
-    let mut st = state.lock().unwrap();
+    let mut st = state.locked();
     st.saved.guide_mut().timer = None;
     st.timer_wall = None;
     store::save(&st.path, &st.saved)?;
@@ -1817,7 +1972,7 @@ fn guide_timer_reset(app: AppHandle, state: State<'_, AppState>) -> Result<(), S
 
 #[tauri::command(async)]
 fn panel_view(state: State<'_, AppState>) -> Option<tree::PanelView> {
-    panel_view_of(&state.lock().unwrap())
+    panel_view_of(&state.locked())
 }
 
 /// The Tree section: everything about the current Tree spec, away from the game.
@@ -1838,7 +1993,10 @@ struct BuildView {
 
 #[tauri::command(async)]
 fn build_view(state: State<'_, AppState>) -> Option<BuildView> {
-    let app = state.lock().unwrap();
+    build_view_of(&state.locked())
+}
+
+fn build_view_of(app: &App) -> Option<BuildView> {
     let saved = &app.saved;
     let build = saved.build.as_ref()?;
     let allocated: HashSet<u32> = saved.allocated.iter().copied().collect();
@@ -1852,7 +2010,7 @@ fn build_view(state: State<'_, AppState>) -> Option<BuildView> {
         .map(|a| a.points(tree::tree(), &allocated))
         .unwrap_or_default();
     Some(BuildView {
-        view: panel_view_of(&app)?,
+        view: panel_view_of(app)?,
         points,
         asc_points,
         specs: spec_choices(build),
@@ -1866,10 +2024,11 @@ fn build_view(state: State<'_, AppState>) -> Option<BuildView> {
 /// Switches the current Tree spec; the Allocated nodes carry over.
 #[tauri::command]
 fn set_spec(spec: usize, app: AppHandle, state: State<'_, AppState>) -> Result<(), String> {
-    let mut st = state.lock().unwrap();
+    let mut st = state.locked();
     let title = st.saved.build.as_ref().and_then(|b| b.specs.get(spec)).ok_or_else(|| i18n::tr("msg.noSuchSpec", &[]))?.title.clone();
     st.saved.spec = spec;
     st.saved.skill_set = None;
+    st.saved.item_set = None;
     // imports for the old spec land nowhere; the editor open on this Loadout stays good
     let open_here = st.editor_epoch == Some(st.epoch);
     st.epoch += 1;
@@ -1897,12 +2056,13 @@ fn set_spec(spec: usize, app: AppHandle, state: State<'_, AppState>) -> Result<(
 /// After the active Loadout changed: the last one's runtime state goes, the new one's
 /// name shows, and every window catches up. The caller holds the state, so
 /// anything that locks it again runs on its own thread.
-fn switched(handle: &AppHandle, st: &mut App) {
+fn switched<R: tauri::Runtime>(handle: &AppHandle<R>, st: &mut App) {
     st.epoch += 1;
     st.pending = None;
     st.gems = Gems::default();
     st.refunding.clear();
     st.refund_unchecked = false;
+    st.unconfirmed = None;
     let name = st.saved.loadouts.get(st.saved.active).map(store::loadout_name).unwrap_or_default();
     st.synced = Some(i18n::tr("msg.switched", &[("name", &name)]));
     let _ = store::save(&st.path, &st.saved);
@@ -1928,12 +2088,12 @@ fn loadouts_changed(handle: &AppHandle, st: &mut App) -> Result<Vec<store::Loado
 
 #[tauri::command]
 fn loadouts(state: State<'_, AppState>) -> Vec<store::LoadoutEntry> {
-    state.lock().unwrap().saved.loadout_list()
+    state.locked().saved.loadout_list()
 }
 
 fn switch_loadout_to(handle: &AppHandle, index: usize) -> Result<(), String> {
     let st = handle.state::<AppState>();
-    let mut st = st.lock().unwrap();
+    let mut st = st.locked();
     if index == st.saved.active {
         return Ok(());
     }
@@ -1951,7 +2111,7 @@ fn open_editor(mode: String, index: usize, app: AppHandle) -> Result<Setup, Stri
         switch_loadout_to(&app, index)?;
     }
     let st = app.state::<AppState>();
-    let mut st = st.lock().unwrap();
+    let mut st = st.locked();
     st.pending = None;
     st.editor_epoch = Some(st.epoch);
     let mut setup = current_setup_of(&st);
@@ -1987,7 +2147,7 @@ fn open_editor(mode: String, index: usize, app: AppHandle) -> Result<Setup, Stri
 /// The editor closed without saving: forget the build loaded in it.
 #[tauri::command]
 fn close_editor(state: State<'_, AppState>) {
-    let mut st = state.lock().unwrap();
+    let mut st = state.locked();
     st.pending = None;
     st.editor_epoch = None;
 }
@@ -1999,7 +2159,7 @@ fn switch_loadout(index: usize, app: AppHandle) -> Result<(), String> {
 
 #[tauri::command]
 fn delete_loadout(index: usize, app: AppHandle, state: State<'_, AppState>) -> Result<(), String> {
-    let mut st = state.lock().unwrap();
+    let mut st = state.locked();
     let was = st.saved.active;
     st.saved.delete_loadout(index)?;
     if index == was {
@@ -2077,7 +2237,7 @@ async fn update(app: AppHandle, menu: Menu<tauri::Wry>) {
         let version = update.version.clone();
         {
             let st = app.state::<AppState>();
-            let mut st = st.lock().unwrap();
+            let mut st = st.locked();
             if st.update_offer.as_ref().is_some_and(|u| u.version == version) {
                 continue;
             }
@@ -2108,7 +2268,7 @@ fn translate_tray(app: &AppHandle) {
     let Some(tray) = app.try_state::<Tray>() else { return };
     let (ready, offer) = match app.try_state::<AppState>() {
         Some(st) => {
-            let st = st.lock().unwrap();
+            let st = st.locked();
             (st.update_ready.clone(), st.update_offer.as_ref().map(|u| u.version.clone()))
         }
         None => (None, None),
@@ -2137,7 +2297,7 @@ fn downloaded(app: &AppHandle, menu: &Menu<tauri::Wry>, version: &str) {
         app.restart();
     }
     if let Some(st) = app.try_state::<AppState>() {
-        st.lock().unwrap().update_ready = Some(version.to_string());
+        st.locked().update_ready = Some(version.to_string());
     }
     let _ = app.emit_to("main", "update_ready", version);
     let label = i18n::tr("tray.restartToUpdate", &[("version", &version)]);
@@ -2188,7 +2348,7 @@ pub fn run() {
                         return;
                     }
                     if let (Some(msg), Some(tx)) = (keys::grabbed_message(shortcut), app.try_state::<KeyTx>()) {
-                        let _ = tx.0.lock().unwrap().send(msg);
+                        let _ = tx.0.locked().send(msg);
                     }
                 })
                 .build(),
@@ -2245,6 +2405,10 @@ pub fn run() {
             let path = store::path(app.path().app_config_dir()?);
             let mut saved = store::load(&path);
             saved.ensure_loadout();
+            // binds from before a modifier was required would take a bare key from the game
+            if saved.binds.repair() {
+                let _ = store::save(&path, &saved);
+            }
             keys::set(saved.binds.clone());
             i18n::apply(saved.language.as_deref());
             let first_run = saved.build.is_none();
@@ -2260,7 +2424,7 @@ pub fn run() {
                 Vec::new()
             };
             let show_whats_new = !whats_new.is_empty();
-            app.manage(Mutex::new(App { path, saved, pending: None, watching: None, playing: None, synced: None, frame: None, drag_from: None, refunding: Vec::new(), refund_unchecked: false, refund_job: None, epoch: 0, editor_epoch: None, gems_job: 0, update_ready: None, update_offer: None, whats_new, gems: Gems::default(), area: None, season_league: None, season_tried: false, timer_wall: None, prices: Prices::default() }));
+            app.manage(Mutex::new(App::new(path, saved, whats_new)));
             upgrade_build(app.handle().clone());
 
             // opening the app opens the Main window, as any app does; it stays in the tray after
@@ -2331,4 +2495,163 @@ pub fn run() {
             tauri::RunEvent::Reopen { .. } => open_main(app, None),
             _ => {}
         });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use tauri::test::{mock_app, MockRuntime};
+
+    #[test]
+    fn a_price_check_error_shows_only_for_its_league() {
+        let saved = store::Saved { league: "Keepers".into(), ..Default::default() };
+        let mut app = App::new(PathBuf::from("unused.json"), saved, Vec::new());
+        app.prices.error = Some(("Keepers".into(), "poe.ninja is down".into()));
+        assert_eq!(prices_view(&app).error.as_deref(), Some("poe.ninja is down"));
+        app.saved.league = "Hardcore Keepers".into();
+        assert_eq!(prices_view(&app).error, None);
+    }
+
+    const HEAD: &str = "2026/11/10 12:06:02 3336199872 e63da844 [INFO Client 54611] ";
+    const OPENED: &str = "2026/11/10 12:00:00 ***** LOG FILE OPENING *****";
+    const SPEC: usize = 1;
+
+    fn build() -> pob::Build {
+        pob::decode(include_str!("../tests/pohx-rf.txt")).unwrap()
+    }
+
+    fn seeded(build: &pob::Build) -> Vec<u32> {
+        let plan = tree::Plan::cached(&build.specs[SPEC]).unwrap();
+        let mut a: Vec<u32> = plan.seed(tree::tree(), 3, 0).into_iter().collect();
+        a.sort_unstable();
+        a
+    }
+
+    /// "Main" followed with 3 points taken; with `alt`, "Alt" has a Loadout of its own too.
+    fn fixture(name: &str, alt: bool) -> (tauri::App<MockRuntime>, PathBuf) {
+        let dir = std::env::temp_dir().join(format!("poe-tracker-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let b = build();
+        let mut saved = store::Saved { build: Some(b.clone()), spec: SPEC, character: "Main".into(), allocated: seeded(&b), ..Default::default() };
+        saved.ensure_loadout();
+        if alt {
+            saved.new_loadout(false);
+            saved.build = Some(b.clone());
+            saved.spec = SPEC;
+            saved.character = "Alt".into();
+            saved.allocated = seeded(&b);
+            saved.switch_to(0).unwrap();
+        }
+        let app = mock_app();
+        app.manage(Mutex::new(App::new(dir.join("state.json"), saved, Vec::new())));
+        (app, dir)
+    }
+
+    /// The next point the spec suggests, and its Client.txt line.
+    fn next_point() -> (u32, String) {
+        let b = build();
+        let t = tree::tree();
+        let plan = tree::Plan::cached(&b.specs[SPEC]).unwrap();
+        let have: HashSet<u32> = seeded(&b).into_iter().collect();
+        let hash = plan.order(t, &have).into_iter().find(|n| t.nodes[n].kind != "mastery" && t.log_id(*n).is_some()).unwrap();
+        (hash, format!("{HEAD}Successfully allocated passive skill id: {}, name: {}", t.log_id(hash).unwrap(), t.nodes[&hash].name))
+    }
+
+    /// Entering the first zone a Guide step heads to.
+    fn first_zone() -> String {
+        let route = guide::route();
+        let steps = guide::steps(route, &guide::Options::default());
+        let to = steps.iter().filter_map(|s| s.to.clone()).find(|to| !route.is_town(to)).unwrap();
+        format!("{HEAD}Generating level 2 area \"{to}\" with seed 1")
+    }
+
+    fn level_up(who: &str) -> String {
+        format!("{HEAD}: {who} (Witch) is now level 5")
+    }
+
+    fn step_of(st: &App, who: &str) -> usize {
+        st.saved.guide.get(who).map_or(0, |g| g.step)
+    }
+
+    #[test]
+    fn another_characters_lines_are_undone_when_it_levels_up() {
+        let (app, dir) = fixture("undo", false);
+        let h = app.handle();
+        // the player confirmed Main earlier, then the game restarted
+        h.state::<AppState>().locked().playing = Some("Main".into());
+        let before = h.state::<AppState>().locked().saved.allocated.clone();
+        let (point, take) = next_point();
+        for line in [OPENED, &take, &first_zone()] {
+            on_log_line(h, line);
+        }
+        {
+            let st = h.state::<AppState>();
+            let st = st.locked();
+            assert!(st.saved.allocated.contains(&point), "applied straight away");
+            assert!(step_of(&st, "main") > 0);
+        }
+        on_log_line(h, &level_up("Alt"));
+        let st = h.state::<AppState>();
+        let st = st.locked();
+        assert_eq!(st.saved.allocated, before, "Alt's point taken back off Main");
+        assert_eq!(step_of(&st, "main"), 0, "and Main's guide put back");
+        assert!(st.saved.guide.get("main").is_none_or(|g| g.timer.is_none()), "and its run timer");
+        assert_eq!(st.paused_for(), Some("Alt"));
+        drop(st);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn the_followed_characters_level_up_keeps_them() {
+        let (app, dir) = fixture("keep", false);
+        let h = app.handle();
+        let (point, take) = next_point();
+        for line in [OPENED, &take, &first_zone(), &level_up("Main")] {
+            on_log_line(h, line);
+        }
+        let st = h.state::<AppState>();
+        let st = st.locked();
+        assert!(st.saved.allocated.contains(&point));
+        assert!(step_of(&st, "main") > 0);
+        assert!(st.unconfirmed.is_none());
+        // confirmed: what comes next applies without being kept to undo
+        drop(st);
+        on_log_line(h, &first_zone());
+        assert!(h.state::<AppState>().locked().unconfirmed.is_none());
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn the_lines_move_to_the_other_characters_loadout() {
+        let (app, dir) = fixture("move", true);
+        let h = app.handle();
+        let before = h.state::<AppState>().locked().saved.allocated.clone();
+        let (point, take) = next_point();
+        for line in [OPENED, &take, &first_zone(), &level_up("Alt")] {
+            on_log_line(h, line);
+        }
+        let st = h.state::<AppState>();
+        let st = st.locked();
+        assert_eq!(st.saved.character, "Alt", "followed there");
+        assert!(st.saved.allocated.contains(&point), "with the point Alt took");
+        assert!(step_of(&st, "alt") > 0, "and Alt's guide moved on");
+        assert_eq!(st.saved.tracked("Main").unwrap().allocated, before, "Main as it was");
+        assert_eq!(step_of(&st, "main"), 0);
+        assert_eq!(st.paused_for(), None);
+        drop(st);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_change_of_loadout_by_hand_keeps_what_the_log_did() {
+        let (app, dir) = fixture("by-hand", false);
+        let h = app.handle();
+        let (point, take) = next_point();
+        on_log_line(h, &take);
+        // the player picked another spec: the snapshot was for the old one
+        h.state::<AppState>().locked().epoch += 1;
+        on_log_line(h, &level_up("Alt"));
+        assert!(h.state::<AppState>().locked().saved.allocated.contains(&point));
+        let _ = std::fs::remove_dir_all(dir);
+    }
 }

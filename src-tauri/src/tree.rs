@@ -1,5 +1,6 @@
 // The bundled passive tree and the plan for one tree spec: which points come next,
 // in what order, and what the corner panel draws.
+use crate::locks::Locked;
 use crate::pob::Spec;
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet, VecDeque};
@@ -48,6 +49,12 @@ impl Tree {
     /// A main-tree or Ascendancy node.
     pub fn node(&self, id: u32) -> Option<&Node> {
         self.nodes.get(&id).or_else(|| self.asc.get(&id))
+    }
+
+    /// The id Client.txt names a node by: `node_for_log` the other way, for tests and benchmarks.
+    #[cfg(any(test, feature = "bench"))]
+    pub fn log_id(&self, hash: u32) -> Option<&str> {
+        self.ids.iter().find(|(_, h)| **h == hash).map(|(id, _)| id.as_str())
     }
 
     /// A node the app tracks: on the main tree or in an Ascendancy (not a Bloodline).
@@ -406,11 +413,11 @@ impl Plan {
             h.finish()
         };
         let plans = PLANS.get_or_init(Default::default);
-        if let Some(plan) = plans.lock().unwrap().get(&key) {
+        if let Some(plan) = plans.locked().get(&key) {
             return plan.clone();
         }
         let plan = Plan::new(tree(), spec).map(Arc::new);
-        let mut plans = plans.lock().unwrap();
+        let mut plans = plans.locked();
         // a few builds' specs at most; pasting many builds in one session starts it afresh
         if plans.len() >= 64 {
             plans.clear();
@@ -498,7 +505,7 @@ impl Plan {
 
     /// Allocated nodes from a pathofexile.com import: every main-tree and Ascendancy
     /// node the character has (off-plan ones become Refunds), plus the class start.
-    pub fn from_import(&self, tree: &Tree, hashes: &[u32]) -> HashSet<u32> {
+    pub fn allocated_from_import(&self, tree: &Tree, hashes: &[u32]) -> HashSet<u32> {
         let mut have: HashSet<u32> = hashes.iter().copied().filter(|n| tree.knows(*n)).collect();
         have.insert(self.start);
         have
@@ -726,7 +733,7 @@ mod tests {
         let stray = *t.nodes.keys().find(|n| !plan.nodes.contains(n) && **n != plan.start && t.nodes[n].kind == "notable").unwrap();
         let mut hashes = first.clone();
         hashes.extend([bloodline, stray, 70000]);
-        let have = plan.from_import(t, &hashes);
+        let have = plan.allocated_from_import(t, &hashes);
         assert_eq!(have.len(), 6);
         let view = plan.view(t, &have, 5);
         assert_eq!(view.done, 4);
@@ -879,7 +886,7 @@ mod tests {
         let bloodline = *t.skip.iter().next().unwrap();
         let mut hashes = first.clone();
         hashes.extend([a.start, bloodline]);
-        let have = plan.from_import(t, &hashes);
+        let have = plan.allocated_from_import(t, &hashes);
         assert!(first.iter().all(|n| have.contains(n)) && !have.contains(&bloodline));
         assert_eq!(plan.view(t, &have, 5).asc.unwrap().done, 4);
     }
