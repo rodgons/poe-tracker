@@ -50,4 +50,5 @@ jobs:
       - if: steps.base.outputs.has == 'true'
         run: python3 -I scripts/bench_compare.py before after
       - if: steps.base.outputs.has != 'true'
-        run: echo "The base commit has no benchmarks yet: nothing to compare against." | tee -a "$GITHUB_STEP_SUMMARY"
+        run: |
+          echo "The base commit has no benchmarks yet: nothing to compare against." | tee -a "$GITHUB_STEP_SUMMARY"
