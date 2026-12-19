@@ -1633,10 +1633,7 @@
   function showBinds() {
     $('binds').innerHTML = actions.map(([id, label]) =>
       `<span>${label()}</span><button class="ghost${recording === id ? ' rec' : ''}" data-bind="${id}">${recording === id ? t('settings.pressKeys') : esc(KeyLabel.format(binds[id]))}</button>`).join('')
-    const bare = actions.filter(([id]) => !['alt', 'ctrl', 'shift', 'meta'].some(m => binds[id][m]))
-    $('bindHint').textContent = bare.length
-      ? t('settings.bindsBare', { actions: bare.map(([, l]) => l()).join(', ') })
-      : t('settings.bindsHint')
+    $('bindHint').textContent = t('settings.bindsHint')
     banners()
   }
   $('binds').onclick = e => {

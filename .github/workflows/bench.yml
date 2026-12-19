@@ -1,0 +1,53 @@
+name: bench
+# The tests, then the benchmarks (src-tauri/benches/hot_paths.rs) on this commit against the
+# commit it branched from, both on the same runner: fails when the app got slower than
+# scripts/bench_compare.py's threshold. The table of every benchmark is in the job summary.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, 'task/**']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bench-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  bench:
+    runs-on: ubuntu-22.04
+    env:
+      CARGO_TARGET_DIR: ${{ github.workspace }}/src-tauri/target
+      CRITERION_HOME: ${{ github.workspace }}/src-tauri/target/criterion
+      # how much slower fails, as a fraction
+      BENCH_THRESHOLD: '0.15'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf xdg-utils libxtst-dev libxi-dev
+      # it still works: the tests on Linux too (the release build runs them on macOS only)
+      - run: cargo test --manifest-path src-tauri/Cargo.toml --lib
+      # the commit this one branched from (on main: the one before), in a folder of its own
+      - id: base
+        run: |
+          rm -rf "$CRITERION_HOME"
+          base=$(git merge-base origin/main HEAD)
+          [ "$base" = "$(git rev-parse HEAD)" ] && base=$(git rev-parse HEAD^)
+          echo "Base: $(git log -1 --format='%h %s' "$base")"
+          git worktree add "$RUNNER_TEMP/base" "$base"
+          if [ -f "$RUNNER_TEMP/base/src-tauri/benches/hot_paths.rs" ]; then echo "has=true" >> "$GITHUB_OUTPUT"; else echo "has=false" >> "$GITHUB_OUTPUT"; fi
+      - if: steps.base.outputs.has == 'true'
+        run: cargo bench --manifest-path "$RUNNER_TEMP/base/src-tauri/Cargo.toml" --features bench --bench hot_paths -- --save-baseline before
+      - run: cargo bench --manifest-path src-tauri/Cargo.toml --features bench --bench hot_paths -- --save-baseline after
+      - if: steps.base.outputs.has == 'true'
+        run: python3 -I scripts/bench_compare.py before after
+      - if: steps.base.outputs.has != 'true'
+        run: echo "The base commit has no benchmarks yet: nothing to compare against." | tee -a "$GITHUB_STEP_SUMMARY"

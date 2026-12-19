@@ -149,8 +149,58 @@ pub fn candidates() -> Vec<PathBuf> {
     if cfg!(target_os = "windows") {
         out.push(PathBuf::from(r"C:\Program Files (x86)\Steam\steamapps\common\Path of Exile\logs\Client.txt"));
         out.push(PathBuf::from(r"C:\Program Files (x86)\Grinding Gear Games\Path of Exile\logs\Client.txt"));
+        out.push(PathBuf::from(r"C:\Program Files\Grinding Gear Games\Path of Exile\logs\Client.txt"));
+        // Epic installs the game wherever the player chose; its manifests say where
+        let data = std::env::var_os("ProgramData").map_or_else(|| PathBuf::from(r"C:\ProgramData"), PathBuf::from);
+        if let Ok(dir) = std::fs::read_dir(data.join(r"Epic\EpicGamesLauncher\Data\Manifests")) {
+            for f in dir.flatten().filter(|f| f.path().extension().is_some_and(|e| e == "item")) {
+                if let Some(at) = std::fs::read_to_string(f.path()).ok().and_then(|t| epic_install(&t)) {
+                    out.push(at.join("logs").join("Client.txt"));
+                }
+            }
+        }
+    }
+    // a Steam library on another drive (D:\SteamLibrary…): Steam lists them all
+    let steam_roots: Vec<PathBuf> = if cfg!(target_os = "windows") {
+        vec![PathBuf::from(r"C:\Program Files (x86)\Steam")]
+    } else if cfg!(target_os = "macos") {
+        home.iter().map(|h| h.join("Library/Application Support/Steam")).collect()
+    } else {
+        home.iter().flat_map(|h| [h.join(".local/share/Steam"), h.join(".steam/steam")]).collect()
+    };
+    for root in steam_roots {
+        let Ok(vdf) = std::fs::read_to_string(root.join("steamapps").join("libraryfolders.vdf")) else { continue };
+        for lib in steam_libraries(&vdf) {
+            let game = lib.join("steamapps").join("common").join("Path of Exile");
+            for log in [game.join("logs").join("Client.txt"), game.join("Cache").join("Logs").join("Client.txt")] {
+                if !out.contains(&log) {
+                    out.push(log);
+                }
+            }
+        }
     }
     out
+}
+
+/// The library folders in Steam's `libraryfolders.vdf`: each `"path"` value, unescaped.
+fn steam_libraries(vdf: &str) -> Vec<PathBuf> {
+    vdf.lines()
+        .filter_map(|l| {
+            let rest = l.trim().strip_prefix("\"path\"")?.trim();
+            let value = rest.strip_prefix('"')?.strip_suffix('"')?;
+            Some(PathBuf::from(value.replace(r"\\", r"\")))
+        })
+        .collect()
+}
+
+/// Where an Epic Games manifest (`*.item`, JSON) says Path of Exile is installed; None for other games.
+fn epic_install(manifest: &str) -> Option<PathBuf> {
+    let v: serde_json::Value = serde_json::from_str(manifest).ok()?;
+    let name = v.get("DisplayName")?.as_str()?;
+    if name.trim() != "Path of Exile" {
+        return None;
+    }
+    Some(PathBuf::from(v.get("InstallLocation")?.as_str()?))
 }
 
 /// The Client.txt the game wrote to last. An old install's log (say, the
@@ -209,6 +259,37 @@ pub fn follow(path: &Path, mut on_line: impl FnMut(&str), keep_going: impl Fn() 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::locks::Locked;
+
+    #[test]
+    fn finds_steam_libraries_on_other_drives() {
+        let vdf = r#""libraryfolders"
+{
+	"0"
+	{
+		"path"		"C:\\Program Files (x86)\\Steam"
+		"label"		""
+	}
+	"1"
+	{
+		"path"		"D:\\SteamLibrary"
+		"apps"
+		{
+			"238960"		"41234567"
+		}
+	}
+}"#;
+        assert_eq!(steam_libraries(vdf), [PathBuf::from(r"C:\Program Files (x86)\Steam"), PathBuf::from(r"D:\SteamLibrary")]);
+        assert_eq!(steam_libraries(r#""path"		"/home/x/Games/Steam""#), [PathBuf::from("/home/x/Games/Steam")]);
+    }
+
+    #[test]
+    fn reads_the_epic_manifest_for_path_of_exile_only() {
+        let poe = r#"{"DisplayName": "Path of Exile", "InstallLocation": "E:\\Games\\PathOfExile", "AppName": "x"}"#;
+        assert_eq!(epic_install(poe), Some(PathBuf::from(r"E:\Games\PathOfExile")));
+        assert_eq!(epic_install(r#"{"DisplayName": "Fortnite", "InstallLocation": "C:\\F"}"#), None);
+        assert_eq!(epic_install("not json"), None);
+    }
 
     const HEAD: &str = "2026/11/10 12:06:02 3336199872 e63da844 [INFO Client 54611] ";
 
@@ -340,9 +421,9 @@ mod tests {
         };
         let lines = std::sync::Mutex::new(Vec::new());
         let start = std::time::Instant::now();
-        follow(&path, |l| lines.lock().unwrap().push(l.to_string()), || start.elapsed() < Duration::from_millis(2200));
+        follow(&path, |l| lines.locked().push(l.to_string()), || start.elapsed() < Duration::from_millis(2200));
         writer.join().unwrap();
-        assert_eq!(*lines.lock().unwrap(), vec!["first", "secéond"]);
+        assert_eq!(*lines.locked(), vec!["first", "secéond"]);
         let _ = std::fs::remove_dir_all(dir);
     }
 }

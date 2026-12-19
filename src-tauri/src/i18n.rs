@@ -2,6 +2,7 @@
 // embedded at build time (build.rs): flat dotted keys, plus `_meta.name` (the language's name in
 // itself). English is the source of truth and fills in any key a language lacks. The pages get
 // their strings from the `i18n` command; Rust's own messages go through `tr`.
+use crate::locks::ReadWrite;
 use serde::Serialize;
 use serde_json::{Map, Value};
 use std::sync::{OnceLock, RwLock};
@@ -42,14 +43,14 @@ fn locale(tag: &str) -> &'static Locale {
 static CURRENT: RwLock<String> = RwLock::new(String::new());
 
 pub fn current() -> String {
-    let lang = CURRENT.read().unwrap().clone();
+    let lang = CURRENT.read_ok().clone();
     if lang.is_empty() { ENGLISH.into() } else { lang }
 }
 
 /// Uses the player's choice, or the computer's language when they follow the system.
 pub fn apply(setting: Option<&str>) -> String {
     let lang = resolve(setting, &system());
-    *CURRENT.write().unwrap() = lang.clone();
+    *CURRENT.write_ok() = lang.clone();
     lang
 }
 

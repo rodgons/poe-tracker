@@ -3,6 +3,17 @@
 What changed in each version, as the app shows it once after updating. Newest first; each
 version is a `## x.y.z` heading followed by `- ` bullets written for players.
 
+## 0.21.1
+
+- Playing another character no longer changes the one you follow. Until a character levels up, the app doesn't know who is playing: it now holds back passive points, refunds and Guide progress from that time, and gives them to the right character once one levels up. Your own level-up, **Save** or **Re-sync** keeps them.
+- A key bind now needs **Alt**, **Ctrl** or **Cmd**. A single key took that key away from the game, even in chat. Binds saved without one go back to their defaults.
+- One error inside the app no longer leaves every window stuck until you restart it.
+- The Guide keeps its place when a saved step is past the end of a shorter route, instead of starting over.
+- Changing Tree spec in the Tree section also clears the Item set you picked for the old spec.
+- A failed price check no longer stays on screen after your Character's league changes.
+- On Windows, the app finds `Client.txt` in a Steam library on another drive and in an Epic Games install.
+- Saving is safer on a power cut, and a settings file the app can't read is kept next to older ones instead of over them.
+
 ## 0.21.0
 
 - **Check prices** in the Items and Gems sections gets your league's prices from poe.ninja. Each unique shows its price, and the top shows what the Build's uniques cost in all. In Gems, each gem shows its price at the level and quality the Build wants, with the total for the gems you're missing.

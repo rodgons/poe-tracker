@@ -1,10 +1,11 @@
 // What the app remembers between runs: one JSON file in the OS app config folder.
+use crate::locks::Locked;
 use crate::guide;
 use crate::keys::Binds;
 use crate::pob::Build;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 /// One Character's place in the Leveling guide, and its route switches.
 #[derive(Clone, Default, Serialize, Deserialize)]
@@ -308,10 +309,19 @@ pub fn path(config_dir: PathBuf) -> PathBuf {
 pub fn load(path: &PathBuf) -> Saved {
     let Ok(text) = std::fs::read_to_string(path) else { return Saved::default() };
     serde_json::from_str(&text).unwrap_or_else(|_| {
-        // set aside what couldn't be read, so the next save doesn't wipe it
-        let _ = std::fs::rename(path, path.with_extension("json.bad"));
+        // set aside what couldn't be read, so the next save doesn't wipe it,
+        // next to any file set aside before rather than over it
+        let _ = std::fs::rename(path, set_aside(path));
         Saved::default()
     })
+}
+
+/// `settings.json.bad`, or `.bad.2`, `.bad.3`… when that's taken (the last one is reused past 9).
+fn set_aside(path: &Path) -> PathBuf {
+    (1..=9)
+        .map(|n| if n == 1 { path.with_extension("json.bad") } else { path.with_extension(format!("json.bad.{n}")) })
+        .find(|p| !p.exists())
+        .unwrap_or_else(|| path.with_extension("json.bad.9"))
 }
 
 /// Writes the state, compact: it holds a copy of every Loadout's build, and it's saved on
@@ -323,7 +333,7 @@ pub fn save(path: &PathBuf, saved: &Saved) -> Result<(), String> {
     let mut h = std::collections::hash_map::DefaultHasher::new();
     text.hash(&mut h);
     let written = (path.clone(), h.finish());
-    let mut last = LAST.lock().unwrap();
+    let mut last = LAST.locked();
     if last.as_ref() == Some(&written) && path.is_file() {
         return Ok(());
     }
@@ -331,8 +341,18 @@ pub fn save(path: &PathBuf, saved: &Saved) -> Result<(), String> {
         std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     }
     let tmp = path.with_extension("json.tmp");
-    std::fs::write(&tmp, text).map_err(|e| e.to_string())?;
-    std::fs::rename(tmp, path).map_err(|e| e.to_string())?;
+    // on disk before the rename: else a power cut can leave the new name on an empty file
+    {
+        use std::io::Write;
+        let mut f = std::fs::File::create(&tmp).map_err(|e| e.to_string())?;
+        f.write_all(text.as_bytes()).and_then(|()| f.sync_all()).map_err(|e| e.to_string())?;
+    }
+    std::fs::rename(&tmp, path).map_err(|e| e.to_string())?;
+    // and the rename itself (a folder can't be opened to sync on Windows)
+    #[cfg(unix)]
+    if let Some(dir) = path.parent() {
+        let _ = std::fs::File::open(dir).and_then(|d| d.sync_all());
+    }
     *last = Some(written);
     Ok(())
 }
@@ -354,22 +374,28 @@ mod tests {
     fn keeps_an_unreadable_file_aside() {
         let dir = std::env::temp_dir().join(format!("poe-tracker-store-{}", std::process::id()));
         let file = path(dir.clone());
-        let mut saved = Saved::default();
-        saved.character = "shiefire".into();
+        let saved = Saved { character: "shiefire".into(), ..Saved::default() };
         save(&file, &saved).unwrap();
         assert_eq!(load(&file).character, "shiefire");
         std::fs::write(&file, "{ not json").unwrap();
         assert_eq!(load(&file).character, "");
         assert_eq!(std::fs::read_to_string(file.with_extension("json.bad")).unwrap(), "{ not json");
+        // a second bad file goes next to the first, not over it
+        std::fs::write(&file, "{ also not json").unwrap();
+        assert_eq!(load(&file).character, "");
+        assert_eq!(std::fs::read_to_string(file.with_extension("json.bad")).unwrap(), "{ not json");
+        assert_eq!(std::fs::read_to_string(file.with_extension("json.bad.2")).unwrap(), "{ also not json");
         let _ = std::fs::remove_dir_all(dir);
     }
 
     fn named(c: &str, allocated: &[u32]) -> Saved {
-        let mut s = Saved::default();
-        s.character = c.into();
-        s.input = "build-a".into();
-        s.allocated = allocated.to_vec();
-        s.league = "Settlers".into();
+        let mut s = Saved {
+            character: c.into(),
+            input: "build-a".into(),
+            allocated: allocated.to_vec(),
+            league: "Settlers".into(),
+            ..Saved::default()
+        };
         s.ensure_loadout();
         s
     }
