@@ -114,10 +114,13 @@ fn open_main(shell: &Shell, section: Option<&str>, cx: &mut App) {
         // closing it destroys it; the tray makes it again. An editor left open closes with it,
         // as if closed without saving
         let s = shell.clone();
-        window.on_window_should_close(cx, move |_, _| {
+        window.on_window_should_close(cx, move |_, cx| {
             core::close_editor(&mut s.state.locked());
+            // the Dock icon goes once the window has closed, not while it's closing
             #[cfg(target_os = "macos")]
-            macos::set_dock_icon(false);
+            cx.defer(|_| macos::set_dock_icon(false));
+            #[cfg(not(target_os = "macos"))]
+            let _ = cx;
             true
         });
         cx.new(|_| Root { main, tip })

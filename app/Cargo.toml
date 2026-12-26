@@ -13,7 +13,8 @@ path = "src/main.rs"
 # everything apart from the windows: builds, tree, log, guide, gems, items, prices, state
 poe-tracker-core = { path = "../core" }
 gpui = "0.3"
-gpui_platform = { version = "0.3", features = ["x11", "wayland"] }
+# font-kit: without it the macOS backend draws no text
+gpui_platform = { version = "0.3", features = ["x11", "wayland", "font-kit"] }
 futures = "0.3"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
