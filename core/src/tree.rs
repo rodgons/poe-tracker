@@ -37,9 +37,9 @@ pub struct Node {
 #[derive(Deserialize)]
 pub struct Tree {
     pub version: String,
-    skip: HashSet<u32>,
+    pub skip: HashSet<u32>,
     /// the string ids Client.txt prints → node hash
-    ids: HashMap<String, u32>,
+    pub ids: HashMap<String, u32>,
     pub nodes: HashMap<u32, Node>,
     /// the class Ascendancies' nodes, apart from the main tree
     pub asc: HashMap<u32, Node>,
@@ -84,8 +84,8 @@ pub struct Plan {
     pub nodes: HashSet<u32>,
     /// spec sockets inside a large cluster socket: only a cluster jewel opens them,
     /// so they're the spec's but never suggested or counted
-    cluster_sockets: HashSet<u32>,
-    masteries: HashMap<u32, u32>,
+    pub cluster_sockets: HashSet<u32>,
+    pub masteries: HashMap<u32, u32>,
     /// spec nodes the current tree doesn't have (removed or moved by a patch)
     pub missing: usize,
     pub clusters: usize,
@@ -101,7 +101,7 @@ pub struct AscPlan {
     /// spec nodes of the Ascendancy, minus its start and chosen options
     pub nodes: HashSet<u32>,
     /// a multiple-choice node → the option the spec picks there (no point of its own)
-    options: HashMap<u32, u32>,
+    pub options: HashMap<u32, u32>,
 }
 
 /// The Ascendancy inset: the spec's Ascendancy drawn apart from the main tree.
@@ -110,50 +110,50 @@ pub struct AscView {
     pub name: String,
     pub done: usize,
     pub total: usize,
-    nodes: Vec<DrawnNode>,
-    edges: Vec<(u32, u32)>,
-    bounds: (i32, i32, i32, i32),
+    pub nodes: Vec<DrawnNode>,
+    pub edges: Vec<(u32, u32)>,
+    pub bounds: (i32, i32, i32, i32),
 }
 
 #[derive(Clone, Serialize)]
 pub struct DrawnNode {
-    id: u32,
-    x: i32,
-    y: i32,
-    k: &'static str,
-    n: String,
+    pub id: u32,
+    pub x: i32,
+    pub y: i32,
+    pub k: &'static str,
+    pub n: String,
     /// "alloc", "refund", "next", "plan" or "other"
-    s: &'static str,
+    pub s: &'static str,
     /// position in the Next points, 1-based; 0 when not next
-    i: usize,
+    pub i: usize,
     /// the node's stats (a mastery's chosen effect), for hover details
-    d: Vec<String>,
+    pub d: Vec<String>,
 }
 
 /// One point of the Tree spec in the list in the Main window's Tree section.
 #[derive(Clone, Serialize)]
 pub struct ListedPoint {
-    id: u32,
-    name: String,
-    taken: bool,
+    pub id: u32,
+    pub name: String,
+    pub taken: bool,
 }
 
 #[derive(Clone, Serialize)]
 pub struct NextPoint {
-    name: String,
-    kind: String,
-    detail: String,
+    pub name: String,
+    pub kind: String,
+    pub detail: String,
 }
 
 #[derive(Clone, Serialize)]
 pub struct PanelView {
-    spec: String,
+    pub spec: String,
     pub done: usize,
-    total: usize,
-    nodes: Vec<DrawnNode>,
-    edges: Vec<(u32, u32)>,
-    next: Vec<NextPoint>,
-    refunds: Vec<String>,
+    pub total: usize,
+    pub nodes: Vec<DrawnNode>,
+    pub edges: Vec<(u32, u32)>,
+    pub next: Vec<NextPoint>,
+    pub refunds: Vec<String>,
     /// Pending refunds: Allocated nodes clicked to refund in game, not yet settled
     pub pending: Vec<u32>,
     /// what the Pending refunds are and when they settle
@@ -171,7 +171,7 @@ pub struct PanelView {
     /// the Build's following Tree spec, named when this one is complete
     pub next_spec: Option<String>,
     /// min x, min y, max x, max y of what's drawn
-    bounds: (i32, i32, i32, i32),
+    pub bounds: (i32, i32, i32, i32),
     /// the spec's Ascendancy inset; None when the spec has no Ascendancy
     pub asc: Option<AscView>,
 }

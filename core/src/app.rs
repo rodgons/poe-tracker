@@ -90,7 +90,7 @@ pub struct Prices {
 }
 
 /// What the Items and Gems sections show about prices.
-#[derive(Serialize)]
+#[derive(Serialize, Clone)]
 pub struct PricesView {
     /// SSF and no league known yet have none
     pub can: bool,
@@ -254,7 +254,7 @@ pub trait Host: Clone + Send + Sync + 'static {
     fn open_main(&self, section: Option<&'static str>);
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, Clone)]
 pub struct SpecChoice {
     pub title: String,
     pub points: usize,
@@ -270,7 +270,7 @@ pub struct Loaded {
     pub active: usize,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, Clone)]
 pub struct Setup {
     /// the Loadout's name; empty for a new one
     pub name: String,
@@ -371,7 +371,7 @@ pub fn import_gems<H: Host>(handle: &H, asked: bool) {
 }
 
 /// What the Gems section (and later the Gem panel) shows.
-#[derive(Serialize)]
+#[derive(Serialize, Clone)]
 pub struct GemsView {
     pub skill_sets: Vec<String>,
     pub skill_set: Option<usize>,
@@ -502,7 +502,7 @@ pub fn set_skill_set<H: Host>(app: &H, skill_set: Option<usize>) -> Result<(), S
 }
 
 /// What the Items section shows.
-#[derive(Serialize)]
+#[derive(Serialize, Clone)]
 pub struct ItemsView {
     pub item_sets: Vec<String>,
     pub item_set: Option<usize>,
@@ -1233,7 +1233,7 @@ pub fn resync<H: Host>(app: &H) {
 }
 
 /// The Leveling guide for the Character: every Guide step for its switches, and where it is.
-#[derive(Serialize)]
+#[derive(Serialize, Clone)]
 pub struct GuideView {
     /// every step, or only the current one when asked for `current` (none once done)
     pub steps: Vec<guide::Step>,
@@ -1263,7 +1263,7 @@ pub struct GuideView {
     pub timer: Option<TimerView>,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, Clone)]
 pub struct PointsCheck {
     /// main-tree points the tracker counts as allocated (masteries included)
     pub tree: usize,
@@ -1273,7 +1273,7 @@ pub struct PointsCheck {
     pub quests: u32,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, Clone)]
 pub struct Resists {
     /// fire, cold, lightning, chaos from the worn gear
     pub gear: [i32; 4],
@@ -1283,7 +1283,7 @@ pub struct Resists {
     pub upcoming: bool,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, Clone)]
 pub struct TimerView {
     pub played: u64,
     /// seconds since 1970 of the last area change, to keep counting from, while the game
@@ -1417,7 +1417,7 @@ pub fn guide_timer_reset<H: Host>(app: &H) -> Result<(), String> {
 }
 
 /// The Tree section: everything about the current Tree spec, away from the game.
-#[derive(Serialize)]
+#[derive(Serialize, Clone)]
 pub struct BuildView {
     pub view: tree::PanelView,
     pub points: Vec<tree::ListedPoint>,

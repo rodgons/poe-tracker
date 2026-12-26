@@ -72,7 +72,7 @@ pub enum Status {
     Optional,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Clone, Serialize)]
 pub struct GemRow {
     pub name: String,
     pub support: bool,
@@ -91,7 +91,7 @@ pub struct GemRow {
     pub price: Option<crate::prices::Price>,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Clone, Serialize)]
 pub struct GroupRow {
     /// the main skill's name, else the label
     pub title: String,
@@ -101,7 +101,7 @@ pub struct GroupRow {
     pub gems: Vec<GemRow>,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Clone, Serialize)]
 pub struct Extra {
     pub name: String,
     pub icon: String,
@@ -110,14 +110,14 @@ pub struct Extra {
     pub slot: String,
 }
 
-#[derive(Debug, Default, Serialize)]
+#[derive(Debug, Default, Clone, Serialize)]
 pub struct Counts {
     pub missing: usize,
     pub unlinked: usize,
     pub remove: usize,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Clone, Serialize)]
 pub struct Comparison {
     pub groups: Vec<GroupRow>,
     pub remove: Vec<Extra>,

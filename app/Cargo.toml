@@ -1,0 +1,24 @@
+[package]
+name = "poe-tracker-app"
+description = "POE Tracker: the next passive points of a Path of Building tree spec, over the game"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "poe-tracker"
+path = "src/main.rs"
+
+[dependencies]
+# everything apart from the windows: builds, tree, log, guide, gems, items, prices, state
+poe-tracker-core = { path = "../core" }
+gpui = "0.3"
+gpui_platform = { version = "0.3", features = ["x11", "wayland"] }
+futures = "0.3"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+env_logger = "0.11"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp"] }
+ureq = "2"
+dirs = "6"
+unicode-segmentation = "1"
