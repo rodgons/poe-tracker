@@ -30,6 +30,7 @@ pub struct Art {
 
 #[derive(Deserialize)]
 pub struct Portraits {
+    #[allow(dead_code)]
     pub zoom: f32,
     pub sheets: HashMap<String, String>,
     pub rects: HashMap<String, (String, u32, u32, u32, u32)>,
@@ -50,11 +51,6 @@ pub fn ready() -> bool {
         }
     }
     all
-}
-
-/// Whether a sheet failed: then the plain Mini-tree stays.
-pub fn failed() -> bool {
-    art().sheets.values().any(|u| images::failed(u))
 }
 
 // which frame a node wears: GGG's three, unallocated, can allocate, allocated
@@ -82,7 +78,7 @@ fn taken(s: &str) -> bool {
     s == "alloc" || s == "refund"
 }
 
-fn sprite(w: &mut Window, a: &Art, r: usize, cx: f32, cy: f32, xf: Xf, flip: bool, dim: bool) {
+fn sprite(w: &mut Window, a: &Art, r: usize, (cx, cy): (f32, f32), xf: Xf, flip: bool) {
     let Some((key, sx, sy, sw, sh)) = a.rects.get(r) else { return };
     let Some(url) = a.sheets.get(key) else { return };
     let Some(img) = images::sprite(url, (*sx, *sy, *sw, *sh), flip) else { return };
@@ -90,10 +86,6 @@ fn sprite(w: &mut Window, a: &Art, r: usize, cx: f32, cy: f32, xf: Xf, flip: boo
     let o = xf.pt(cx - ww / 2., cy - hh / 2.);
     let b = Bounds::new(o, size(px(xf.len(ww)), px(xf.len(hh))));
     let _ = w.paint_image(b, b, px(0.).into(), img, 0, false);
-    // unchosen nodes sit back so the build reads first: a veil of the backdrop over them
-    if dim {
-        let _ = &b;
-    }
 }
 
 /// Draws the tree for the frame, each node in its state from `states` (id → "alloc", "refund",
@@ -136,12 +128,12 @@ pub fn paint(xf: Xf, states: &HashMap<u32, &'static str>, w: &mut Window) {
                 continue;
             }
             if *half == 0 {
-                sprite(w, a, *r, *gx, *gy, xf, false, false);
+                sprite(w, a, *r, (*gx, *gy), xf, false);
                 continue;
             }
             let h = a.rects.get(*r).map_or(0., |r| r.4 as f32) / a.zoom;
-            sprite(w, a, *r, *gx, *gy - h / 2., xf, false, false);
-            sprite(w, a, *r, *gx, *gy + h / 2., xf, true, false);
+            sprite(w, a, *r, (*gx, *gy - h / 2.), xf, false);
+            sprite(w, a, *r, (*gx, *gy + h / 2.), xf, true);
         }
         // class starts: the Character's class shows its portrait, the rest the empty ring
         for (id, cls) in &a.starts {
@@ -151,7 +143,7 @@ pub fn paint(xf: Xf, states: &HashMap<u32, &'static str>, w: &mut Window) {
             }
             let name = if taken(state(*id)) { format!("center{}", cls.to_lowercase()) } else { "PSStartNodeBackgroundInactive".into() };
             if let Some(&r) = a.named.get(&name) {
-                sprite(w, a, r, *x, *y, xf, false, false);
+                sprite(w, a, r, (*x, *y), xf, false);
             }
         }
         // connections, coloured by what they mean for the build (as the plain Mini-tree does): taken in
@@ -228,11 +220,11 @@ pub fn paint(xf: Xf, states: &HashMap<u32, &'static str>, w: &mut Window) {
             let (lit, frame) = look(state(*id));
             let icon = if lit { *on } else { *off };
             if icon >= 0 {
-                sprite(w, a, icon as usize, *x, *y, xf, false, frame == 0);
+                sprite(w, a, icon as usize, (*x, *y), xf, false);
             }
             if let Some(names) = frames(kind) {
                 if let Some(&r) = a.named.get(names[frame]) {
-                    sprite(w, a, r, *x, *y, xf, false, frame == 0);
+                    sprite(w, a, r, (*x, *y), xf, false);
                 }
             }
             if frame == 0 {

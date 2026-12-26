@@ -63,7 +63,7 @@ pub struct Saved {
     pub characters: HashMap<String, CharacterState>,
     /// the app version whose changes the player last saw (the What's new pop-up), empty before
     pub seen_version: String,
-    /// the Language the player picked in Settings (a ui/locales tag); None follows the system
+    /// the Language the player picked in Settings (a core/locales tag); None follows the system
     pub language: Option<String>,
     /// the player turned the Run timer off in Settings: it doesn't count, and nothing shows it
     pub run_timer_off: bool,

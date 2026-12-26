@@ -3,6 +3,12 @@
 What changed in each version, as the app shows it once after updating. Newest first; each
 version is a `## x.y.z` heading followed by `- ` bullets written for players.
 
+## 0.22.0
+
+- The app is rebuilt on a new engine: it draws its windows itself instead of through a built-in web browser, so it starts faster, uses far less memory, and the in-game panels show at once every time.
+- Everything works as before: your Loadouts, points, Guide progress, key binds and settings carry over, and updates keep installing by themselves.
+- The Main window remembers its size and position again after this update; the first time, it opens at its usual size.
+
 ## 0.21.1
 
 - Playing another character no longer changes the one you follow. Until a character levels up, the app doesn't know who is playing: it now holds back passive points, refunds and Guide progress from that time, and gives them to the right character once one levels up. Your own level-up, **Save** or **Re-sync** keeps them.

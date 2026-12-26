@@ -50,11 +50,10 @@ fn words(parts: &[Part], level: Option<u32>, done: bool) -> Vec<Vec<Piece>> {
     let push_text = |out: &mut Vec<Vec<Piece>>, cur: &mut Vec<Piece>, s: &str, color: Option<Hsla>, weight: Option<FontWeight>, italic: bool| {
         let mut first = true;
         for chunk in s.split(' ') {
-            if !first {
-                if !cur.is_empty() {
+            if !first
+                && !cur.is_empty() {
                     out.push(std::mem::take(cur));
                 }
-            }
             first = false;
             if !chunk.is_empty() {
                 cur.push(txt(chunk, color, weight, italic));

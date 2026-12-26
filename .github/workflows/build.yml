@@ -32,7 +32,7 @@ jobs:
           PRE: ${{ startsWith(github.ref, 'refs/heads/task/') }}
           BODY: ${{ startsWith(github.ref, 'refs/heads/task/') && 'Unsigned test build. See the release notes in the issue that asked for it.' || 'Unsigned build. Installed copies from v0.5.4 on update themselves at launch.' }}
         run: |
-          v=$(jq -r .version src-tauri/tauri.conf.json)
+          v=$(jq -r .version app/tauri.conf.json)
           id=$(gh api "repos/$GITHUB_REPOSITORY/releases" --jq ".[] | select(.tag_name == \"v$v\") | .id" | head -n1)
           if [ -z "$id" ]; then
             pre=(); [ "$PRE" = true ] && pre=(--prerelease)
@@ -73,10 +73,10 @@ jobs:
       - if: matrix.platform == 'ubuntu-22.04'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf xdg-utils libxtst-dev libxi-dev
+          sudo apt-get install -y libxkbcommon-dev libxkbcommon-x11-dev libxcb1-dev libx11-xcb-dev libwayland-dev libvulkan-dev libfontconfig1-dev libfreetype-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev patchelf xdg-utils libxtst-dev libxi-dev
       - run: pnpm install --frozen-lockfile
       - if: matrix.platform == 'macos-latest'
-        run: cargo test --workspace --lib
+        run: cargo test --workspace --lib --bins
       # Signs the Mac app with the same self-signed certificate every build, so macOS keeps its
       # Input Monitoring grant across updates (it keys the grant to the signature; ad-hoc
       # signing changes it every build). Gatekeeper still treats the app as unidentified.
@@ -104,7 +104,8 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
-          tauriScript: pnpm tauri
+          # the GPUI app, packaged by Tauri's bundler (scripts/release.mjs)
+          tauriScript: pnpm release
           # the release job's release; each build adds its files and its part of latest.json
           releaseId: ${{ needs.release.outputs.id }}
           args: ${{ matrix.args }}

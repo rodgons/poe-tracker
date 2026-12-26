@@ -104,16 +104,6 @@ pub fn source(url: &str) -> Option<Arc<RgbaImage>> {
     }
 }
 
-pub fn failed(url: &str) -> bool {
-    matches!(lock().sources.get(url), Some(State::Failed))
-}
-
-/// Starts loading without drawing yet.
-pub fn preload(url: &str) {
-    let mut c = lock();
-    start(url, &mut c);
-}
-
 pub fn to_render(img: RgbaImage) -> Arc<RenderImage> {
     let mut img = img;
     // GPUI draws BGRA

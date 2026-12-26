@@ -6,7 +6,7 @@
 
 web
 
-(A Tauri v2 desktop app for macOS, Windows and Linux. Its interface is plain HTML/JS pages in `ui/`, so the design language is web, not native.)
+(A desktop app for macOS, Windows and Linux, drawn natively with GPUI (Zed's Rust UI framework). Its look came from the HTML pages it started as, so the design language is web, not native.)
 
 ## Users
 
@@ -43,7 +43,7 @@ Three things together, which a second-screen PoB or a generic overlay can't hone
 
 ## Capabilities and Constraints
 
-- Stack: Tauri v2, Rust backend in `src-tauri/`, and plain HTML/JS pages in `ui/` with no bundler and no framework.
+- Stack: Rust throughout. What the app knows and does is in `core/`; the GPUI shell (windows, panels, tray, hot keys, updater) is in `app/`. Tauri's bundler still packages it, so releases and updates are as they were (ADR 0004).
 - The Corner panel must never take keyboard focus. While the game is in front, the app takes only its own key binds; every other key, Esc included, reaches the game.
 - The panel is never shown outside the game window.
 - Status: unsigned v0.x builds, published as public GitHub releases. macOS is the platform being tested; Windows and Linux build in CI but are untested.

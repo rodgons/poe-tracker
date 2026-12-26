@@ -109,9 +109,6 @@ impl TextInput {
     pub fn text(&self) -> String {
         self.content.to_string()
     }
-    pub fn is_focused(&self, window: &Window) -> bool {
-        self.focus.is_focused(window)
-    }
     pub fn focus(&self, window: &mut Window, cx: &mut App) {
         window.focus(&self.focus, cx);
     }
@@ -467,13 +464,15 @@ impl Focusable for TextInput {
     }
 }
 
+type OnPick = Rc<dyn Fn(usize, &mut Window, &mut App)>;
+
 /// A drop-down: the picked option on a field-styled button, the list below it while open.
 pub struct Select {
     pub options: Vec<SharedString>,
     pub selected: usize,
     open: bool,
     pub small: bool,
-    on_change: Option<Rc<dyn Fn(usize, &mut Window, &mut App)>>,
+    on_change: Option<OnPick>,
     id: SharedString,
 }
 

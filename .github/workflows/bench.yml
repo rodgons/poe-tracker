@@ -32,9 +32,10 @@ jobs:
           workspaces: . -> target
       - run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf xdg-utils libxtst-dev libxi-dev
+          # the GPUI app's libraries, and the Tauri app's for a base commit from before the rewrite
+          sudo apt-get install -y libxkbcommon-dev libxkbcommon-x11-dev libxcb1-dev libx11-xcb-dev libwayland-dev libvulkan-dev libfontconfig1-dev libfreetype-dev libgtk-3-dev libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf xdg-utils libxtst-dev libxi-dev
       # it still works: the tests on Linux too (the release build runs them on macOS only)
-      - run: cargo test --workspace --lib
+      - run: cargo test --workspace --lib --bins
       # the commit this one branched from (on main: the one before), in a folder of its own
       - id: base
         run: |

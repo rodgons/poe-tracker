@@ -1,7 +1,7 @@
-// The app's shared look: Path of Exile's palette and the bundled type (ui/theme.css before the
+// The app's shared look: Path of Exile's palette and the bundled type (ui/theme.css in the Tauri app before the
 // GPUI rewrite). The hues are the game's own; the tones are set for reading: secondary text
 // clears 4.5:1 on the darkest surfaces, and control borders clear 3:1.
-use gpui::{linear_color_stop, linear_gradient, px, rgb, rgba, App, Background, Div, FontWeight, Hsla, Rgba, Styled};
+use gpui::{linear_color_stop, linear_gradient, px, rgb, rgba, App, Background, Div, FontWeight, Hsla, Styled};
 
 pub fn c(hex: u32) -> Hsla {
     rgb(hex).into()
@@ -79,7 +79,7 @@ pub fn display(d: Div, size: f32) -> Div {
 }
 
 pub fn rgba_of(hex: u32, alpha: f32) -> Hsla {
-    let mut h: Hsla = Rgba::from(rgb(hex)).into();
+    let mut h: Hsla = rgb(hex).into();
     h.a = alpha;
     h
 }

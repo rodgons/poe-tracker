@@ -202,7 +202,7 @@ fn divine_rate(v: &serde_json::Value) -> Option<f64> {
         return None;
     }
     let per_chaos = core.get("rates")?.get("divine")?.as_f64()?;
-    (per_chaos > 0.0).then(|| 1.0 / per_chaos)
+    (per_chaos > 0.0).then_some(1.0 / per_chaos)
 }
 
 /// Solo Self-Found leagues have no trade, so no prices.

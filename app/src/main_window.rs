@@ -11,7 +11,7 @@ use crate::widgets::{button, small_button, Select, TextInput};
 use crate::{prefs, updater};
 use gpui::{
     div, prelude::*, px, AnyElement, App, Context, Entity, FocusHandle, FontWeight, KeyDownEvent, ListAlignment, ListState, MouseMoveEvent,
-    ScrollHandle, SharedString, Task, WeakEntity, Window,
+    ScrollHandle, Task, WeakEntity, Window,
 };
 use poe_tracker_core::app::{self as core, BuildView, Event, GemsView, GuideView, ItemsView, Setup, SpecChoice};
 use poe_tracker_core::{changelog, keys::Binds, locks::Locked, poeapi, store::LoadoutEntry};
@@ -68,16 +68,6 @@ pub enum Mode {
     Edit,
 }
 
-impl Mode {
-    fn arg(self) -> &'static str {
-        match self {
-            Mode::New => "new",
-            Mode::Copy => "copy",
-            Mode::Edit => "edit",
-        }
-    }
-}
-
 /// The Build section's editor (New, Duplicate and Edit open it).
 pub struct Editor {
     pub mode: Option<(Mode, usize)>,
@@ -118,9 +108,12 @@ pub struct Upd {
     pub err: String,
 }
 
+/// What OK does in a confirm dialog.
+pub type OnConfirm = Box<dyn Fn(&mut Main, &mut Window, &mut Context<Main>)>;
+
 pub struct Confirm {
     pub message: String,
-    pub ok: Box<dyn Fn(&mut Main, &mut Window, &mut Context<Main>)>,
+    pub ok: OnConfirm,
 }
 
 pub struct Main {
@@ -542,7 +535,7 @@ impl Main {
     }
 
     /// A hover hint on `el`: a plain line, shown at once and following the mouse.
-    pub fn hint<E: InteractiveElement + StatefulInteractiveElement>(&mut self, el: E, text: String, cx: &mut Context<Self>) -> E {
+    pub fn hint<E: InteractiveElement + StatefulInteractiveElement>(&mut self, el: E, text: String, _cx: &mut Context<Self>) -> E {
         self.tip_seq += 1;
         let id = self.tip_seq;
         let w = self.weak.clone();
@@ -855,7 +848,7 @@ impl Main {
                 div()
                     .when(many, |d| d.child(div().mt(px(14.)).mb(px(4.)).text_size(px(13.)).font_weight(FontWeight::SEMIBOLD).text_color(c(DIM)).child(format!("v{}", e.version))))
                     .children(e.changes.iter().map(|ch| {
-                        div().flex().gap(px(8.)).my(px(5.)).text_size(px(14.5)).line_height(px(21.)).child(div().text_color(c(ALLOC)).child("•")).child(div().flex_1().child(ch.clone()))
+                        div().flex().gap(px(8.)).my(px(5.)).text_size(px(14.5)).line_height(px(21.)).child(div().flex_none().text_color(c(ALLOC)).child("•")).child(div().flex_1().min_w_0().child(ch.clone()))
                     }))
             }));
         let dialog = panel(div())
@@ -1017,10 +1010,6 @@ pub fn empty_with_build_button(cx: &mut Context<Main>) -> impl IntoElement {
 
 pub fn empty(text: String) -> impl IntoElement {
     div().flex_1().flex().items_center().justify_center().child(div().max_w(px(440.)).p(px(24.)).text_color(c(DIM)).text_center().child(rich(&text, Some(c(ALLOC)))))
-}
-
-pub fn shared(s: impl Into<SharedString>) -> SharedString {
-    s.into()
 }
 
 #[allow(dead_code)]

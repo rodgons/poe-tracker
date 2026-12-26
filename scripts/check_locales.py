@@ -1,4 +1,4 @@
-"""Checks the app's translations (ui/locales/<tag>.json) against English, the source of truth.
+"""Checks the app's translations (core/locales/<tag>.json) against English, the source of truth.
 
 Fails (exit 1) on:
   - a key a translation has that English doesn't
@@ -16,7 +16,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-LOCALES = ROOT / 'ui' / 'locales'
+LOCALES = ROOT / 'core' / 'locales'
 PLACEHOLDER = re.compile(r'\{(\w+)\}')
 # the plural forms Intl.PluralRules gives for whole numbers (CLDR); unlisted languages need "other"
 PLURALS = {
@@ -72,26 +72,21 @@ def check_translation(tag, strings, english):
         warnings.append(f'{tag}: {len(missing)} key(s) not translated yet (English shows): ' + ', '.join(missing[:12]) + (' …' if len(missing) > 12 else ''))
 
 
-# the keys the code asks for: exact keys, and prefixes of keys built in JS (t(`gemState.${st}`))
-UI_KEY = re.compile(r'''data-i18n(?:-[a-z-]+)?="([^"$]+)"''')
-# 'ns.key' or 'ns.key', and `ns.part.${…}` for a key built in JS
-JS_QUOTED = re.compile(r"""['"`]([a-z][A-Za-z]*(?:\.[A-Za-z0-9]+)*)(\.\$\{|['"`])""")
-RUST_KEY = re.compile(r'''\btr\(\s*"([^"]+)"''')
+# the keys the code asks for: exact keys (any "ns.key" literal of a namespace en.json has), and prefixes of keys built
+# with format! (t(&format!("gemState.{st}")))
+RUST_KEY = re.compile(r'''"([a-z][A-Za-z]*(?:\.[A-Za-z0-9]+)+)"''')
+# file names that look like keys ("settings.json")
+FILE_TYPES = {'json', 'txt', 'png', 'jpg', 'ttf', 'md', 'rs'}
+RUST_BUILT = re.compile(r'''format!\(\s*"([a-z][A-Za-z]*(?:\.[A-Za-z0-9]+)*)\.\{''')
 
 
 def used_keys(english):
     exact, prefixes = set(), set()
     namespaces = {k.split('.')[0] for k in english}
-    for path in sorted((ROOT / 'ui').glob('*.html')) + sorted((ROOT / 'ui').glob('*.js')):
+    for path in sorted((ROOT / 'app' / 'src').glob('*.rs')) + sorted((ROOT / 'core' / 'src').glob('*.rs')):
         text = path.read_text(encoding='utf-8')
-        exact |= set(UI_KEY.findall(text))
-        for key, end in JS_QUOTED.findall(text):
-            dynamic = end == '.${'
-            if key.split('.')[0] not in namespaces or (not dynamic and '.' not in key):
-                continue  # some other string (a file name, a CSS class, a word)
-            (prefixes if dynamic else exact).add(key + '.' if dynamic else key)
-    for path in sorted((ROOT / 'src-tauri' / 'src').glob('*.rs')) + sorted((ROOT / 'core' / 'src').glob('*.rs')):
-        exact |= set(RUST_KEY.findall(path.read_text(encoding='utf-8')))
+        exact |= {k for k in RUST_KEY.findall(text) if k.split('.')[0] in namespaces and k.rsplit('.', 1)[1] not in FILE_TYPES}
+        prefixes |= {k + '.' for k in RUST_BUILT.findall(text) if k.split('.')[0] in namespaces}
     return exact, prefixes
 
 

@@ -1,4 +1,4 @@
-// The app's own text in the player's Language. Each language is one ui/locales/<tag>.json,
+// The app's own text in the player's Language. Each language is one core/locales/<tag>.json,
 // embedded at build time (build.rs): flat dotted keys, plus `_meta.name` (the language's name in
 // itself). English is the source of truth and fills in any key a language lacks. The pages get
 // their strings from the `i18n` command; Rust's own messages go through `tr`.
@@ -23,7 +23,7 @@ fn locales() -> &'static [Locale] {
         let mut all: Vec<Locale> = LOCALES
             .iter()
             .map(|(tag, json)| {
-                let mut strings: Map<String, Value> = serde_json::from_str(json).unwrap_or_else(|e| panic!("ui/locales/{tag}.json: {e}"));
+                let mut strings: Map<String, Value> = serde_json::from_str(json).unwrap_or_else(|e| panic!("core/locales/{tag}.json: {e}"));
                 let name = strings.get("_meta.name").and_then(Value::as_str).unwrap_or(tag).to_string();
                 strings.retain(|k, _| !k.starts_with("_meta."));
                 Locale { tag: tag.to_string(), name, strings }
@@ -39,7 +39,7 @@ fn locale(tag: &str) -> &'static Locale {
     locales().iter().find(|l| l.tag == tag).unwrap_or(&locales()[0])
 }
 
-/// The language the app shows now (a tag from ui/locales).
+/// The language the app shows now (a tag from core/locales).
 static CURRENT: RwLock<String> = RwLock::new(String::new());
 
 pub fn current() -> String {

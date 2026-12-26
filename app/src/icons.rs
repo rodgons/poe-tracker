@@ -1,7 +1,7 @@
 // Drawn icons for states and Guide fragments, so they look the same on every system: font glyphs
 // such as ⛓ and ⛬ are missing from some system fonts. One 1.6px stroke on a 16px grid, tinted
 // with the text colour. Decorative: the word beside each one carries the meaning.
-use gpui::{px, svg, Hsla, IntoElement, Styled, Svg};
+use gpui::{px, svg, Hsla, Styled, Svg};
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Icon {
@@ -55,7 +55,7 @@ fn data(icon: Icon) -> &'static [u8] {
     use std::sync::{Mutex, OnceLock};
     static CACHE: OnceLock<Mutex<HashMap<Icon, &'static [u8]>>> = OnceLock::new();
     let mut map = CACHE.get_or_init(Default::default).lock().unwrap_or_else(|e| e.into_inner());
-    *map.entry(icon)
+    map.entry(icon)
         .or_insert_with(|| {
             let s = format!(
                 r##"<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="-1 -1 18 18" fill="none" stroke="#000" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">{}</svg>"##,
@@ -70,6 +70,3 @@ pub fn icon(icon: Icon, size: f32, color: Hsla) -> Svg {
     svg().data(data(icon)).size(px(size)).flex_none().text_color(color)
 }
 
-pub fn el(i: Icon, size: f32, color: Hsla) -> impl IntoElement {
-    icon(i, size, color)
-}

@@ -8,7 +8,7 @@ use crate::theme::*;
 use crate::tip::{RowTip, Tip};
 use crate::widgets::{button, small_button};
 use gpui::{
-    canvas, div, img, prelude::*, px, AnyElement, Bounds, Context, Div, FontWeight, Hsla, MouseButton, MouseDownEvent, MouseMoveEvent,
+    canvas, div, img, prelude::*, px, AnyElement, Context, Div, FontWeight, Hsla, MouseButton, MouseDownEvent, MouseMoveEvent,
     MouseUpEvent, ObjectFit, ScrollEvent, Stateful, Window,
 };
 use poe_tracker_core::app::{self as core, PricesView};
@@ -1154,7 +1154,9 @@ fn imods(lines: &[poe_tracker_core::items::ModRow]) -> Div {
 }
 
 // the paperdoll: gear where the game's inventory puts it (8 × 6 cells), then the flask and jewel rows
-const DOLL: [(&str, (u16, u16, u16, u16)); 13] = [
+/// A slot's grid area in the paperdoll: row start, column start, row end, column end.
+type Area = (u16, u16, u16, u16);
+const DOLL: [(&str, Area); 13] = [
     ("Weapon 1", (1, 1, 5, 3)),
     ("Weapon 2", (1, 7, 5, 9)),
     ("Helmet", (1, 4, 3, 6)),
@@ -1203,7 +1205,7 @@ impl Main {
 
 fn paperdoll(m: &mut Main, all: &[Row], g: &poe_tracker_core::items::Groups, cx: &mut Context<Main>) -> Div {
     let index = |r: &Row| all.iter().position(|x| std::ptr::eq(x, r) || (x.slot == r.slot && x.title == r.title)).unwrap_or(0);
-    let mut slot = |m: &mut Main, r: Option<&Row>, name: Option<&str>, w: f32, h: f32| -> AnyElement {
+    let slot = |m: &mut Main, r: Option<&Row>, name: Option<&str>, w: f32, h: f32| -> AnyElement {
         m.tip_seq += 1;
         let d = div().id(("dslot", m.tip_seq as usize)).w(px(w)).h(px(h)).flex_none().rounded(px(3.)).child(item_pic(r, name.is_some()).size_full());
         match r {
@@ -1273,7 +1275,8 @@ fn irow(m: &mut Main, k: usize, r: &Row, prices: &PricesView, cx: &mut Context<M
         .min_w_0()
         .child(div().truncate().font_weight(FontWeight::BOLD).text_size(px(15.)).text_color(rarity_color(r.rarity)).child(r.title.clone()))
         .when(!r.notes.is_empty(), |d| {
-            d.child(div().ml(px(8.)).px(px(6.)).border_1().border_color(c(LINE)).rounded(px(4.)).text_size(px(11.5)).text_color(c(DIM)).font_weight(FontWeight::SEMIBOLD).child(t("items.hasNotes")))
+            let badge = div().id(("hasnotes", k)).ml(px(8.)).px(px(6.)).border_1().border_color(c(LINE)).rounded(px(4.)).text_size(px(11.5)).text_color(c(DIM)).font_weight(FontWeight::SEMIBOLD).child(t("items.hasNotes"));
+            d.child(m.hint(badge, t("items.hasNotesHint"), cx))
         });
     let it = div()
         .w(px(240.))

@@ -9,11 +9,15 @@ pub struct Prefs {
     pub section: String,
     pub current_only: bool,
     pub asc_min: bool,
+    /// the Corner panel's zoom
+    pub zoom: f32,
+    /// launches so far: the Corner panel's controls hint shows for the first few
+    pub runs: u32,
 }
 
 impl Default for Prefs {
     fn default() -> Self {
-        Prefs { section: "tree".into(), current_only: true, asc_min: false }
+        Prefs { section: "tree".into(), current_only: true, asc_min: false, zoom: 1., runs: 0 }
     }
 }
 

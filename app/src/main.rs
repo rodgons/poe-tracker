@@ -9,10 +9,15 @@
 mod build_sec;
 mod guide_parts;
 mod guide_sec;
+mod hotkeys;
 mod icons;
 mod images;
+#[cfg(target_os = "macos")]
+mod macos;
 mod main_window;
 mod minitree;
+mod native;
+mod panels;
 mod platform;
 mod prefs;
 mod sections;
@@ -21,27 +26,46 @@ mod shell;
 mod text;
 mod theme;
 mod tip;
+mod toggle;
+mod tray;
 mod treeart;
 mod updater;
 mod widgets;
 
 use futures::StreamExt;
-use gpui::{prelude::*, px, size, App, AppContext, Bounds, WindowBounds, WindowHandle, WindowOptions};
+use gpui::{px, size, App, AppContext, Bounds, WindowBounds, WindowHandle, WindowOptions};
 use main_window::{Main, Root, Section};
 use poe_tracker_core::app as core;
-use poe_tracker_core::{locks::Locked, store};
+use poe_tracker_core::{foreground, keys, locks::Locked, store};
+use serde::{Deserialize, Serialize};
 use shell::{Shell, Ui};
-use std::sync::{Arc, Mutex};
+use std::sync::{mpsc, Arc, Mutex};
 
-/// The Main window while it's open.
-struct Windows {
-    main: Option<(WindowHandle<Root>, gpui::Entity<Main>)>,
+/// The Main window's size and position, kept between runs (never whether it's showing).
+#[derive(Serialize, Deserialize, Clone, Copy)]
+struct Frame {
+    x: f32,
+    y: f32,
+    w: f32,
+    h: f32,
 }
 
-impl gpui::Global for Windows {}
+fn frame_file() -> Option<std::path::PathBuf> {
+    Some(platform::config_dir()?.join("main-window.json"))
+}
+
+fn saved_frame() -> Option<Frame> {
+    let f: Frame = serde_json::from_slice(&std::fs::read(frame_file()?).ok()?).ok()?;
+    (f.w >= 820. && f.h >= 560. && f.w < 10000. && f.h < 10000.).then_some(f)
+}
 
 fn open_main(shell: &Shell, section: Option<&str>, cx: &mut App) {
-    if let Some((handle, main)) = cx.global::<Windows>().main.clone() {
+    #[cfg(target_os = "macos")]
+    {
+        macos::set_dock_icon(true);
+        macos::activate();
+    }
+    if let Some((handle, main)) = main_window(cx) {
         let ok = handle
             .update(cx, |_, window, cx| {
                 window.activate_window();
@@ -54,7 +78,10 @@ fn open_main(shell: &Shell, section: Option<&str>, cx: &mut App) {
             return;
         }
     }
-    let bounds = Bounds::centered(None, size(px(1180.), px(800.)), cx);
+    let bounds = match saved_frame() {
+        Some(f) => Bounds { origin: gpui::point(px(f.x), px(f.y)), size: size(px(f.w), px(f.h)) },
+        None => Bounds::centered(None, size(px(1180.), px(800.)), cx),
+    };
     let options = WindowOptions {
         window_bounds: Some(WindowBounds::Windowed(bounds)),
         titlebar: Some(gpui::TitlebarOptions { title: Some("POE Tracker".into()), ..Default::default() }),
@@ -67,11 +94,32 @@ fn open_main(shell: &Shell, section: Option<&str>, cx: &mut App) {
     let shell = shell.clone();
     let section = section.map(str::to_string);
     let opened = cx.open_window(options, move |window, cx| {
-        let main = cx.new(|cx| Main::new(shell, window, cx));
+        let main = cx.new(|cx| Main::new(shell.clone(), window, cx));
         if let Some(s) = section.as_deref().and_then(Section::from) {
             main.update(cx, |m, cx| m.show(s, window, cx));
         }
         let tip = main.read(cx).tip.clone();
+        // the size and position, as the player leaves them
+        main.update(cx, |_, cx| {
+            cx.observe_window_bounds(window, |_, window, _| {
+                if let WindowBounds::Windowed(b) = window.window_bounds() {
+                    let f = Frame { x: b.origin.x.into(), y: b.origin.y.into(), w: b.size.width.into(), h: b.size.height.into() };
+                    if let Some(file) = frame_file() {
+                        let _ = std::fs::write(file, serde_json::to_vec(&f).unwrap_or_default());
+                    }
+                }
+            })
+            .detach();
+        });
+        // closing it destroys it; the tray makes it again. An editor left open closes with it,
+        // as if closed without saving
+        let s = shell.clone();
+        window.on_window_should_close(cx, move |_, _| {
+            core::close_editor(&mut s.state.locked());
+            #[cfg(target_os = "macos")]
+            macos::set_dock_icon(false);
+            true
+        });
         cx.new(|_| Root { main, tip })
     });
     opened.detach();
@@ -79,36 +127,87 @@ fn open_main(shell: &Shell, section: Option<&str>, cx: &mut App) {
 
 fn main() {
     env_logger::init();
+    // On a Wayland session, run under XWayland so the panels can sit on top and the X11 key
+    // hook sees keys going to the game (an X11 client).
+    #[cfg(target_os = "linux")]
+    if std::env::var_os("WAYLAND_DISPLAY").is_some() {
+        std::env::remove_var("WAYLAND_DISPLAY");
+    }
     let Some(dir) = platform::config_dir() else {
         eprintln!("no config folder");
         return;
     };
-    let path = store::path(dir);
-    let state = core::launch(path, env!("CARGO_PKG_VERSION"));
+    let state = core::launch(store::path(dir), env!("CARGO_PKG_VERSION"));
+    let first_run = state.saved.build.is_none();
+    let show_whats_new = !state.whats_new.is_empty();
+    prefs::update(|p| p.runs += 1);
     let (tx, mut rx) = futures::channel::mpsc::unbounded::<Ui>();
-    let shell = Shell { state: Arc::new(Mutex::new(state)), tx, keys: Default::default() };
+    let (keys_tx, keys_rx) = mpsc::channel();
+    let shell = Shell { state: Arc::new(Mutex::new(state)), tx, keys: Arc::new(Mutex::new(Some(keys_tx.clone()))) };
     core::upgrade_build(shell.clone());
     {
         let s = shell.clone();
         images::on_loaded(move || s.send(Ui::Images));
     }
+
+    // the app lives in the tray: closing its last window isn't quitting
+    let app = gpui_platform::application().with_quit_mode(gpui::QuitMode::Explicit);
+    // macOS: opening the app again while it runs (Finder, Launchpad, Spotlight, the Dock)
+    // opens the Main window
     {
         let s = shell.clone();
-        std::thread::spawn(move || core::follow_log(s));
+        app.on_reopen(move |cx| open_main(&s, None, cx));
     }
-
-    gpui_platform::application().run(move |cx: &mut App| {
+    app.run(move |cx: &mut App| {
         theme::load_fonts(cx);
         widgets::bind_keys(cx);
-        cx.set_global(Windows { main: None });
-        let first_run = shell.state.locked().saved.build.is_none();
-        let _ = first_run;
-        open_main(&shell, None, cx);
+        // opening the app opens the Main window, as any app does; it stays in the tray after
+        // closing. Not over the game, though: a restart to update mid-game stays out of the way,
+        // unless there's something to tell (first run, What's new, a missing permission).
+        let open_at_launch = first_run || show_whats_new || platform::permission().contains("NOT") || !foreground::is_poe(&foreground::frontmost_app());
+        #[cfg(target_os = "macos")]
+        {
+            if !open_at_launch {
+                macos::set_dock_icon(false);
+            }
+            macos::request_listen_permission();
+        }
+        let labels = {
+            let st = shell.state.locked();
+            tray::Labels::now(st.update_ready.as_deref(), st.update_offer.as_deref())
+        };
+        tray::start(labels);
+        tray::listen(shell.clone());
+        if open_at_launch {
+            open_main(&shell, None, cx);
+        }
+
+        keys::spawn(keys_tx.clone());
+        hotkeys::listen(keys_tx.clone());
+        {
+            let tx = keys_tx.clone();
+            std::thread::spawn(move || toggle::poll_frontmost(tx));
+        }
+        {
+            let s = shell.clone();
+            std::thread::spawn(move || toggle::run(s, keys_rx));
+        }
+        {
+            let s = shell.clone();
+            std::thread::spawn(move || core::follow_log(s));
+        }
+        updater::spawn(shell.clone());
+        // a development aid: every panel shown at launch, to look at them without the game
+        #[cfg(debug_assertions)]
+        if std::env::var_os("POE_TRACKER_PANELS").is_some() {
+            shell.send(Ui::Panels([true, true, true]));
+        }
+
         let s = shell.clone();
         cx.spawn(async move |cx| {
             while let Some(msg) = rx.next().await {
                 let s = s.clone();
-                let _ = cx.update(|cx| on_ui(&s, msg, cx));
+                cx.update(|cx| on_ui(&s, msg, cx));
             }
         })
         .detach();
@@ -123,9 +222,23 @@ fn main_window(cx: &mut App) -> Option<(WindowHandle<Root>, gpui::Entity<Main>)>
 
 fn on_ui(shell: &Shell, msg: Ui, cx: &mut App) {
     let main = main_window(cx);
-    cx.global_mut::<Windows>().main = main.clone();
     match msg {
         Ui::Event(e) => {
+            use poe_tracker_core::app::Event;
+            match &e {
+                Event::Plan(v) => {
+                    let v = v.clone();
+                    panels::each(cx, |p, _, cx| {
+                        p.set_plan(v.clone());
+                        cx.notify();
+                    });
+                }
+                Event::Gems | Event::Guide | Event::Binds(_) | Event::Language(_) => panels::each(cx, |p, _, cx| p.reload(cx)),
+                _ => {}
+            }
+            if let Event::Language(_) = &e {
+                tray_labels(shell);
+            }
             if let Some((w, m)) = main {
                 let _ = w.update(cx, |_, window, cx| m.update(cx, |m, cx| m.on_event(e, window, cx)));
             }
@@ -135,12 +248,52 @@ fn on_ui(shell: &Shell, msg: Ui, cx: &mut App) {
             if let Some((_, m)) = main {
                 m.update(cx, |_, cx| cx.notify());
             }
+            panels::each(cx, |_, _, cx| cx.notify());
         }
-        Ui::Key(_) => {}
+        Ui::Panels(shown) => panels::set_shown(shown, shell, cx),
+        Ui::Zoom(step) => panels::each(cx, |p, _, cx| p.zoom(step, cx)),
+        Ui::Pan(dx, dy) => panels::each(cx, |p, _, cx| p.pan(dx, dy, cx)),
+        Ui::Grab(want) => hotkeys::grab(want),
+        Ui::Rebind(binds) => hotkeys::rebind(binds),
+        Ui::FrameMoved => panels::reposition(shell, cx),
+        Ui::Permission(p) => {
+            panels::each(cx, |panel, _, cx| panel.set_permission(p.clone(), cx));
+            if let Some((_, m)) = main {
+                m.update(cx, |m, cx| {
+                    m.permission = p.clone();
+                    cx.notify();
+                });
+            }
+        }
+        Ui::Tray(id) => match id {
+            "open" => open_main(shell, None, cx),
+            "settings" => open_main(shell, Some("settings"), cx),
+            "update" => updater::restart(cx),
+            "update_now" => updater::install(shell.clone()),
+            "quit" => cx.quit(),
+            _ => {}
+        },
+        Ui::TrayLabels => tray_labels(shell),
+        Ui::Installed(v) => {
+            // restart into it now, unless a panel shows
+            if !panels::any_shown(cx) {
+                updater::restart(cx);
+                return;
+            }
+            if let Some((_, m)) = main {
+                m.update(cx, |m, cx| m.on_update(updater::Status::Ready(v), cx));
+            }
+        }
+        Ui::Restart => updater::restart(cx),
         Ui::Update(s) => {
             if let Some((_, m)) = main {
                 m.update(cx, |m, cx| m.on_update(s, cx));
             }
         }
     }
+}
+
+fn tray_labels(shell: &Shell) {
+    let st = shell.state.locked();
+    tray::set(tray::Labels::now(st.update_ready.as_deref(), st.update_offer.as_deref()));
 }

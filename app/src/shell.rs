@@ -2,6 +2,8 @@
 // to the UI thread, where the windows catch up.
 use futures::channel::mpsc::UnboundedSender;
 use poe_tracker_core::app::{AppState, Event, Host, Msg};
+#[allow(unused_imports)]
+use poe_tracker_core::keys::Binds;
 use std::sync::{mpsc::Sender, Arc, Mutex};
 
 pub enum Ui {
@@ -9,8 +11,27 @@ pub enum Ui {
     OpenMain(Option<&'static str>),
     /// a picture loaded: redraw what shows it
     Images,
-    /// from the key listener and the frontmost-app watcher
-    Key(Msg),
+    /// the toggle loop: which panels show (Corner, Gem, Guide)
+    Panels([bool; 3]),
+    /// the Corner panel's zoom and pan keys
+    Zoom(i8),
+    Pan(i8, i8),
+    /// take these binds from the game as OS hot keys (bits of `Binds::all()`)
+    Grab(u16),
+    /// new binds, saved: drop the old hot keys
+    Rebind(poe_tracker_core::keys::Binds),
+    /// the game window moved while a panel shows
+    FrameMoved,
+    /// the Input Monitoring permission changed (macOS)
+    Permission(String),
+    /// a tray menu item: "open", "settings", "update", "update_now", "quit"
+    Tray(&'static str),
+    /// the tray's labels follow the Language and updates
+    TrayLabels,
+    /// an update installed at launch: restart now, or offer it while a panel shows
+    Installed(String),
+    /// an update the player asked for is installed: restart into it
+    Restart,
     /// the updater found or downloaded something
     Update(crate::updater::Status),
 }

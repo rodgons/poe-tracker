@@ -1,11 +1,11 @@
 use std::{env, fs, path::Path};
 
-/// Embeds every ui/locales/<tag>.json, so adding a language is adding one file (see i18n.rs).
+/// Embeds every core/locales/<tag>.json, so adding a language is adding one file (see i18n.rs).
 fn main() {
-    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../ui/locales");
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("locales");
     println!("cargo:rerun-if-changed={}", dir.display());
     let mut tags: Vec<String> = fs::read_dir(&dir)
-        .expect("ui/locales")
+        .expect("core/locales")
         .filter_map(|e| {
             let path = e.ok()?.path();
             println!("cargo:rerun-if-changed={}", path.display());

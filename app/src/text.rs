@@ -1,6 +1,6 @@
 // The app's own text in the player's Language (core::i18n), and the little markup some strings
 // carry: <b>…</b> for what to notice, <small>…</small> for an aside, <br> and &amp;.
-use gpui::{px, FontWeight, HighlightStyle, Hsla, IntoElement, SharedString, StyledText};
+use gpui::{FontWeight, HighlightStyle, Hsla, SharedString, StyledText};
 use poe_tracker_core::i18n;
 use std::fmt::Display;
 
@@ -100,10 +100,6 @@ pub fn rich(s: &str, bold: Option<Hsla>) -> StyledText {
     StyledText::new(SharedString::from(text)).with_highlights(kept)
 }
 
-pub fn rich_el(s: &str, bold: Option<Hsla>) -> impl IntoElement {
-    rich(s, bold)
-}
-
 /// "12c" or "1.4 div", as the game's traders say it.
 pub fn money(chaos: f64, divine: Option<f64>) -> String {
     if let Some(d) = divine.filter(|d| *d > 0. && chaos >= *d) {
@@ -135,12 +131,6 @@ pub fn clock(secs: u64) -> String {
     } else {
         format!("{m}:{s:02}")
     }
-}
-
-pub const SMALL: f32 = 0.86;
-
-pub fn sz(n: f32) -> gpui::Pixels {
-    px(n)
 }
 
 #[cfg(test)]

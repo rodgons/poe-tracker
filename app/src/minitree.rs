@@ -332,6 +332,7 @@ fn undo(w: &mut Window, at: Point<Pixels>, r: f32) {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 pub fn text(w: &mut Window, cx: &mut App, s: &str, at: Point<Pixels>, size_px: f32, color: Hsla, weight: FontWeight, family: &'static str, halo: Option<(Hsla, f32)>, align: TextAlign) {
     let font = gpui::Font { family: family.into(), weight, ..gpui::font(family) };
     let mk = |color: Hsla| TextRun { len: s.len(), font: font.clone(), color, background_color: None, underline: None, strikethrough: None };
@@ -489,6 +490,7 @@ fn marks(next: &mut [NextMark], mut names: Vec<(u8, &DrawnNode, f32)>, xf: Xf, n
     let mut discs: Vec<(f32, f32, f32)> = Vec::new();
     let mut boxes: Vec<Box4> = Vec::new();
     let disc = |d: (f32, f32, f32)| (d.0 - d.2, d.0 + d.2, d.1 - d.2, d.1 + d.2);
+    #[allow(clippy::needless_range_loop)]
     for i in 0..next.len() {
         let p = &next[i];
         let br = if p.i == 1 { 11. } else { 8.5 };
@@ -514,7 +516,7 @@ fn marks(next: &mut [NextMark], mut names: Vec<(u8, &DrawnNode, f32)>, xf: Xf, n
     }
     // names at 11px with a dark halo, so they read over paths and the game behind a panel
     let fs = 11.;
-    let mut place = |name: &str, d: (f32, f32, f32), gap: f32, boxes: &mut Vec<Box4>| -> Option<(f32, f32, TextAlign)> {
+    let place = |name: &str, d: (f32, f32, f32), gap: f32, boxes: &mut Vec<Box4>| -> Option<(f32, f32, TextAlign)> {
         let tw = text_width(name, fs);
         let spots = [
             (d.0, d.1 - d.2 - gap, TextAlign::Center),

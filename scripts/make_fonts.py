@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Makes the GPUI app's fonts (app/assets/fonts/*.ttf) from the bundled variable WOFF2 files in
-ui/fonts: one static TTF per weight GPUI draws, the latin and latin-ext subsets merged into one.
+app/assets/fonts/source: one static TTF per weight GPUI draws, the latin and latin-ext subsets merged into one.
 GPUI's text systems load static faces, not a variable font's named weights.
 
 Needs fontTools and brotli: python3 -I scripts/make_fonts.py"""
@@ -11,7 +11,7 @@ from fontTools.varLib import instancer
 from fontTools.merge import Merger
 
 ROOT = Path(__file__).resolve().parent.parent
-SRC, OUT = ROOT / 'ui' / 'fonts', ROOT / 'app' / 'assets' / 'fonts'
+SRC, OUT = ROOT / 'app' / 'assets' / 'fonts' / 'source', ROOT / 'app' / 'assets' / 'fonts'
 FACES = [
     ('source-sans-3', 'SourceSans3', [400, 500, 600, 700]),
     ('source-sans-3-italic', 'SourceSans3-Italic', [400]),
