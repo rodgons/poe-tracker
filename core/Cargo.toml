@@ -1,0 +1,47 @@
+[package]
+# Everything POE Tracker knows and does, apart from its windows: reading builds, the tree,
+# the Client log, the Leveling guide, gems, items, prices and the saved state. The app shell
+# (src-tauri today) draws it and implements `app::Host` to hear what changed.
+name = "poe-tracker-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+name = "poe_tracker_core"
+
+[features]
+# exposes the app's hot paths to the benchmarks in benches/ (cargo bench -p poe-tracker-core --features bench)
+bench = []
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# build codes: URL-safe base64 of zlib-compressed XML
+base64 = "0.22"
+flate2 = "1"
+roxmltree = "0.20"
+# fetching pobb.in / pastebin links, the profile, poe.ninja
+ureq = "2"
+# Listen-only global key hook. Crates.io release is from 2023; main has the
+# macOS off-main-thread fix (set_is_main_thread). See docs/research/tauri-platform.md.
+rdev = { git = "https://github.com/Narsil/rdev", rev = "b7e201bf80be7b9632207366f277d29fe732b9c1", features = ["x11"] }
+# the computer's language, which the app follows unless the player picks one in Settings
+sys-locale = "0.3"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+
+[target.'cfg(target_os = "windows")'.dependencies]
+windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_Graphics_Gdi", "Win32_System_Threading", "Win32_UI_WindowsAndMessaging"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+x11 = { version = "2.18", features = ["xlib"] }
+
+[dev-dependencies]
+criterion = { version = "0.8.2", default-features = false, features = ["cargo_bench_support"] }
+
+[[bench]]
+name = "hot_paths"
+harness = false
+required-features = ["bench"]

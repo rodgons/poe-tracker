@@ -1,13 +1,13 @@
-"""Compares two saved Criterion baselines of the app's benchmarks (src-tauri/benches/hot_paths.rs).
+"""Compares two saved Criterion baselines of the app's benchmarks (core/benches/hot_paths.rs).
 
 Fails (exit 1) when a benchmark got slower than the threshold: its median time is more than
 THRESHOLD over the base's, and the two runs' confidence intervals don't overlap (so one noisy
 run alone doesn't fail it). Lists every benchmark with the change, and writes the same table
 to the GitHub job summary when there is one.
 
-    cargo bench --manifest-path src-tauri/Cargo.toml --features bench -- --save-baseline before
+    cargo bench -p poe-tracker-core --features bench -- --save-baseline before
     (change the code)
-    cargo bench --manifest-path src-tauri/Cargo.toml --features bench -- --save-baseline after
+    cargo bench -p poe-tracker-core --features bench -- --save-baseline after
     python3 -I scripts/bench_compare.py before after [--threshold 0.15]
 """
 import argparse
@@ -17,7 +17,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-CRITERION = ROOT / 'src-tauri' / 'target' / 'criterion'
+CRITERION = Path(os.environ.get('CRITERION_HOME') or ROOT / 'target' / 'criterion')
 
 
 def load(base_dir: Path, baseline: str) -> dict:

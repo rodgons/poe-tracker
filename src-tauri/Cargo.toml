@@ -1,16 +1,12 @@
 [package]
 name = "poe-tracker"
-version = "0.21.1"
-edition = "2021"
-license = "GPL-3.0-only"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
 
 [lib]
 name = "poe_tracker_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
-
-[features]
-# exposes the app's hot paths to the benchmarks in benches/ (cargo bench --features bench)
-bench = []
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
@@ -24,40 +20,17 @@ tauri-plugin-dialog = "2"
 tauri-plugin-updater = "2"
 # the key binds as real OS hot keys while the game is in front, so the game never sees them
 tauri-plugin-global-shortcut = "2"
-serde = { version = "1", features = ["derive"] }
-serde_json = "1"
-# build codes: URL-safe base64 of zlib-compressed XML
-base64 = "0.22"
-flate2 = "1"
-roxmltree = "0.20"
-# fetching pobb.in / pastebin links (no CORS from the webview)
-ureq = "2"
-# Listen-only global key hook. Crates.io release is from 2023; main has the
-# macOS off-main-thread fix (set_is_main_thread). See docs/research/tauri-platform.md.
-rdev = { git = "https://github.com/Narsil/rdev", rev = "b7e201bf80be7b9632207366f277d29fe732b9c1", features = ["x11"] }
 # remembers the Main window's size and position
 tauri-plugin-window-state = "2"
 # copies gem names from panels that never take focus
 tauri-plugin-clipboard-manager = "2"
-# the computer's language, which the app follows unless the player picks one in Settings
-sys-locale = "0.3"
+# everything apart from the windows: builds, tree, log, guide, gems, items, prices, state
+poe-tracker-core = { path = "../core" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
 
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6"
 
 [target.'cfg(target_os = "windows")'.dependencies]
 windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_Graphics_Gdi", "Win32_System_Threading", "Win32_UI_WindowsAndMessaging"] }
-
-[target.'cfg(target_os = "linux")'.dependencies]
-x11 = { version = "2.18", features = ["xlib"] }
-
-[dev-dependencies]
-criterion = { version = "0.8.2", default-features = false, features = ["cargo_bench_support"] }
-# a mock app to run the log handler against in tests
-tauri = { version = "2", features = ["tray-icon", "test"] }
-
-# cargo bench --features bench (see benches/hot_paths.rs)
-[[bench]]
-name = "hot_paths"
-harness = false
-required-features = ["bench"]

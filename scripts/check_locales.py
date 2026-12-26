@@ -90,7 +90,7 @@ def used_keys(english):
             if key.split('.')[0] not in namespaces or (not dynamic and '.' not in key):
                 continue  # some other string (a file name, a CSS class, a word)
             (prefixes if dynamic else exact).add(key + '.' if dynamic else key)
-    for path in sorted((ROOT / 'src-tauri' / 'src').glob('*.rs')):
+    for path in sorted((ROOT / 'src-tauri' / 'src').glob('*.rs')) + sorted((ROOT / 'core' / 'src').glob('*.rs')):
         exact |= set(RUST_KEY.findall(path.read_text(encoding='utf-8')))
     return exact, prefixes
 

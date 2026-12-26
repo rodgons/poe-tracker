@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Builds src-tauri/data/trade-stats.json: pathofexile.com/trade stat ids by mod text,
+"""Builds core/data/trade-stats.json: pathofexile.com/trade stat ids by mod text,
 and the base types, so a magic item's name ("Flagellant's Quartz Flask of the Curlew")
 can be searched by its base ("Quartz Flask"), and each base's trade category, for Trade links
 that leave the base out ("any gloves"). Categories come from Path of Building's base data
@@ -13,7 +13,7 @@ patch / league:
         https://www.pathofexile.com/api/trade/data/stats -o stats.json
     curl -A "poe-tracker (github.com/rodgons/poe-tracker)" \
         https://www.pathofexile.com/api/trade/data/items -o items.json
-    python3 -I scripts/extract_trade_stats.py stats.json items.json src-tauri/data/trade-stats.json
+    python3 -I scripts/extract_trade_stats.py stats.json items.json core/data/trade-stats.json
 
 Keys are the trade site's own texts ("+# to maximum Life", "... (Local)"), values the
 stat id. A text with several ids keeps the first, as the trade site lists them.
