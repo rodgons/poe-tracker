@@ -2957,6 +2957,24 @@ dependencies = [
 name = "poe-tracker"
 version = "0.21.1"
 dependencies = [
+ "objc2",
+ "poe-tracker-core",
+ "serde",
+ "serde_json",
+ "tauri",
+ "tauri-build",
+ "tauri-plugin-clipboard-manager",
+ "tauri-plugin-dialog",
+ "tauri-plugin-global-shortcut",
+ "tauri-plugin-updater",
+ "tauri-plugin-window-state",
+ "windows-sys 0.59.0",
+]
+
+[[package]]
+name = "poe-tracker-core"
+version = "0.21.1"
+dependencies = [
  "base64 0.22.1",
  "criterion",
  "flate2",
@@ -2966,13 +2984,6 @@ dependencies = [
  "serde",
  "serde_json",
  "sys-locale",
- "tauri",
- "tauri-build",
- "tauri-plugin-clipboard-manager",
- "tauri-plugin-dialog",
- "tauri-plugin-global-shortcut",
- "tauri-plugin-updater",
- "tauri-plugin-window-state",
  "ureq",
  "windows-sys 0.59.0",
  "x11",

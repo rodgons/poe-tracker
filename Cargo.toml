@@ -1,0 +1,9 @@
+[workspace]
+members = ["core", "src-tauri"]
+resolver = "2"
+
+[workspace.package]
+# the app's version; tauri.conf.json and package.json carry it too
+version = "0.21.1"
+edition = "2021"
+license = "GPL-3.0-only"

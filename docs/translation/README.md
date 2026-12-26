@@ -35,7 +35,7 @@ lists it as missing in the other languages until they catch up.
 
 ## Game client languages
 
-Separately from the app's language, [`src-tauri/data/log-phrases.json`](../../src-tauri/data/log-phrases.json)
+Separately from the app's language, [`core/data/log-phrases.json`](../../core/data/log-phrases.json)
 holds the game's own level-up line in each game client language, so a Character's level-ups are
 read whatever language the game runs in. Adding one is a line there plus a test in
-`src-tauri/src/clientlog.rs` with a real line from that client.
+`core/src/clientlog.rs` with a real line from that client.

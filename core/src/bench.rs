@@ -4,13 +4,13 @@
 // the app. The fixture is the test build (tests/pohx-rf.txt) half-way through its spec and
 // the campaign, with gems imported and a league's prices checked, so every view does the
 // work it does for a real player.
+use crate::app::{build_view_of, gems_view_of, guide_view_of, items_view_of, panel_view_of, App, AppState, Event, Host};
 use crate::locks::Locked;
-use crate::{build_view_of, gems_view_of, guide, guide_view_of, items, items_view_of, panel_view_of, pob, poeapi, prices, store, tree, App, AppState};
+use crate::{guide, items, pob, poeapi, prices, store, tree};
 use serde_json::json;
 use std::collections::HashSet;
 use std::path::PathBuf;
-use std::sync::{Mutex, OnceLock};
-use tauri::{AppHandle, Manager, Runtime};
+use std::sync::{Arc, Mutex, OnceLock};
 
 const CODE: &str = include_str!("../tests/pohx-rf.txt");
 const HEAD: &str = "2026/11/10 12:06:02 3336199872 e63da844 [INFO Client 54611] ";
@@ -235,24 +235,43 @@ pub fn load_route() -> usize {
     serde_json::from_str::<guide::Route>(include_str!("../data/route.json")).map_or(0, |r| r.areas.len())
 }
 
-/// Gives a (mock) app the fixture's state, for replaying the session through the log handler.
-pub fn install<R: Runtime>(handle: &AppHandle<R>) {
-    handle.manage(Mutex::new(app()));
+/// A shell with no windows. It serializes what it's told, as sending it to a window would.
+#[derive(Clone)]
+pub struct Shell(Arc<AppState>);
+
+impl Host for Shell {
+    fn state(&self) -> &AppState {
+        &self.0
+    }
+    fn emit(&self, event: Event) {
+        let sent = match event {
+            Event::Plan(view) => serde_json::to_vec(&view),
+            Event::Loadouts(list) => serde_json::to_vec(&list),
+            _ => serde_json::to_vec(&()),
+        };
+        std::hint::black_box(sent.map_or(0, |v| v.len()));
+    }
+    fn open_main(&self, _: Option<&'static str>) {}
+}
+
+/// A shell holding the fixture's state, for replaying the session through the log handler.
+pub fn install() -> Shell {
+    Shell(Arc::new(Mutex::new(app())))
 }
 
 /// Puts the state back as `install` made it, so each replay starts from the same place.
-pub fn reset<R: Runtime>(handle: &AppHandle<R>) {
-    *handle.state::<AppState>().locked() = app();
+pub fn reset(shell: &Shell) {
+    *shell.state().locked() = app();
 }
 
 /// Feeds lines to the log handler, as following Client.txt does: parse, apply, save, redraw.
-pub fn replay<R: Runtime>(handle: &AppHandle<R>, lines: &[String]) {
+pub fn replay(shell: &Shell, lines: &[String]) {
     for line in lines {
-        crate::on_log_line(handle, line);
+        crate::app::on_log_line(shell, line);
     }
 }
 
 /// The session's effect, to check a benchmark measured real work: points now taken.
-pub fn taken<R: Runtime>(handle: &AppHandle<R>) -> usize {
-    handle.state::<AppState>().locked().saved.allocated.len()
+pub fn taken(shell: &Shell) -> usize {
+    shell.state().locked().saved.allocated.len()
 }

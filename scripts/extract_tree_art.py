@@ -4,7 +4,7 @@
 # sheets themselves are never bundled (PRODUCT.md): the page loads them from GGG's image
 # server (web.poecdn.com) at the URLs data.json gives, and draws the plain tree without them.
 # Usage: python3 scripts/extract_tree_art.py <skilltree-export dir> [zoom index, default 3]
-#   The checkout must be the same tag scripts/extract_tree.py read for src-tauri/data/tree.json,
+#   The checkout must be the same tag scripts/extract_tree.py read for core/data/tree.json,
 #   so node positions match the tree the app paths on. Rerun both when a patch lands.
 # tree-art.json, in world units (the tree's own coordinates; a sprite is its pixel size / zoom):
 #   sheets  {key: url} on web.poecdn.com

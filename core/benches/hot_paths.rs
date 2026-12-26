@@ -1,16 +1,16 @@
-// How fast the app does what it does most: cargo bench --features bench
+// How fast the app does what it does most: cargo bench -p poe-tracker-core --features bench
 //
 // Each benchmark is named for what the player sees. To compare a change against the code
 // before it, save a baseline on each and compare them (scripts/bench_compare.py):
 //
-//   cargo bench --features bench -- --save-baseline before     # on the old code
-//   cargo bench --features bench -- --save-baseline after      # on the new code
+//   cargo bench -p poe-tracker-core --features bench -- --save-baseline before     # on the old code
+//   cargo bench -p poe-tracker-core --features bench -- --save-baseline after      # on the new code
 //   python3 -I ../scripts/bench_compare.py before after
 //
 // CI does the same for every push to a task branch (.github/workflows/bench.yml) and fails
 // when one gets slower than the threshold.
 use criterion::{criterion_group, criterion_main, BatchSize, Criterion};
-use poe_tracker_lib::bench::{self, Fixture};
+use poe_tracker_core::bench::{self, Fixture};
 use std::hint::black_box;
 
 fn log(c: &mut Criterion) {
@@ -19,17 +19,16 @@ fn log(c: &mut Criterion) {
     let mut g = c.benchmark_group("log");
     g.bench_function("parse_10k_lines", |b| b.iter(|| black_box(f.parse_log())));
     // the whole handler: parse, apply, save to disk, redraw, as the game writes a session
-    let app = tauri::test::mock_app();
-    bench::install(app.handle());
-    bench::replay(app.handle(), f.session());
+    let app = bench::install();
+    bench::replay(&app, f.session());
     let before = {
-        bench::reset(app.handle());
-        bench::taken(app.handle())
+        bench::reset(&app);
+        bench::taken(&app)
     };
-    bench::replay(app.handle(), f.session());
-    assert!(bench::taken(app.handle()) > before, "the session takes points");
+    bench::replay(&app, f.session());
+    assert!(bench::taken(&app) > before, "the session takes points");
     g.bench_function("play_session", |b| {
-        b.iter_batched(|| bench::reset(app.handle()), |_| bench::replay(app.handle(), black_box(f.session())), BatchSize::PerIteration)
+        b.iter_batched(|| bench::reset(&app), |_| bench::replay(&app, black_box(f.session())), BatchSize::PerIteration)
     });
     g.finish();
 }
