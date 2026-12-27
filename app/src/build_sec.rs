@@ -204,6 +204,10 @@ impl Main {
 
     /// "Keep tracked points" is offered only for a Character the app already tracks.
     fn keep_choice(&mut self, opening: bool, cx: &mut Context<Self>) {
+        if self.ed.unlinked {
+            self.ed.seed = Seed::Hand;
+            return;
+        }
         let can = self.can_keep(cx);
         let has_account = !self.ed.account.read(cx).text().trim().is_empty();
         if opening {
@@ -227,6 +231,8 @@ impl Main {
         e.character.update(cx, |i, cx| i.set(s.character.clone(), cx));
         e.taken.update(cx, |i, cx| i.set(s.taken.to_string(), cx));
         e.asc_taken.update(cx, |i, cx| i.set(s.asc_taken.to_string(), cx));
+        // a saved Loadout with no Character was saved unlinked; a new one starts linked
+        self.ed.unlinked = s.character.is_empty() && self.ed.mode.is_some_and(|(m, _)| m != Mode::New);
         self.keep_choice(true, cx);
         if !s.specs.is_empty() {
             self.ed.loaded = format!("{} · {}", tf("build.specCount", &[("count", &s.specs.len())]), tf("build.shownOn", &[("version", &s.tree_version)]));
@@ -393,26 +399,26 @@ impl Main {
     fn save(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.ed.save_err.clear();
         let name = self.ed.name.read(cx).text();
-        let character = self.ed.character.read(cx).text();
-        let account = self.ed.account.read(cx).text();
+        let unlinked = self.ed.unlinked;
+        let (character, account) = if unlinked { (String::new(), String::new()) } else { (self.ed.character.read(cx).text(), self.ed.account.read(cx).text()) };
         if name.trim().is_empty() {
             self.ed.save_err = t("build.nameIt");
             self.ed.name.update(cx, |i, cx| i.focus(window, cx));
             cx.notify();
             return;
         }
-        if character.trim().is_empty() {
+        if !unlinked && character.trim().is_empty() {
             self.ed.save_err = t("build.typeCharacter");
             cx.notify();
             return;
         }
-        let importing = self.ed.seed == Seed::Import;
+        let importing = !unlinked && self.ed.seed == Seed::Import;
         if importing && account.trim().is_empty() {
             self.ed.save_err = t("build.typeAccountOrHand");
             cx.notify();
             return;
         }
-        let keep = self.ed.seed == Seed::Keep;
+        let keep = !unlinked && self.ed.seed == Seed::Keep;
         let taken = num(self, &self.ed.taken, cx).min(self.ed.order.len());
         let asc = num(self, &self.ed.asc_taken, cx).min(self.asc_max(cx));
         let form = SaveSetup {
@@ -610,9 +616,19 @@ fn editor(m: &mut Main, cx: &mut Context<Main>) -> impl IntoElement {
     let found = m.ed.found.clone();
     let finding = m.ed.finding;
     let current_only = m.ed.current_only;
-    let mut pick = div()
-        .child(label(t("build.spec")))
-        .child(m.ed.spec.clone())
+    let unlinked = m.ed.unlinked;
+    let no_link = checkbox("noLink", unlinked, div().text_size(px(14.5)).child(t("build.noLink"))).mt(px(16.)).on_click(cx.listener(|m, _, _, cx| {
+        m.ed.unlinked = !m.ed.unlinked;
+        m.ed.draft = true;
+        m.ed.save_err.clear();
+        m.keep_choice(true, cx);
+        cx.notify();
+    }));
+    let mut pick = div().child(label(t("build.spec"))).child(m.ed.spec.clone()).child(no_link);
+    if unlinked {
+        pick = pick.child(hint_text(t("build.noLinkHint")).mt(px(6.)).ml(px(24.)));
+    } else {
+        pick = pick
         .child(label(t("build.account")).mt(px(16.)))
         .child(div().flex().gap(px(8.)).items_center().child(div().flex_1().child(m.ed.account.clone())).child(small_button("find", t("build.find"), finding).on_click(cx.listener(|m, _, _, cx| m.find(cx)))))
         .child(
@@ -633,18 +649,24 @@ fn editor(m: &mut Main, cx: &mut Context<Main>) -> impl IntoElement {
                 }))),
         )
         .child(label(t("build.character")).mt(px(16.)))
-        .child(if chars_shown { m.ed.char_pick.clone().into_any_element() } else { m.ed.character.clone().into_any_element() })
-        .child(label(t("build.seed")).mt(px(16.)));
-    if can_keep {
+        .child(if chars_shown { m.ed.char_pick.clone().into_any_element() } else { m.ed.character.clone().into_any_element() });
+    }
+    pick = pick.child(label(t("build.seed")).mt(px(16.)));
+    if can_keep && !unlinked {
         pick = pick.child(radio("seedKeep", seed == Seed::Keep, div().text_size(px(14.5)).child(t("build.seedKeep"))).mt(px(10.)).on_click(cx.listener(|m, _, _, cx| m.set_seed(Seed::Keep, cx))));
     }
+    // unlinked, by hand is the only way: no radio buttons, only the counts
+    let indent = if unlinked { 0. } else { 24. };
+    if !unlinked {
+        pick = pick
+            .child(radio("seedImport", seed == Seed::Import, div().text_size(px(14.5)).child(t("build.seedImport"))).mt(px(10.)).on_click(cx.listener(|m, _, _, cx| m.set_seed(Seed::Import, cx))))
+            .child(radio("seedHand", seed == Seed::Hand, div().text_size(px(14.5)).child(t("build.seedHand"))).mt(px(10.)).on_click(cx.listener(|m, _, _, cx| m.set_seed(Seed::Hand, cx))));
+    }
     pick = pick
-        .child(radio("seedImport", seed == Seed::Import, div().text_size(px(14.5)).child(t("build.seedImport"))).mt(px(10.)).on_click(cx.listener(|m, _, _, cx| m.set_seed(Seed::Import, cx))))
-        .child(radio("seedHand", seed == Seed::Hand, div().text_size(px(14.5)).child(t("build.seedHand"))).mt(px(10.)).on_click(cx.listener(|m, _, _, cx| m.set_seed(Seed::Hand, cx))))
-        .child(div().flex().gap(px(8.)).items_center().mt(px(8.)).ml(px(24.)).child(div().w(px(90.)).flex_none().child(m.ed.taken.clone())).child(hint_text(taken_hint).opacity(hand_opacity)));
+        .child(div().flex().gap(px(8.)).items_center().mt(px(8.)).ml(px(indent)).child(div().w(px(90.)).flex_none().child(m.ed.taken.clone())).child(hint_text(taken_hint).opacity(hand_opacity)));
     if let Some(s) = spec.as_ref().filter(|s| s.ascendancy.is_some()) {
         let h = tf("build.ascOf", &[("total", &s.asc_points), ("name", &s.ascendancy.clone().unwrap_or_default())]);
-        pick = pick.child(div().flex().gap(px(8.)).items_center().mt(px(8.)).ml(px(24.)).child(div().w(px(90.)).flex_none().child(m.ed.asc_taken.clone())).child(hint_text(h).opacity(hand_opacity)));
+        pick = pick.child(div().flex().gap(px(8.)).items_center().mt(px(8.)).ml(px(indent)).child(div().w(px(90.)).flex_none().child(m.ed.asc_taken.clone())).child(hint_text(h).opacity(hand_opacity)));
     }
     let picked = m.ed.picked;
     let pick = fieldset(pick).when(!picked, |d| d.opacity(0.45).occlude());

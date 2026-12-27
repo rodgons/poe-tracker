@@ -685,7 +685,10 @@ fn apply_line<H: Host>(handle: &H, app: &mut App, line: &str) {
     let t = tree::tree();
     let changed = match event {
         clientlog::Event::LevelUp { character, level } => {
-            let followed = character.eq_ignore_ascii_case(&app.saved.character);
+            // a Loadout linked to no Character follows whoever plays, unless that Character
+            // has a Loadout of its own
+            let unlinked = app.saved.character.is_empty() && app.saved.latest_for(&character).is_none();
+            let followed = unlinked || character.eq_ignore_ascii_case(&app.saved.character);
             let mut undone = None;
             if followed {
                 // it was the followed Character all along: what the log did stands
@@ -713,7 +716,7 @@ fn apply_line<H: Host>(handle: &H, app: &mut App, line: &str) {
                     }
                 }
             }
-            if character.eq_ignore_ascii_case(&app.saved.character) {
+            if followed || character.eq_ignore_ascii_case(&app.saved.character) {
                 app.saved.guide_mut().level = Some(level);
                 let _ = store::save(&app.path, &app.saved);
                 handle.emit(Event::Guide);
@@ -1388,6 +1391,22 @@ pub fn guide_jump<H: Host>(app: &H, step: usize) -> Result<(), String> {
     Ok(())
 }
 
+/// The player says an act is done: the Guide moves to the next act's first step (past the
+/// end after the last act). Never back: an act already behind the current step stays as it is.
+pub fn guide_complete_act<H: Host>(app: &H, act: u8) -> Result<(), String> {
+    let next = {
+        let st = app.state().locked();
+        let progress = st.saved.guide_progress();
+        let steps = guide::steps(guide::route(), &progress.options);
+        let next = steps.iter().position(|s| s.act > act).unwrap_or(steps.len());
+        if next <= progress.step {
+            return Ok(());
+        }
+        next
+    };
+    guide_jump(app, next)
+}
+
 /// New route switches. The guide keeps its place by the area the current step heads to,
 /// since the switches add or remove steps before it.
 pub fn guide_options<H: Host>(app: &H, options: guide::Options) -> Result<(), String> {
@@ -1758,6 +1777,56 @@ mod tests {
         assert_eq!(step_of(&st, "main"), 0);
         assert_eq!(st.paused_for(), None);
         drop(st);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_loadout_with_no_character_follows_whoever_plays() {
+        let (h, dir) = fixture("unlinked", false);
+        h.state().locked().saved.character = String::new();
+        let (point, take) = next_point();
+        for line in [OPENED, &take, &first_zone(), &level_up("Anyone")] {
+            on_log_line(&h, line);
+        }
+        let st = h.state().locked();
+        assert!(st.saved.allocated.contains(&point), "the point stays");
+        assert!(step_of(&st, "") > 0, "and the guide moved on");
+        assert_eq!(st.saved.guide_progress().level, Some(5), "with the level");
+        assert_eq!(st.paused_for(), None);
+        drop(st);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_loadout_with_no_character_still_moves_to_a_characters_own() {
+        let (h, dir) = fixture("unlinked-move", true);
+        h.state().locked().saved.character = String::new();
+        let (point, take) = next_point();
+        for line in [OPENED, &take, &level_up("Alt")] {
+            on_log_line(&h, line);
+        }
+        let st = h.state().locked();
+        assert_eq!(st.saved.character, "Alt", "Alt has a Loadout of its own");
+        assert!(st.saved.allocated.contains(&point));
+        drop(st);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn marking_an_act_done_moves_the_guide_to_the_next_act() {
+        let (h, dir) = fixture("act-done", false);
+        let steps = guide::steps(guide::route(), &guide::Options::default());
+        let act2 = steps.iter().position(|s| s.act == 2).unwrap();
+        guide_complete_act(&h, 1).unwrap();
+        assert_eq!(step_of(&h.state().locked(), "main"), act2);
+        // an act already behind the current step leaves it be
+        guide_jump(&h, act2 + 3).unwrap();
+        guide_complete_act(&h, 1).unwrap();
+        assert_eq!(step_of(&h.state().locked(), "main"), act2 + 3);
+        // the last act: the campaign is done
+        let last = steps.last().unwrap().act;
+        guide_complete_act(&h, last).unwrap();
+        assert_eq!(step_of(&h.state().locked(), "main"), steps.len());
         let _ = std::fs::remove_dir_all(dir);
     }
 

@@ -3,6 +3,11 @@
 What changed in each version, as the app shows it once after updating. Newest first; each
 version is a `## x.y.z` heading followed by `- ` bullets written for players.
 
+## 0.23.0
+
+- A Loadout no longer needs a Character: tick **Don't link a character** in the Build section and set the points by hand. Points and Guide progress then count for whoever plays, unless that Character has a Loadout of its own.
+- **Mark act done** beside each act in the Guide section moves the Guide on to the next act, for an act you've already played through.
+
 ## 0.22.2
 
 - The app is rebuilt on a new engine: it draws its windows itself instead of through a built-in web browser, so it starts faster, uses far less memory, and the in-game panels show at once every time.

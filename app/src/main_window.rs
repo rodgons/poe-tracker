@@ -98,6 +98,8 @@ pub struct Editor {
     pub finding: bool,
     pub current_only: bool,
     pub known: Vec<String>,
+    /// "Don't link a character": no account, no Character, points by hand
+    pub unlinked: bool,
 }
 
 pub struct Upd {
@@ -197,6 +199,7 @@ impl Main {
             found: (String::new(), false),
             finding: false,
             current_only: prefs::get().current_only,
+            unlinked: false,
             known: Vec::new(),
         };
         let (version, update_ready, update_offer, whats_new) = {
@@ -655,7 +658,9 @@ impl Main {
             }
             who_line = who_line.child(w);
         }
-        if self.has_build {
+        // a Loadout linked to no Character has nobody to re-sync from
+        let linked = self.build.as_ref().is_some_and(|b| !b.character.is_empty());
+        if self.has_build && linked {
             let (busy, text, bad) = self.sync.clone();
             let b = small_button("resync", if busy { t("nav.resyncing") } else { t("nav.resync") }, busy).px(px(10.)).py(px(2.)).text_size(px(12.5));
             let b = self.hint(b, t("nav.resyncHint"), cx).on_click(cx.listener(|m, _, _, cx| m.resync(cx)));

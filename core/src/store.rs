@@ -84,6 +84,11 @@ pub struct Loadout {
     pub account: String,
     /// seconds since 1970 when the player last switched to it, so a Character's latest wins
     pub used: u64,
+    /// a Loadout linked to no Character keeps its own points (a Character's are kept by name)
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub allocated: Vec<u32>,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub league: String,
 }
 
 /// What belongs to the Character in the game, not to a Build.
@@ -194,7 +199,12 @@ impl Saved {
         l.item_set = self.item_set;
         l.character = self.character.clone();
         l.account = self.account.clone();
-        if !self.character.is_empty() {
+        if self.character.is_empty() {
+            l.allocated = self.allocated.clone();
+            l.league = self.league.clone();
+        } else {
+            l.allocated.clear();
+            l.league.clear();
             let c = CharacterState { allocated: self.allocated.clone(), league: self.league.clone() };
             self.characters.insert(self.character.to_lowercase(), c);
         }
@@ -209,7 +219,11 @@ impl Saved {
         let l = &mut self.loadouts[i];
         l.used = now();
         let l = l.clone();
-        let c = self.characters.get(&l.character.to_lowercase()).cloned().unwrap_or_default();
+        let c = if l.character.is_empty() {
+            CharacterState { allocated: l.allocated.clone(), league: l.league.clone() }
+        } else {
+            self.characters.get(&l.character.to_lowercase()).cloned().unwrap_or_default()
+        };
         self.input = l.input;
         self.build = l.build;
         self.spec = l.spec;
@@ -424,6 +438,23 @@ mod tests {
         assert_eq!(s.input, "build-a");
         s.switch_to(1).unwrap();
         assert_eq!(s.input, "build-b");
+    }
+
+    #[test]
+    fn a_loadout_with_no_character_keeps_its_own_points() {
+        let mut s = named("Shiefire", &[1, 2]);
+        s.new_loadout(false);
+        s.character = String::new();
+        s.allocated = vec![7, 8];
+        s.new_loadout(false);
+        s.character = String::new();
+        s.allocated = vec![9];
+        s.switch_to(1).unwrap();
+        assert_eq!(s.allocated, vec![7, 8]);
+        s.switch_to(2).unwrap();
+        assert_eq!(s.allocated, vec![9]);
+        s.switch_to(0).unwrap();
+        assert_eq!(s.allocated, vec![1, 2]);
     }
 
     #[test]

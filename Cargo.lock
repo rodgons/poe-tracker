@@ -4388,7 +4388,7 @@ dependencies = [
 
 [[package]]
 name = "poe-tracker"
-version = "0.22.2"
+version = "0.23.0"
 dependencies = [
  "anyhow",
  "base64 0.22.1",
@@ -4419,7 +4419,7 @@ dependencies = [
 
 [[package]]
 name = "poe-tracker-core"
-version = "0.22.2"
+version = "0.23.0"
 dependencies = [
  "base64 0.22.1",
  "criterion",

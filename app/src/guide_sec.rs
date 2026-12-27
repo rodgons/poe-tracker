@@ -210,25 +210,59 @@ fn step_el(v: &GuideView, i: usize, weak: &WeakEntity<Main>, copied: Option<&str
 
 fn row_el(v: &GuideView, row: GRow, weak: &WeakEntity<Main>, copied: Option<&str>) -> AnyElement {
     match row {
-        GRow::Act(act) => div()
-            .px(px(20.))
-            .child(
-                display(div(), 17.)
-                    .max_w(px(840.))
-                    .mx_auto()
-                    .w_full()
-                    .pt(px(18.))
-                    .pb(px(8.))
-                    .px(px(6.))
-                    .mb(px(4.))
-                    .border_b_1()
-                    .border_color(c(PANEL_EDGE))
-                    .flex()
-                    .items_baseline()
-                    .child(tf("guide.act", &[("act", &act)]))
-                    .children(gp::act_time(v, act)),
-            )
-            .into_any_element(),
+        GRow::Act(act) => {
+            // until the Guide is past the act, it can be marked done
+            let next = v.steps.iter().position(|s| s.act > act).unwrap_or(v.steps.len());
+            let done_button = (v.step < next).then(|| {
+                let (w, wh) = (weak.clone(), weak.clone());
+                let hint = tf("guide.actDoneHint", &[("act", &act)]);
+                let tip = u64::MAX - 100 - act as u64;
+                small_button(("actDone", act as usize), t("guide.actDone"), false)
+                    .ml_auto()
+                    .font_family(BODY)
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .px(px(10.))
+                    .text_size(px(12.5))
+                    .on_click(move |_, _, cx| {
+                        let _ = w.update(cx, |m, cx| {
+                            m.hide_tip_of(tip, cx);
+                            if core::guide_complete_act(&m.shell, act).is_ok() {
+                                // the list scrolls on to the next act's heading (or the end)
+                                m.load_guide(cx);
+                                let to = m.guide_rows.iter().position(|r| matches!(r, GRow::Act(a) if *a > act)).or_else(|| m.guide_rows.iter().position(|r| matches!(r, GRow::Done)));
+                                if let Some(ix) = to {
+                                    m.guide_list.scroll_to(gpui::ListOffset { item_ix: ix, offset_in_item: px(0.) });
+                                }
+                                cx.notify();
+                            }
+                        });
+                    })
+                    .on_hover(move |on, _, cx| {
+                        let hint = hint.clone();
+                        let _ = wh.update(cx, |m, cx| if *on { m.show_tip(tip, crate::tip::Tip::Hint(hint), cx) } else { m.hide_tip_of(tip, cx) });
+                    })
+            });
+            div()
+                .px(px(20.))
+                .child(
+                    display(div(), 17.)
+                        .max_w(px(840.))
+                        .mx_auto()
+                        .w_full()
+                        .pt(px(18.))
+                        .pb(px(8.))
+                        .px(px(6.))
+                        .mb(px(4.))
+                        .border_b_1()
+                        .border_color(c(PANEL_EDGE))
+                        .flex()
+                        .items_baseline()
+                        .child(tf("guide.act", &[("act", &act)]))
+                        .children(gp::act_time(v, act))
+                        .children(done_button),
+                )
+                .into_any_element()
+        }
         GRow::Step(i) => step_el(v, i, weak, copied),
         GRow::Done => div()
             .px(px(20.))
