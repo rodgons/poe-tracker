@@ -3,7 +3,7 @@
 What changed in each version, as the app shows it once after updating. Newest first; each
 version is a `## x.y.z` heading followed by `- ` bullets written for players.
 
-## 0.22.1
+## 0.22.2
 
 - The app is rebuilt on a new engine: it draws its windows itself instead of through a built-in web browser, so it starts faster, uses far less memory, and the in-game panels show at once every time.
 - Everything works as before: your Loadouts, points, Guide progress, key binds and settings carry over, and updates keep installing by themselves.

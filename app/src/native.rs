@@ -84,9 +84,20 @@ mod imp {
         let Some(w) = ns_window(window) else { return };
         // Cocoa counts from the primary screen's bottom-left
         let p = NSPoint { x, y: primary_height() - y };
-        unsafe {
-            let _: () = msg_send![w, setFrameTopLeftPoint: p];
-        }
+        // AppKit tells GPUI about a move while the move happens, and GPUI can't take that while
+        // it's in the middle of the update that asked for the move: its window bounds, pointer
+        // position and screen would go stale. So the move waits for the update to end.
+        struct Win(*mut AnyObject);
+        // the main queue runs it on the main thread, where the window belongs
+        unsafe impl Send for Win {}
+        let w = Win(unsafe { msg_send![w, retain] });
+        dispatch2::DispatchQueue::main().exec_async(move || {
+            let w = w;
+            unsafe {
+                let _: () = msg_send![w.0, setFrameTopLeftPoint: p];
+                let _: () = msg_send![w.0, release];
+            }
+        });
     }
 
     pub fn show(window: &Window) {

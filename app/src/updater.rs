@@ -121,7 +121,13 @@ pub fn verify(bytes: &[u8], signature: &str) -> Result<(), String> {
 }
 
 fn download(r: &Remote) -> Result<Vec<u8>, String> {
-    let resp = ureq::get(&r.url).timeout(Duration::from_secs(600)).call().map_err(|e| e.to_string())?;
+    // the feeds link GitHub API assets, which answer with the asset's JSON description unless
+    // asked for the file itself (as Tauri's updater asks)
+    let resp = ureq::get(&r.url)
+        .set("Accept", "application/octet-stream")
+        .timeout(Duration::from_secs(600))
+        .call()
+        .map_err(|e| e.to_string())?;
     let mut bytes = Vec::new();
     std::io::Read::read_to_end(&mut resp.into_reader(), &mut bytes).map_err(|e| e.to_string())?;
     verify(&bytes, &r.signature)?;
