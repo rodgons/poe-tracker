@@ -502,7 +502,7 @@ mod tests {
         write_job(new).unwrap();
         write_job(old).unwrap();
         assert_eq!(load(&file).character, "new");
-        assert!(!dir.join("settings.json.tmp").exists());
+        assert!(!file.with_extension("json.tmp").exists());
         let _ = std::fs::remove_dir_all(dir);
     }
 
