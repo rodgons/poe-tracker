@@ -54,6 +54,34 @@ fn frame_file() -> Option<std::path::PathBuf> {
     Some(platform::config_dir()?.join("main-window.json"))
 }
 
+/// Writes the frame once the player stops moving or sizing the window: a drag reports a new
+/// frame on every step.
+fn keep_frame(f: Frame) {
+    /// the latest frame, whether it changed in the last half second, and whether a writer waits
+    static PENDING: Mutex<(Option<Frame>, bool, bool)> = Mutex::new((None, false, false));
+    let mut p = PENDING.locked();
+    p.0 = Some(f);
+    p.1 = true;
+    if std::mem::replace(&mut p.2, true) {
+        return;
+    }
+    std::thread::spawn(|| loop {
+        std::thread::sleep(std::time::Duration::from_millis(500));
+        let mut p = PENDING.locked();
+        // still moving: wait for it to settle
+        if std::mem::replace(&mut p.1, false) {
+            continue;
+        }
+        p.2 = false;
+        let Some(f) = p.0.take() else { return };
+        drop(p);
+        if let Some(file) = frame_file() {
+            let _ = store::write_atomic(&file, &serde_json::to_vec(&f).unwrap_or_default());
+        }
+        return;
+    });
+}
+
 fn saved_frame() -> Option<Frame> {
     let f: Frame = serde_json::from_slice(&std::fs::read(frame_file()?).ok()?).ok()?;
     (f.w >= 820. && f.h >= 560. && f.w < 10000. && f.h < 10000.).then_some(f)
@@ -78,8 +106,18 @@ fn open_main(shell: &Shell, section: Option<&str>, cx: &mut App) {
             return;
         }
     }
-    let bounds = match saved_frame() {
-        Some(f) => Bounds { origin: gpui::point(px(f.x), px(f.y)), size: size(px(f.w), px(f.h)) },
+    // where the player left it, while a screen is still there: not off-screen after a monitor's
+    // unplugged (100 × 20 of its title bar, at least, on some screen)
+    let on_screen = |b: &Bounds<gpui::Pixels>| {
+        let bar = Bounds { origin: b.origin, size: size(b.size.width, px(40.)) };
+        cx.displays().iter().any(|d| {
+            let i = d.bounds().intersect(&bar);
+            i.size.width >= px(100.) && i.size.height >= px(20.)
+        })
+    };
+    let saved = saved_frame().map(|f| Bounds { origin: gpui::point(px(f.x), px(f.y)), size: size(px(f.w), px(f.h)) });
+    let bounds = match saved.filter(on_screen) {
+        Some(b) => b,
         None => Bounds::centered(None, size(px(1180.), px(800.)), cx),
     };
     let options = WindowOptions {
@@ -103,10 +141,7 @@ fn open_main(shell: &Shell, section: Option<&str>, cx: &mut App) {
         main.update(cx, |_, cx| {
             cx.observe_window_bounds(window, |_, window, _| {
                 if let WindowBounds::Windowed(b) = window.window_bounds() {
-                    let f = Frame { x: b.origin.x.into(), y: b.origin.y.into(), w: b.size.width.into(), h: b.size.height.into() };
-                    if let Some(file) = frame_file() {
-                        let _ = std::fs::write(file, serde_json::to_vec(&f).unwrap_or_default());
-                    }
+                    keep_frame(Frame { x: b.origin.x.into(), y: b.origin.y.into(), w: b.size.width.into(), h: b.size.height.into() });
                 }
             })
             .detach();
@@ -164,6 +199,12 @@ fn main() {
     app.run(move |cx: &mut App| {
         theme::load_fonts(cx);
         widgets::bind_keys(cx);
+        // the log's last points and steps reach the disk before the app goes
+        cx.on_app_quit(|_| {
+            store::flush();
+            async {}
+        })
+        .detach();
         // opening the app opens the Main window, as any app does; it stays in the tray after
         // closing. Not over the game, though: a restart to update mid-game stays out of the way,
         // unless there's something to tell (first run, What's new, a missing permission).

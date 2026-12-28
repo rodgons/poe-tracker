@@ -3,6 +3,15 @@
 What changed in each version, as the app shows it once after updating. Newest first; each
 version is a `## x.y.z` heading followed by `- ` bullets written for players.
 
+## 0.23.1
+
+- What's new shows its **bold** words in bold again, not between asterisks.
+- Points, levels and Guide steps from the game log are saved without making the app wait on the disk, and they're all saved when it quits.
+- If you haven't picked a log file, the app looks for the game's log every 15 seconds, not twice a second.
+- A picture that didn't load (offline, or a server hiccup) is tried again after a minute instead of staying blank until a restart, and a damaged picture on disk is downloaded again.
+- The Main window opens where you left it only while that spot is on a screen, so it no longer opens off-screen after you unplug a monitor.
+- macOS: an update that can't replace the app now says so, instead of restarting into the old version and finding the same update again.
+
 ## 0.23.0
 
 - A Loadout no longer needs a Character: tick **Don't link a character** in the Build section and set the points by hand. Points and Guide progress then count for whoever plays, unless that Character has a Loadout of its own.

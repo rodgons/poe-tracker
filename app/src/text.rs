@@ -76,6 +76,30 @@ enum Mark {
     Small,
 }
 
+/// The changelog's light markdown as this markup: **bold** in bold, `code` as plain text,
+/// and anything that looks like markup kept as written.
+pub fn from_markdown(md: &str) -> String {
+    let escaped = md.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('`', "");
+    let mut out = String::with_capacity(escaped.len() + 16);
+    let mut parts = escaped.split("**").peekable();
+    let (mut bold, mut at) = (false, 0);
+    while let Some(part) = parts.next() {
+        out.push_str(part);
+        at += part.len() + 2;
+        if parts.peek().is_some() {
+            // a ** with no partner further on stays as written
+            let closes = bold || escaped.get(at..).is_some_and(|r| r.contains("**"));
+            out.push_str(match (closes, bold) {
+                (false, _) => "**",
+                (true, false) => "<b>",
+                (true, true) => "</b>",
+            });
+            bold ^= closes;
+        }
+    }
+    out
+}
+
 /// Text with its <b> parts in `bold` (a colour, or None to keep the text's own) and weight.
 pub fn rich(s: &str, bold: Option<Hsla>) -> StyledText {
     let (text, marks) = parse(s);
@@ -135,6 +159,15 @@ pub fn clock(secs: u64) -> String {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn the_changelogs_markdown_becomes_markup() {
+        use super::{from_markdown, parse, Mark};
+        let (text, marks) = parse(&from_markdown("Tick **Don't link** in `Build` & <go>"));
+        assert_eq!(text, "Tick Don't link in Build & <go>");
+        assert!(marks.len() == 1 && marks[0].0 == (5..15) && marks[0].1 == Mark::Bold);
+        assert_eq!(parse(&from_markdown("a ** b")).0, "a ** b");
+    }
+
     use super::*;
 
     #[test]

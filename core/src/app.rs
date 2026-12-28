@@ -349,12 +349,12 @@ pub fn import_gems<H: Host>(handle: &H, asked: bool) {
             Ok(poeapi::Imported { gems: owned, level, league, resists }) => {
                 if let Some(league) = league.filter(|l| *l != st.saved.league) {
                     st.saved.league = league;
-                    let _ = store::save(&st.path, &st.saved);
+                    store::save_later(&st.path, &st.saved);
                     app.emit(Event::Items);
                 }
                 if level.is_some() && st.saved.guide_progress().level != level {
                     st.saved.guide_mut().level = level;
-                    let _ = store::save(&st.path, &st.saved);
+                    store::save_later(&st.path, &st.saved);
                 }
                 st.gems.owned = Some(owned);
                 st.gems.resists = Some(resists);
@@ -610,7 +610,7 @@ pub fn upgrade_build<H: Host>(handle: H) {
         build.items = fresh.items;
         build.item_sets = fresh.item_sets;
         build.active_item_set = fresh.active_item_set;
-        let _ = store::save(&st.path, &st.saved);
+        store::save_later(&st.path, &st.saved);
         drop(st);
         handle.emit(Event::Gems);
         handle.emit(Event::Items);
@@ -698,7 +698,7 @@ fn apply_line<H: Host>(handle: &H, app: &mut App, line: &str) {
                 // followed Character's
                 undone = app.undo_unconfirmed();
                 if undone.is_some() {
-                    let _ = store::save(&app.path, &app.saved);
+                    store::save_later(&app.path, &app.saved);
                     handle.emit(Event::Guide);
                 }
             }
@@ -718,7 +718,7 @@ fn apply_line<H: Host>(handle: &H, app: &mut App, line: &str) {
             }
             if followed || character.eq_ignore_ascii_case(&app.saved.character) {
                 app.saved.guide_mut().level = Some(level);
-                let _ = store::save(&app.path, &app.saved);
+                store::save_later(&app.path, &app.saved);
                 handle.emit(Event::Guide);
             }
             changed |= app.playing.as_deref() != Some(character.as_str());
@@ -787,7 +787,7 @@ fn apply_line<H: Host>(handle: &H, app: &mut App, line: &str) {
                 }
                 app.saved.guide_mut().timer = timer;
                 app.timer_wall = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).ok().map(|d| d.as_secs());
-                let _ = store::save(&app.path, &app.saved);
+                store::save_later(&app.path, &app.saved);
             }
             // the log handler holds the state: import once it lets go
             let h = handle.clone();
@@ -798,7 +798,7 @@ fn apply_line<H: Host>(handle: &H, app: &mut App, line: &str) {
             let step = guide::advance(&steps, progress.step, &area, route.is_town(&area));
             if step != progress.step {
                 app.saved.guide_mut().step = step;
-                let _ = store::save(&app.path, &app.saved);
+                store::save_later(&app.path, &app.saved);
             }
             // the new area's level, even when the step stays
             handle.emit(Event::Guide);
@@ -819,7 +819,7 @@ fn apply_line<H: Host>(handle: &H, app: &mut App, line: &str) {
     };
     if changed {
         app.synced = None;
-        let _ = store::save(&app.path, &app.saved);
+        store::save_later(&app.path, &app.saved);
         emit_plan(handle, panel_view_of(app));
     }
 }
@@ -850,7 +850,7 @@ fn settle_refunds<H: Host>(handle: &H, (account, character, spec): (String, Stri
                     u.refunding = refunding.clone();
                     u.passives = false;
                 }
-                let _ = store::save(&st.path, &st.saved);
+                store::save_later(&st.path, &st.saved);
             }
             Err(_) => {
                 if !sent.is_empty() {
@@ -881,10 +881,15 @@ pub fn emit_plan<H: Host>(handle: &H, view: Option<tree::PanelView>) {
     handle.emit(Event::Plan(view));
 }
 
+/// How often to look for a different usual Client log while following one.
+const FIND_LOG_EVERY: Duration = Duration::from_secs(15);
+
 /// Follows Client.txt for the app's lifetime, switching files when the player picks another.
 pub fn follow_log<H: Host>(handle: H) {
     loop {
-        let path = handle.state().locked().log_path();
+        // the search reads the disk: not while holding the state
+        let picked = handle.state().locked().saved.log_path.clone();
+        let path = picked.or_else(clientlog::find).filter(|p| p.is_file());
         {
             let mut app = handle.state().locked();
             if app.watching != path {
@@ -897,16 +902,22 @@ pub fn follow_log<H: Host>(handle: H) {
             continue;
         };
         let watched = path.clone();
+        // looking through the usual places reads Steam's and Epic's files: not twice a second
+        let mut looked = std::time::Instant::now();
         clientlog::follow(
             &path,
             |line| on_log_line(&handle, line),
             || {
-                let app = handle.state().locked();
                 // switch when the player picks another file, or, when they haven't picked
                 // one, when the game starts writing a different usual log
-                let still = match &app.saved.log_path {
-                    Some(p) => *p == watched,
-                    None => clientlog::find().is_none_or(|p| p == watched),
+                let picked = handle.state().locked().saved.log_path.clone();
+                let still = match picked {
+                    Some(p) => p == watched,
+                    None if looked.elapsed() >= FIND_LOG_EVERY => {
+                        looked = std::time::Instant::now();
+                        clientlog::find().is_none_or(|p| p == watched)
+                    }
+                    None => true,
                 };
                 still && watched.is_file()
             },
@@ -1224,7 +1235,7 @@ pub fn resync<H: Host>(app: &H) {
             st.refunding.clear();
             st.refund_unchecked = false;
             st.synced = Some(i18n::tr("msg.resyncedFrom", &[("character", &character)]));
-            let _ = store::save(&st.path, &st.saved);
+            store::save_later(&st.path, &st.saved);
             emit_plan(&app, panel_view_of(&st));
             app.emit(Event::Resynced(i18n::tr("msg.resynced", &[("character", &character)])));
         }
@@ -1517,7 +1528,7 @@ fn switched<H: Host>(handle: &H, st: &mut App) {
     st.unconfirmed = None;
     let name = st.saved.loadouts.get(st.saved.active).map(store::loadout_name).unwrap_or_default();
     st.synced = Some(i18n::tr("msg.switched", &[("name", &name)]));
-    let _ = store::save(&st.path, &st.saved);
+    store::save_later(&st.path, &st.saved);
     emit_plan(handle, panel_view_of(st));
     for event in [Event::Gems, Event::Items, Event::Guide] {
         handle.emit(event);
@@ -1613,7 +1624,7 @@ pub fn launch(path: PathBuf, version: &str) -> App {
     saved.ensure_loadout();
     // binds from before a modifier was required would take a bare key from the game
     if saved.binds.repair() {
-        let _ = store::save(&path, &saved);
+        store::save_later(&path, &saved);
     }
     keys::set(saved.binds.clone());
     i18n::apply(saved.language.as_deref());
@@ -1621,7 +1632,7 @@ pub fn launch(path: PathBuf, version: &str) -> App {
     // what's new since the last version run here; a fresh install starts with nothing to show
     let whats_new = if first_run && saved.seen_version.is_empty() {
         saved.seen_version = version.to_string();
-        let _ = store::save(&path, &saved);
+        store::save_later(&path, &saved);
         Vec::new()
     } else if saved.seen_version != version {
         changelog::since(changelog::bundled(), &saved.seen_version, version)

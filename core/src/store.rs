@@ -338,28 +338,110 @@ fn set_aside(path: &Path) -> PathBuf {
         .unwrap_or_else(|| path.with_extension("json.bad.9"))
 }
 
-/// Writes the state, compact: it holds a copy of every Loadout's build, and it's saved on
-/// every point, level and Guide step. Skips the write when nothing changed since the last one.
-pub fn save(path: &PathBuf, saved: &Saved) -> Result<(), String> {
-    use std::hash::{Hash, Hasher};
-    static LAST: std::sync::Mutex<Option<(PathBuf, u64)>> = std::sync::Mutex::new(None);
+/// A serialized state, numbered in the order the state changed (callers hold the app's state).
+struct Job {
+    path: PathBuf,
+    text: String,
+    seq: u64,
+}
+
+/// What's on disk, per file: its content's hash and the newest numbered state written to it, so
+/// an older one never lands over a newer one.
+static DISK: std::sync::Mutex<Vec<(PathBuf, u64, u64)>> = std::sync::Mutex::new(Vec::new());
+static SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// The state `save_later` hands its writer, and whether the writer's busy with one.
+struct Queue {
+    job: Option<Job>,
+    busy: bool,
+}
+static QUEUE: std::sync::Mutex<Queue> = std::sync::Mutex::new(Queue { job: None, busy: false });
+static QUEUED: std::sync::Condvar = std::sync::Condvar::new();
+
+fn prepare(path: &Path, saved: &Saved) -> Result<Job, String> {
     let text = serde_json::to_string(saved).map_err(|e| e.to_string())?;
+    let seq = SEQ.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
+    Ok(Job { path: path.to_path_buf(), text, seq })
+}
+
+fn write_job(job: Job) -> Result<(), String> {
+    use std::hash::{Hash, Hasher};
     let mut h = std::collections::hash_map::DefaultHasher::new();
-    text.hash(&mut h);
-    let written = (path.clone(), h.finish());
-    let mut last = LAST.locked();
-    if last.as_ref() == Some(&written) && path.is_file() {
+    job.text.hash(&mut h);
+    let hash = h.finish();
+    let mut disk = DISK.locked();
+    let i = disk.iter().position(|(p, ..)| *p == job.path).unwrap_or_else(|| {
+        disk.push((job.path.clone(), 0, 0));
+        disk.len() - 1
+    });
+    let (_, last, seq) = &mut disk[i];
+    if job.seq < *seq {
         return Ok(());
     }
+    if *last != hash || !job.path.is_file() {
+        write_atomic(&job.path, job.text.as_bytes())?;
+        *last = hash;
+    }
+    *seq = job.seq;
+    Ok(())
+}
+
+/// Writes the state now, compact: it holds a copy of every Loadout's build. Skips the write
+/// when nothing changed since the last one. For what the player just did, whose error they see.
+pub fn save(path: &Path, saved: &Saved) -> Result<(), String> {
+    write_job(prepare(path, saved)?)
+}
+
+/// Writes the state soon, on a thread of its own: for the log and the imports, which save on
+/// every point, level and area and mustn't wait on the disk while holding the app's state.
+/// Saves in quick succession become one write. `flush` before quitting.
+pub fn save_later(path: &Path, saved: &Saved) {
+    let Ok(job) = prepare(path, saved) else { return };
+    static WRITER: std::sync::Once = std::sync::Once::new();
+    WRITER.call_once(|| {
+        std::thread::spawn(|| loop {
+            {
+                let mut q = QUEUE.locked();
+                while q.job.is_none() {
+                    q = QUEUED.wait(q).unwrap_or_else(|e| e.into_inner());
+                }
+                q.busy = true;
+            }
+            // what else changes in this moment goes in the same write
+            std::thread::sleep(std::time::Duration::from_millis(300));
+            let job = QUEUE.locked().job.take();
+            if let Some(job) = job {
+                let _ = write_job(job);
+            }
+            QUEUE.locked().busy = false;
+            QUEUED.notify_all();
+        });
+    });
+    QUEUE.locked().job = Some(job);
+    QUEUED.notify_all();
+}
+
+/// Waits for any state `save_later` still holds to reach the disk.
+pub fn flush() {
+    let mut q = QUEUE.locked();
+    while q.job.is_some() || q.busy {
+        q = QUEUED.wait(q).unwrap_or_else(|e| e.into_inner());
+    }
+}
+
+/// Writes a file whole or not at all: to a temporary file next to it, flushed to disk, then
+/// renamed over it. A crash or power cut mid-write leaves the old file, never half a new one.
+pub fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), String> {
+    use std::io::Write;
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     }
-    let tmp = path.with_extension("json.tmp");
-    // on disk before the rename: else a power cut can leave the new name on an empty file
+    let mut tmp = path.as_os_str().to_owned();
+    tmp.push(".tmp");
+    let tmp = PathBuf::from(tmp);
     {
-        use std::io::Write;
         let mut f = std::fs::File::create(&tmp).map_err(|e| e.to_string())?;
-        f.write_all(text.as_bytes()).and_then(|()| f.sync_all()).map_err(|e| e.to_string())?;
+        f.write_all(bytes).and_then(|()| f.sync_all()).map_err(|e| e.to_string())?;
     }
     std::fs::rename(&tmp, path).map_err(|e| e.to_string())?;
     // and the rename itself (a folder can't be opened to sync on Windows)
@@ -367,7 +449,6 @@ pub fn save(path: &PathBuf, saved: &Saved) -> Result<(), String> {
     if let Some(dir) = path.parent() {
         let _ = std::fs::File::open(dir).and_then(|d| d.sync_all());
     }
-    *last = Some(written);
     Ok(())
 }
 
@@ -399,6 +480,29 @@ mod tests {
         assert_eq!(load(&file).character, "");
         assert_eq!(std::fs::read_to_string(file.with_extension("json.bad")).unwrap(), "{ not json");
         assert_eq!(std::fs::read_to_string(file.with_extension("json.bad.2")).unwrap(), "{ also not json");
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_later_save_never_lands_over_a_newer_one() {
+        let dir = std::env::temp_dir().join(format!("poe-tracker-later-{}", std::process::id()));
+        let file = path(dir.clone());
+        let who = |c: &str| Saved { character: c.into(), ..Saved::default() };
+        // the log's save waits for its writer; the player's own save, made after, goes now
+        save_later(&file, &who("from-the-log"));
+        save(&file, &who("the-players")).unwrap();
+        flush();
+        assert_eq!(load(&file).character, "the-players");
+        // and a later save alone reaches the disk by the flush
+        save_later(&file, &who("last"));
+        flush();
+        assert_eq!(load(&file).character, "last");
+        // states written out of order: the older one is dropped
+        let (old, new) = (prepare(&file, &who("old")).unwrap(), prepare(&file, &who("new")).unwrap());
+        write_job(new).unwrap();
+        write_job(old).unwrap();
+        assert_eq!(load(&file).character, "new");
+        assert!(!dir.join("settings.json.tmp").exists());
         let _ = std::fs::remove_dir_all(dir);
     }
 

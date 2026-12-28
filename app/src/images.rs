@@ -6,11 +6,16 @@ use image::{Frame, RgbaImage};
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::{mpsc, Arc, Mutex, OnceLock};
+use std::time::{Duration, Instant};
+
+/// How long a picture that failed to load waits before it's tried again.
+const RETRY: Duration = Duration::from_secs(60);
 
 enum State {
     Loading,
     Ready(Arc<RgbaImage>),
-    Failed,
+    /// when: offline or a server blip, so it's tried again after a while
+    Failed(Instant),
 }
 
 struct Cache {
@@ -37,38 +42,57 @@ pub fn on_loaded(f: impl Fn() + Send + Sync + 'static) {
 }
 
 fn disk_dir() -> Option<PathBuf> {
-    Some(dirs::cache_dir()?.join("com.rodgons.poetracker").join("images"))
+    let root = dirs::cache_dir()?.join("com.rodgons.poetracker");
+    // before v0.23.1 pictures were named by Rust's own hash, which may change between compiler
+    // versions: that folder goes, once
+    static OLD: std::sync::Once = std::sync::Once::new();
+    OLD.call_once(|| {
+        let _ = std::fs::remove_dir_all(root.join("images"));
+    });
+    Some(root.join("pictures"))
 }
 
+/// The URL's FNV-1a hash: the same file name on every run and every build.
 fn disk_name(url: &str) -> String {
-    use std::hash::{Hash, Hasher};
-    let mut h = std::collections::hash_map::DefaultHasher::new();
-    url.hash(&mut h);
-    format!("{:016x}", h.finish())
+    let h = url.bytes().fold(0xcbf2_9ce4_8422_2325u64, |h, b| (h ^ b as u64).wrapping_mul(0x0100_0000_01b3));
+    format!("{h:016x}")
 }
 
-fn fetch(url: &str) -> Option<Vec<u8>> {
+fn decode(bytes: &[u8]) -> Option<Arc<RgbaImage>> {
+    image::load_from_memory(bytes).ok().map(|i| Arc::new(i.to_rgba8()))
+}
+
+/// The picture from the disk, else from the server; only a picture that decodes is kept on disk.
+fn fetch(url: &str) -> Option<Arc<RgbaImage>> {
     let file = disk_dir().map(|d| d.join(disk_name(url)));
-    if let Some(bytes) = file.as_ref().and_then(|f| std::fs::read(f).ok()) {
-        return Some(bytes);
+    if let Some(f) = &file {
+        if let Ok(bytes) = std::fs::read(f) {
+            match decode(&bytes) {
+                Some(img) => return Some(img),
+                // cut short or damaged: fetch it again
+                None => {
+                    let _ = std::fs::remove_file(f);
+                }
+            }
+        }
     }
     let resp = ureq::get(url).timeout(std::time::Duration::from_secs(30)).call().ok()?;
     let mut bytes = Vec::new();
     std::io::Read::read_to_end(&mut resp.into_reader().take(64 << 20), &mut bytes).ok()?;
+    let img = decode(&bytes)?;
     if let Some(f) = file {
-        if let Some(dir) = f.parent() {
-            let _ = std::fs::create_dir_all(dir);
-        }
-        let _ = std::fs::write(f, &bytes);
+        let _ = poe_tracker_core::store::write_atomic(&f, &bytes);
     }
-    Some(bytes)
+    Some(img)
 }
 
 use std::io::Read as _;
 
 fn start(url: &str, c: &mut Cache) {
-    if c.sources.contains_key(url) {
-        return;
+    match c.sources.get(url) {
+        Some(State::Failed(at)) if at.elapsed() >= RETRY => {}
+        Some(_) => return,
+        None => {}
     }
     c.sources.insert(url.to_string(), State::Loading);
     let tx = c.jobs.get_or_insert_with(|| {
@@ -79,8 +103,8 @@ fn start(url: &str, c: &mut Cache) {
             let rx = rx.clone();
             std::thread::spawn(move || loop {
                 let Ok(url) = rx.lock().unwrap_or_else(|e| e.into_inner()).recv() else { return };
-                let img = fetch(&url).and_then(|b| image::load_from_memory(&b).ok()).map(|i| Arc::new(i.to_rgba8()));
-                lock().sources.insert(url, img.map_or(State::Failed, State::Ready));
+                let img = fetch(&url);
+                lock().sources.insert(url, img.map_or_else(|| State::Failed(Instant::now()), State::Ready));
                 if let Some(n) = NOTIFY.get() {
                     n();
                 }
@@ -96,8 +120,8 @@ pub fn source(url: &str) -> Option<Arc<RgbaImage>> {
     let mut c = lock();
     match c.sources.get(url) {
         Some(State::Ready(i)) => Some(i.clone()),
-        Some(_) => None,
-        None => {
+        Some(State::Loading) => None,
+        Some(State::Failed(_)) | None => {
             start(url, &mut c);
             None
         }
@@ -175,4 +199,14 @@ pub fn sprite(url: &str, rect: (u32, u32, u32, u32), flip: bool) -> Option<Arc<R
 #[allow(dead_code)]
 pub fn forget_made() {
     lock().made.clear();
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn picture_file_names_stay_the_same_across_builds() {
+        // FNV-1a's published test values: a change here would fetch every picture again
+        assert_eq!(super::disk_name(""), "cbf29ce484222325");
+        assert_eq!(super::disk_name("a"), "af63dc4c8601ec8c");
+    }
 }

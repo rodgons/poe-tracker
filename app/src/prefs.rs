@@ -36,10 +36,7 @@ pub fn update(f: impl FnOnce(&mut Prefs)) {
     let mut now = get();
     f(&mut now);
     if let Some(file) = path() {
-        if let Some(dir) = file.parent() {
-            let _ = std::fs::create_dir_all(dir);
-        }
-        let _ = std::fs::write(file, serde_json::to_vec_pretty(&now).unwrap_or_default());
+        let _ = poe_tracker_core::store::write_atomic(&file, &serde_json::to_vec_pretty(&now).unwrap_or_default());
     }
     *PREFS.lock().unwrap_or_else(|e| e.into_inner()) = Some(now);
 }

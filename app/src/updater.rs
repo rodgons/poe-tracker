@@ -163,8 +163,23 @@ fn install_bytes(bytes: &[u8]) -> Result<(), String> {
         }
         entry.unpack(&to).map_err(|e| e.to_string())?;
     }
-    let move_ = |a: &Path, b: &Path| std::fs::rename(a, b).or_else(|_| std::process::Command::new("mv").arg(a).arg(b).status().map(|_| ())).map_err(|e| e.to_string());
-    move_(&app, &backup)?;
+    // rename can't cross volumes (the backup's in the temp folder): mv can, and only its exit
+    // status says whether it did
+    let move_ = |a: &Path, b: &Path| -> Result<(), String> {
+        if std::fs::rename(a, b).is_ok() {
+            return Ok(());
+        }
+        let status = std::process::Command::new("mv").arg(a).arg(b).status().map_err(|e| e.to_string())?;
+        if status.success() {
+            Ok(())
+        } else {
+            Err(format!("couldn't move {} to {} ({status})", a.display(), b.display()))
+        }
+    };
+    if let Err(e) = move_(&app, &backup) {
+        let _ = std::fs::remove_dir_all(&extract);
+        return Err(e);
+    }
     if let Err(e) = move_(&extract, &app) {
         let _ = move_(&backup, &app);
         return Err(e);
@@ -190,6 +205,7 @@ fn install_bytes(bytes: &[u8]) -> Result<(), String> {
     if r as isize <= 32 {
         return Err(format!("the installer didn't start ({})", r as isize));
     }
+    poe_tracker_core::store::flush();
     std::process::exit(0);
 }
 
@@ -225,6 +241,7 @@ fn install_bytes(bytes: &[u8]) -> Result<(), String> {
 
 /// Starts the installed version and quits this one.
 pub fn restart(cx: &mut gpui::App) {
+    poe_tracker_core::store::flush();
     #[cfg(target_os = "linux")]
     if let Some(image) = std::env::var_os("APPIMAGE") {
         let _ = std::process::Command::new(image).spawn();

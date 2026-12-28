@@ -220,7 +220,7 @@ fn newest(paths: impl IntoIterator<Item = PathBuf>) -> Option<PathBuf> {
 /// Follows a log file, handing each new line to `on_line`. Starts at the current
 /// end (the Seed covers what came before) and starts over if the file shrinks.
 /// Returns when `keep_going` says the watched file changed.
-pub fn follow(path: &Path, mut on_line: impl FnMut(&str), keep_going: impl Fn() -> bool) {
+pub fn follow(path: &Path, mut on_line: impl FnMut(&str), mut keep_going: impl FnMut() -> bool) {
     let mut pos = std::fs::metadata(path).map(|m| m.len()).unwrap_or(0);
     // bytes, not text: a write can stop inside a multi-byte character (any non-English
     // client), which must wait for the rest of it rather than turn into �

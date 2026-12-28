@@ -4,7 +4,7 @@
 use crate::icons::{icon, Icon};
 use crate::minitree::Camera;
 use crate::shell::Shell;
-use crate::text::{rich, t, tf};
+use crate::text::{from_markdown, rich, t, tf};
 use crate::theme::*;
 use crate::tip::{Tip, TipLayer};
 use crate::widgets::{button, small_button, Select, TextInput};
@@ -853,7 +853,7 @@ impl Main {
                 div()
                     .when(many, |d| d.child(div().mt(px(14.)).mb(px(4.)).text_size(px(13.)).font_weight(FontWeight::SEMIBOLD).text_color(c(DIM)).child(format!("v{}", e.version))))
                     .children(e.changes.iter().map(|ch| {
-                        div().flex().gap(px(8.)).my(px(5.)).text_size(px(14.5)).line_height(px(21.)).child(div().flex_none().text_color(c(ALLOC)).child("•")).child(div().flex_1().min_w_0().child(ch.clone()))
+                        div().flex().gap(px(8.)).my(px(5.)).text_size(px(14.5)).line_height(px(21.)).child(div().flex_none().text_color(c(ALLOC)).child("•")).child(div().flex_1().min_w_0().child(rich(&from_markdown(ch), Some(c(INK)))))
                     }))
             }));
         let dialog = panel(div())
