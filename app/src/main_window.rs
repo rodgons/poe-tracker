@@ -461,6 +461,7 @@ impl Main {
         let s = core::current_setup_of(&self.shell.state.locked());
         self.has_build = !s.specs.is_empty();
         if self.section.is_some_and(|sec| self.locked(sec)) {
+            self.leave(Section::Build, cx);
             self.section = Some(Section::Build);
         }
         crate::settings_sec::show_setup(self, &s, cx);
@@ -493,10 +494,22 @@ impl Main {
         }
     }
 
+    /// Going from the Tree section to `next` lets go of the tree's art, and the graphics card's
+    /// copies of it: it's cut again from the disk cache when the section next shows.
+    fn leave(&self, next: Section, cx: &mut Context<Self>) {
+        if self.section == Some(Section::Tree) && next != Section::Tree {
+            for img in crate::images::forget_tree() {
+                cx.drop_image(img, None);
+            }
+            crate::images::give_back();
+        }
+    }
+
     pub fn show(&mut self, mut s: Section, window: &mut Window, cx: &mut Context<Self>) {
         if self.locked(s) {
             s = Section::Build;
         }
+        self.leave(s, cx);
         self.section = Some(s);
         self.hide_tip(cx);
         window.set_window_title(&self.title());

@@ -46,7 +46,7 @@ pub fn ready() -> bool {
     let a = art();
     let mut all = true;
     for url in a.sheets.values() {
-        if images::source(url).is_none() {
+        if !images::loaded(url) {
             all = false;
         }
     }
@@ -81,7 +81,7 @@ fn taken(s: &str) -> bool {
 fn sprite(w: &mut Window, a: &Art, r: usize, (cx, cy): (f32, f32), xf: Xf, flip: bool) {
     let Some((key, sx, sy, sw, sh)) = a.rects.get(r) else { return };
     let Some(url) = a.sheets.get(key) else { return };
-    let Some(img) = images::sprite(url, (*sx, *sy, *sw, *sh), flip) else { return };
+    let Some(img) = images::tree_sprite(url, (*sx, *sy, *sw, *sh), flip) else { return };
     let (ww, hh) = (*sw as f32 / a.zoom, *sh as f32 / a.zoom);
     let o = xf.pt(cx - ww / 2., cy - hh / 2.);
     let b = Bounds::new(o, size(px(xf.len(ww)), px(xf.len(hh))));
@@ -103,7 +103,7 @@ pub fn paint(xf: Xf, states: &HashMap<u32, &'static str>, w: &mut Window) {
     // the stone backdrop, tiled at the sheet's scale
     if let Some(&bg) = a.named.get("Background2") {
         if let Some((key, sx, sy, sw, sh)) = a.rects.get(bg) {
-            if let Some(img) = a.sheets.get(key).and_then(|u| images::sprite(u, (*sx, *sy, *sw, *sh), false)) {
+            if let Some(img) = a.sheets.get(key).and_then(|u| images::tree_sprite(u, (*sx, *sy, *sw, *sh), false)) {
                 let (tw, th) = (*sw as f32 / a.zoom, *sh as f32 / a.zoom);
                 let (ix0, iy0) = ((f.x0 / tw).floor() as i64, (f.y0 / th).floor() as i64);
                 let (ix1, iy1) = (((f.x0 + f.w) / tw).ceil() as i64, ((f.y0 + f.h) / th).ceil() as i64);

@@ -151,6 +151,8 @@ fn open_main(shell: &Shell, section: Option<&str>, cx: &mut App) {
         let s = shell.clone();
         window.on_window_should_close(cx, move |_, cx| {
             core::close_editor(&mut s.state.locked());
+            // its pictures go with it (the graphics card's copies go with the window)
+            images::forget_made();
             // the Dock icon goes once the window has closed, not while it's closing
             #[cfg(target_os = "macos")]
             cx.defer(|_| macos::set_dock_icon(false));

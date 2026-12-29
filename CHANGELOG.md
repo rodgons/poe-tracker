@@ -3,6 +3,10 @@
 What changed in each version, as the app shows it once after updating. Newest first; each
 version is a `## x.y.z` heading followed by `- ` bullets written for players.
 
+## 0.24.2
+
+- Uses less memory: the passive tree's pictures are let go of once drawn, and when you leave the Tree section. The download is smaller too.
+
 ## 0.24.1
 
 - The game log is read as fast as before 0.24.0 again, and the Gems section redraws faster: 0.24.0's death lines and gem swaps had slowed both down.
