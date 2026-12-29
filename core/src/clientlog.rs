@@ -86,10 +86,9 @@ pub fn parse(line: &str) -> Option<Event> {
     if let Some(e) = level_ups.iter().find_map(|t| level_up(rest, t)) {
         return Some(e);
     }
-    deaths.iter().find_map(|t| match fill(rest, t)? {
-        (Some(character), None) => Some(Event::Slain { character }),
-        _ => None,
-    })
+    // every death line is the name, then its words: one comparison per language
+    let (name, after) = rest.split_at(rest.find(' ')?);
+    (!name.is_empty() && deaths.iter().any(|d| d == after)).then(|| Event::Slain { character: name.to_string() })
 }
 
 /// The level-up and death lines in every game client language (data/log-phrases.json), whatever
@@ -98,8 +97,10 @@ fn templates() -> &'static (Vec<String>, Vec<String>) {
     static ALL: std::sync::OnceLock<(Vec<String>, Vec<String>)> = std::sync::OnceLock::new();
     ALL.get_or_init(|| {
         let data: serde_json::Value = serde_json::from_str(include_str!("../data/log-phrases.json")).expect("bundled log phrases");
-        let all = |key: &str| data[key].as_object().expect(key).values().filter_map(|v| v.as_str().map(String::from)).collect();
-        (all("levelUp"), all("slain"))
+        let all = |key: &str| data[key].as_object().expect(key).values().filter_map(|v| v.as_str().map(String::from));
+        // a death line's template is "{name}" and the words after it: kept as those words
+        let deaths = all("slain").map(|t| t.strip_prefix("{name}").expect("a death line starts with the name").to_string()).collect();
+        (all("levelUp").collect(), deaths)
     })
 }
 

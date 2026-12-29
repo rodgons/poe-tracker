@@ -7,6 +7,9 @@ use serde::{Deserialize, Serialize};
 use std::{collections::HashSet, path::PathBuf, sync::Mutex, time::Duration};
 
 pub struct App {
+    /// the last Gem swap worked out and what it was worked out from: the Gems views ask on
+    /// every redraw, and it changes only with the Build, spec, Skill set pick or level
+    swap_cache: Mutex<Option<(SwapKey, Option<GemSwap>)>>,
     pub path: PathBuf,
     pub saved: store::Saved,
     /// a build loaded in the Build section but not saved yet, with what was pasted
@@ -132,6 +135,7 @@ const GEMS_EVERY: Duration = Duration::from_secs(60);
 impl App {
     pub fn new(path: PathBuf, saved: store::Saved, whats_new: Vec<changelog::Entry>) -> App {
         App {
+            swap_cache: Mutex::new(None),
             path,
             saved,
             pending: None,
@@ -455,31 +459,45 @@ pub struct GemSwap {
 /// The levels before a spec's that its gem swap shows from.
 const SWAP_AHEAD: u32 = 3;
 
+/// What a Gem swap is worked out from: the Loadout's epoch (a new Build or spec bumps it), the
+/// spec, the Skill set pick and the level, and the Build's shape (its Skill sets come in late
+/// for builds saved before they were kept).
+type SwapKey = (u64, usize, Option<usize>, Option<u32>, usize, usize);
+
 fn gem_swap(app: &App) -> Option<GemSwap> {
     let s = &app.saved;
+    let shape = s.build.as_ref().map_or((0, 0), |b| (b.specs.len(), b.skill_sets.len()));
+    let key: SwapKey = (app.epoch, s.spec, s.skill_set, s.guide_level(), shape.0, shape.1);
+    let mut cache = app.swap_cache.locked();
+    if let Some((_, swap)) = cache.as_ref().filter(|(k, _)| *k == key) {
+        return swap.clone();
+    }
+    let swap = work_out_swap(app);
+    *cache = Some((key, swap.clone()));
+    swap
+}
+
+fn work_out_swap(app: &App) -> Option<GemSwap> {
+    let s = &app.saved;
     let build = s.build.as_ref()?;
-    let level = s.guide_progress().level?;
+    let level = s.guide_level()?;
     // the Skill set the player picked by hand stays theirs
     let (now, gems::Chosen::Paired) = gems::choose(build, s.spec, s.skill_set)? else { return None };
     let (next, at) = levels::next_spec(build, s.spec)?;
-    let then = gems::paired(build, next).filter(|then| *then != now)?;
     if level + SWAP_AHEAD < at {
         return None;
     }
-    let names = |i: usize| -> Vec<String> {
-        let mut out: Vec<String> = Vec::new();
-        let gems = build.skill_sets[i].groups.iter().filter(|g| g.enabled && !g.granted).flat_map(|g| &g.gems).filter(|g| g.enabled);
-        for g in gems {
-            let name = if g.support { format!("{} Support", g.name) } else { g.name.clone() };
-            if !out.contains(&name) {
-                out.push(name);
-            }
-        }
-        out
+    let then = gems::paired(build, next).filter(|then| *then != now)?;
+    // each Skill set's gems once, by name and kind, without copying them
+    let names = |i: usize| {
+        let mut seen = HashSet::new();
+        build.skill_sets[i].groups.iter().filter(|g| g.enabled && !g.granted).flat_map(|g| &g.gems).filter(|g| g.enabled && seen.insert((g.name.as_str(), g.support))).map(|g| (g.name.as_str(), g.support)).collect::<Vec<_>>()
     };
     let (a, b) = (names(now), names(then));
-    let add: Vec<String> = b.iter().filter(|g| !a.contains(g)).cloned().collect();
-    let remove: Vec<String> = a.iter().filter(|g| !b.contains(g)).cloned().collect();
+    let (in_a, in_b): (HashSet<_>, HashSet<_>) = (a.iter().copied().collect(), b.iter().copied().collect());
+    let shown = |(name, support): &(&str, bool)| if *support { format!("{name} Support") } else { name.to_string() };
+    let add: Vec<String> = b.iter().filter(|g| !in_a.contains(*g)).map(shown).collect();
+    let remove: Vec<String> = a.iter().filter(|g| !in_b.contains(*g)).map(shown).collect();
     (!add.is_empty() || !remove.is_empty()).then(|| GemSwap { level: at, spec: build.specs[next].title.clone(), add, remove })
 }
 
@@ -1213,11 +1231,11 @@ pub fn set_points<H: Host>(app: &H, points: usize) -> Result<usize, String> {
 pub fn spec_offer(app: &App) -> Option<levels::SpecOffer> {
     let s = &app.saved;
     let build = s.build.as_ref()?;
-    let progress = s.guide_progress();
-    let level = progress.level?;
+    let level = s.guide_level()?;
     let spec = levels::reached(build, s.spec, level)?;
     let title = build.specs[spec].title.clone();
-    (!progress.declined_specs.contains(&title)).then_some(levels::SpecOffer { spec, title, level })
+    let declined = s.guide.get(&s.character.to_lowercase()).is_some_and(|g| g.declined_specs.contains(&title));
+    (!declined).then_some(levels::SpecOffer { spec, title, level })
 }
 
 /// Switch: follows the offered Tree spec.

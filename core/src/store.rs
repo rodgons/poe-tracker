@@ -184,6 +184,11 @@ impl Saved {
         self.guide.get(&self.character.to_lowercase()).cloned().unwrap_or_default()
     }
 
+    /// The Character's level as the Leveling guide knows it, without copying its progress.
+    pub fn guide_level(&self) -> Option<u32> {
+        self.guide.get(&self.character.to_lowercase()).and_then(|g| g.level)
+    }
+
     /// Settings from before Loadouts become the first one.
     pub fn ensure_loadout(&mut self) {
         if self.loadouts.is_empty() {

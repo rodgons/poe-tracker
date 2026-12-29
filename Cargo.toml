@@ -4,7 +4,7 @@ resolver = "2"
 
 [workspace.package]
 # the app's version; app/tauri.conf.json (the bundler's) and package.json carry it too
-version = "0.24.0"
+version = "0.24.1"
 edition = "2021"
 license = "GPL-3.0-only"
 
