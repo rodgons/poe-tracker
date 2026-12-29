@@ -2,7 +2,7 @@
 // implements `Host`: it hands over the state, hears what changed (`Event`) and opens the
 // Main window. Nothing here knows which UI toolkit draws the result.
 use crate::locks::Locked;
-use crate::{changelog, clientlog, gamewin, gems, guide, i18n, items, keys, pob, poeapi, prices, store, tree};
+use crate::{changelog, clientlog, gamewin, gems, guide, i18n, items, keys, levels, pob, poeapi, prices, share, splits, store, tree};
 use serde::{Deserialize, Serialize};
 use std::{collections::HashSet, path::PathBuf, sync::Mutex, time::Duration};
 
@@ -288,6 +288,8 @@ pub struct Setup {
     pub points: usize,
     /// the Run timer counts and shows (Settings)
     pub run_timer: bool,
+    /// a level that reaches a later Tree spec switches to it by itself (Settings), not asks
+    pub spec_auto: bool,
     pub specs: Vec<SpecChoice>,
     pub tree_version: String,
     /// the Client.txt being followed; None when none was found
@@ -387,6 +389,8 @@ pub struct GemsView {
     /// why gems can't be compared (no account, private profile…)
     pub notice: Option<String>,
     pub prices: PricesView,
+    /// the gems that change at the next Tree spec's level, when it's near
+    pub swap: Option<GemSwap>,
 }
 
 pub fn gems_view_of(app: &App) -> Option<GemsView> {
@@ -434,7 +438,49 @@ pub fn gems_view_of(app: &App) -> Option<GemsView> {
         busy: app.gems.busy,
         notice,
         prices: prices_view(app),
+        swap: gem_swap(app),
     })
+}
+
+/// How the gems change at the next Tree spec's level, shown from a few levels before it.
+#[derive(Serialize, Clone, Debug, PartialEq)]
+pub struct GemSwap {
+    pub level: u32,
+    pub spec: String,
+    /// gems the next spec's Skill set has that this one doesn't, and the other way round
+    pub add: Vec<String>,
+    pub remove: Vec<String>,
+}
+
+/// The levels before a spec's that its gem swap shows from.
+const SWAP_AHEAD: u32 = 3;
+
+fn gem_swap(app: &App) -> Option<GemSwap> {
+    let s = &app.saved;
+    let build = s.build.as_ref()?;
+    let level = s.guide_progress().level?;
+    // the Skill set the player picked by hand stays theirs
+    let (now, gems::Chosen::Paired) = gems::choose(build, s.spec, s.skill_set)? else { return None };
+    let (next, at) = levels::next_spec(build, s.spec)?;
+    let then = gems::paired(build, next).filter(|then| *then != now)?;
+    if level + SWAP_AHEAD < at {
+        return None;
+    }
+    let names = |i: usize| -> Vec<String> {
+        let mut out: Vec<String> = Vec::new();
+        let gems = build.skill_sets[i].groups.iter().filter(|g| g.enabled && !g.granted).flat_map(|g| &g.gems).filter(|g| g.enabled);
+        for g in gems {
+            let name = if g.support { format!("{} Support", g.name) } else { g.name.clone() };
+            if !out.contains(&name) {
+                out.push(name);
+            }
+        }
+        out
+    };
+    let (a, b) = (names(now), names(then));
+    let add: Vec<String> = b.iter().filter(|g| !a.contains(g)).cloned().collect();
+    let remove: Vec<String> = a.iter().filter(|g| !b.contains(g)).cloned().collect();
+    (!add.is_empty() || !remove.is_empty()).then(|| GemSwap { level: at, spec: build.specs[next].title.clone(), add, remove })
 }
 
 /// The league Trade links and prices are for: the Character's, else this season's.
@@ -650,6 +696,7 @@ pub fn panel_view_of(app: &App) -> Option<tree::PanelView> {
     };
     view.character = saved.character.clone();
     view.next_spec = build.specs.get(saved.spec + 1).map(|s| s.title.clone());
+    view.spec_offer = spec_offer(app).filter(|_| saved.spec_switch == store::SpecSwitch::Ask);
     if let Some(note) = &app.synced {
         view.notices.insert(0, note.clone());
     }
@@ -720,6 +767,17 @@ fn apply_line<H: Host>(handle: &H, app: &mut App, line: &str) {
                 app.saved.guide_mut().level = Some(level);
                 store::save_later(&app.path, &app.saved);
                 handle.emit(Event::Guide);
+                // a later Tree spec's level: switch to it when the player said so in Settings
+                if app.saved.spec_switch == store::SpecSwitch::Auto {
+                    if let Some(to) = spec_offer(app).map(|o| o.spec) {
+                        let _ = switch_spec(handle, app, to);
+                        let title = app.saved.build.as_ref().and_then(|b| b.specs.get(to)).map(|s| s.title.clone()).unwrap_or_default();
+                        app.synced = Some(i18n::tr("msg.specReached", &[("spec", &title), ("level", &level)]));
+                        changed = true;
+                    }
+                }
+                // the Gem panel's swap preview counts down to the next spec's level
+                handle.emit(Event::Gems);
             }
             changed |= app.playing.as_deref() != Some(character.as_str());
             app.playing = Some(character);
@@ -735,6 +793,23 @@ fn apply_line<H: Host>(handle: &H, app: &mut App, line: &str) {
             was_paused
         }
         _ if app.paused_for().is_some() => false,
+        // the log names everyone who dies in the player's area: only the followed Character's count
+        clientlog::Event::Slain { character } => {
+            let ours = if app.saved.character.is_empty() { app.playing.as_deref() == Some(character.as_str()) } else { character.eq_ignore_ascii_case(&app.saved.character) };
+            if ours {
+                let route = guide::route();
+                let progress = app.saved.guide_progress();
+                let act = app.area.as_ref().and_then(|(a, _)| guide::timer_act(route, a)).map(|a| a.min(10)).or_else(|| guide::steps(route, &progress.options).get(progress.step).map(|s| s.act)).unwrap_or(10);
+                let deaths = &mut app.saved.guide_mut().deaths;
+                if deaths.len() <= act as usize {
+                    deaths.resize(act as usize + 1, 0);
+                }
+                deaths[act as usize] += 1;
+                store::save_later(&app.path, &app.saved);
+                handle.emit(Event::Guide);
+            }
+            false
+        }
         clientlog::Event::Allocated { id, name } => {
             app.note_unconfirmed(line, true);
             let Some(build) = app.saved.build.as_ref() else { return };
@@ -775,7 +850,7 @@ fn apply_line<H: Host>(handle: &H, app: &mut App, line: &str) {
                 let route = guide::route();
                 let mut timer = app.saved.guide_progress().timer;
                 let finished = guide::tick(&mut timer, &area, guide::timer_act(route, &area), at);
-                for a in finished {
+                for &a in &finished {
                     let took = timer.as_ref().and_then(|t| t.act_time(a));
                     let best = &mut app.saved.best_acts;
                     if best.len() <= a as usize {
@@ -785,8 +860,16 @@ fn apply_line<H: Host>(handle: &H, app: &mut App, line: &str) {
                         best[a as usize] = Some(took);
                     }
                 }
+                if let Some(t) = timer.as_ref().filter(|_| finished.contains(&splits::LAST_ACT)) {
+                    splits::update_best(&mut app.saved.best_run, t);
+                }
                 app.saved.guide_mut().timer = timer;
                 app.timer_wall = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).ok().map(|d| d.as_secs());
+                store::save_later(&app.path, &app.saved);
+            }
+            // a Trial of Ascendancy's area: the trial counts as done (the player can untick it)
+            if guide::trials(guide::route()).iter().any(|t| t.area == area) && !app.saved.guide_progress().trials.contains(&area) {
+                app.saved.guide_mut().trials.push(area.clone());
                 store::save_later(&app.path, &app.saved);
             }
             // the log handler holds the state: import once it lets go
@@ -956,6 +1039,7 @@ pub fn current_setup_of(app: &App) -> Setup {
         asc_taken: view.and_then(|v| v.asc).map_or(0, |a| a.done),
         points: saved.points,
         run_timer: !saved.run_timer_off,
+        spec_auto: saved.spec_switch == store::SpecSwitch::Auto,
         specs: saved.build.as_ref().map(spec_choices).unwrap_or_default(),
         tree_version: tree::tree().version.clone(),
         log_path: app.watching.clone().or_else(|| app.log_path()).map(|p| p.display().to_string()),
@@ -1124,6 +1208,143 @@ pub fn set_points<H: Host>(app: &H, points: usize) -> Result<usize, String> {
 /// The Settings Run timer switch. Off, the timer stops counting and leaves the Guide section
 /// and the Guide panel until it's turned on again; the times so far are kept. Back on, it
 /// starts counting at the next area change, so the time it was off isn't counted.
+/// A later Tree spec the followed Character's level has reached, unless the player said Not now
+/// to it.
+pub fn spec_offer(app: &App) -> Option<levels::SpecOffer> {
+    let s = &app.saved;
+    let build = s.build.as_ref()?;
+    let progress = s.guide_progress();
+    let level = progress.level?;
+    let spec = levels::reached(build, s.spec, level)?;
+    let title = build.specs[spec].title.clone();
+    (!progress.declined_specs.contains(&title)).then_some(levels::SpecOffer { spec, title, level })
+}
+
+/// Switch: follows the offered Tree spec.
+pub fn accept_spec_offer<H: Host>(app: &H) -> Result<(), String> {
+    let mut st = app.state().locked();
+    let Some(offer) = spec_offer(&st) else { return Ok(()) };
+    switch_spec(app, &mut st, offer.spec)
+}
+
+/// Not now: the offer goes, and that spec isn't offered again for this Character.
+pub fn decline_spec_offer<H: Host>(app: &H) -> Result<(), String> {
+    let mut st = app.state().locked();
+    let Some(offer) = spec_offer(&st) else { return Ok(()) };
+    st.saved.guide_mut().declined_specs.push(offer.title);
+    store::save(&st.path, &st.saved)?;
+    emit_plan(app, panel_view_of(&st));
+    Ok(())
+}
+
+/// Settings: a level that reaches a later Tree spec switches to it by itself (`auto`), or asks.
+pub fn set_spec_auto<H: Host>(app: &H, auto: bool) -> Result<bool, String> {
+    let mut st = app.state().locked();
+    st.saved.spec_switch = if auto { store::SpecSwitch::Auto } else { store::SpecSwitch::Ask };
+    store::save(&st.path, &st.saved)?;
+    emit_plan(app, panel_view_of(&st));
+    Ok(auto)
+}
+
+/// Ticks or unticks a Trial of Ascendancy by hand.
+pub fn guide_trial<H: Host>(app: &H, area: &str, done: bool) -> Result<(), String> {
+    let mut st = app.state().locked();
+    let trials = &mut st.saved.guide_mut().trials;
+    trials.retain(|t| t != area);
+    if done {
+        trials.push(area.to_string());
+    }
+    store::save(&st.path, &st.saved)?;
+    drop(st);
+    app.emit(Event::Guide);
+    Ok(())
+}
+
+/// Ticks or unticks an After the campaign item by hand.
+pub fn guide_after<H: Host>(app: &H, id: &str, done: bool) -> Result<(), String> {
+    let mut st = app.state().locked();
+    let ticked = &mut st.saved.guide_mut().after_done;
+    ticked.retain(|t| t != id);
+    if done {
+        ticked.push(id.to_string());
+    }
+    store::save(&st.path, &st.saved)?;
+    drop(st);
+    app.emit(Event::Guide);
+    Ok(())
+}
+
+/// The act splits as a LiveSplit splits file; None before any act has a time.
+pub fn splits_file(app: &App) -> Option<String> {
+    let s = &app.saved;
+    s.best_acts.iter().any(Option::is_some).then(|| splits::lss(&s.best_run, &s.best_acts, &i18n::tr("splits.category", &[]), |a| i18n::tr("splits.act", &[("act", &a)])))
+}
+
+/// Loadout `index` as a code to copy: its Build input, picks, Character, points and Guide progress.
+pub fn loadout_code<H: Host>(app: &H, index: usize) -> Result<String, String> {
+    let mut st = app.state().locked();
+    st.saved.stash();
+    let s = &st.saved;
+    let l = s.loadouts.get(index).ok_or_else(|| i18n::tr("msg.noSuchLoadout", &[]))?;
+    let key = l.character.to_lowercase();
+    let (allocated, league) = if l.character.is_empty() {
+        (l.allocated.clone(), l.league.clone())
+    } else {
+        s.characters.get(&key).map(|c| (c.allocated.clone(), c.league.clone())).unwrap_or_default()
+    };
+    Ok(share::encode(&share::Shared {
+        name: store::loadout_name(l),
+        input: l.input.clone(),
+        spec: l.spec,
+        skill_set: l.skill_set,
+        item_set: l.item_set,
+        character: l.character.clone(),
+        account: l.account.clone(),
+        allocated,
+        league,
+        guide: s.guide.get(&key).cloned(),
+    }))
+}
+
+/// Adds a Loadout from a code. Its Character's points and Guide progress come with it only when
+/// this app has none for that Character: what's here is never overwritten. Fetches a linked
+/// Build, so call it off the UI thread. Gives the new Loadout's name.
+pub fn import_loadout_code<H: Host>(app: &H, code: &str) -> Result<String, String> {
+    let shared = share::decode(code)?;
+    let build = if shared.input.trim().is_empty() { None } else { Some(pob::decode(&pob::code_from_input(&shared.input)?)?) };
+    let mut st = app.state().locked();
+    st.saved.stash();
+    let s = &mut st.saved;
+    let spec = build.as_ref().map_or(0, |b| shared.spec.min(b.specs.len().saturating_sub(1)));
+    let mut l = store::Loadout {
+        name: shared.name.clone(),
+        input: shared.input.clone(),
+        build,
+        spec,
+        skill_set: shared.skill_set,
+        item_set: shared.item_set,
+        character: shared.character.clone(),
+        account: shared.account.clone(),
+        ..store::Loadout::default()
+    };
+    let key = shared.character.to_lowercase();
+    if shared.character.is_empty() {
+        l.allocated = shared.allocated.clone();
+        l.league = shared.league.clone();
+    } else {
+        if s.tracked(&shared.character).is_none() {
+            s.characters.insert(key.clone(), store::CharacterState { allocated: shared.allocated.clone(), league: shared.league.clone() });
+        }
+        if let Some(g) = shared.guide.filter(|_| !s.guide.contains_key(&key)) {
+            s.guide.insert(key, g);
+        }
+    }
+    let name = store::loadout_name(&l);
+    s.loadouts.push(l);
+    loadouts_changed(app, &mut st)?;
+    Ok(name)
+}
+
 pub fn set_run_timer<H: Host>(app: &H, on: bool) -> Result<bool, String> {
     let mut st = app.state().locked();
     st.saved.run_timer_off = !on;
@@ -1275,7 +1496,33 @@ pub struct GuideView {
     pub resists: Option<Resists>,
     /// the campaign's play time
     pub timer: Option<TimerView>,
+    /// the Character's deaths in each act (`[a]` for act `a`)
+    pub deaths: Vec<u32>,
+    /// every Trial of Ascendancy, and whether it's done
+    pub trials: Vec<TrialView>,
+    /// After the campaign: what's left to do once Act 10 is behind
+    pub after: Vec<AfterItem>,
 }
+
+#[derive(Serialize, Clone)]
+pub struct TrialView {
+    #[serde(flatten)]
+    pub trial: guide::Trial,
+    pub done: bool,
+}
+
+/// One After the campaign item. `auto`: what the app knows says it's done (the player can tick
+/// any item by hand too).
+#[derive(Serialize, Clone, Debug, PartialEq)]
+pub struct AfterItem {
+    pub id: &'static str,
+    pub done: bool,
+    pub auto: bool,
+}
+
+/// The After the campaign items, in order; "spec", "points", "resists" and "trials" can tick
+/// themselves.
+pub const AFTER: [&str; 6] = ["spec", "points", "resists", "trials", "lab", "maps"];
 
 #[derive(Serialize, Clone)]
 pub struct PointsCheck {
@@ -1306,6 +1553,16 @@ pub struct TimerView {
     /// each finished act: (act, seconds it took, the fastest it ever took)
     pub acts: Vec<(u8, u64, Option<u64>)>,
     pub break_secs: u64,
+    /// each finished act's lead (negative) or loss against the comparison, in seconds
+    pub splits: Vec<(u8, i64)>,
+    /// the comparison's time from the run's start to the end of the act being played
+    pub goal: Option<u64>,
+    /// the comparison is the Personal best (else the best time of each act, added up)
+    pub vs_best_run: bool,
+    /// the run was timed from the Twilight Strand, so it can be split
+    pub whole: bool,
+    /// there's a Personal best or an act's best time to export to LiveSplit
+    pub exportable: bool,
 }
 
 /// `current`: only the current step, for the Guide panel, which shows nothing else. The
@@ -1345,12 +1602,20 @@ pub fn guide_view_of(st: &App, current: bool) -> GuideView {
         Resists { gear, penalty, upcoming }
     });
     let now = now_secs();
+    let (cmp, vs_best_run) = splits::comparison(&st.saved.best_run, &st.saved.best_acts);
     let timer = progress.timer.as_ref().filter(|_| !st.saved.run_timer_off).map(|t| TimerView {
         played: t.played,
         since: t.last.and(st.timer_wall).map(|wall| wall.min(now)),
         acts: (1..=10).filter_map(|a| Some((a, t.act_time(a)?, st.saved.best_acts.get(a as usize).copied().flatten()))).collect(),
         break_secs: guide::BREAK_SECS,
+        splits: splits::deltas(t, &cmp),
+        goal: cmp.get(t.act.min(splits::LAST_ACT) as usize).copied().flatten().filter(|_| t.act <= splits::LAST_ACT),
+        vs_best_run,
+        whole: t.ends.first().copied().flatten().is_some(),
+        exportable: st.saved.best_acts.iter().any(Option::is_some),
     });
+    let trials: Vec<TrialView> = guide::trials(route).iter().map(|t| TrialView { trial: t.clone(), done: progress.trials.contains(&t.area) }).collect();
+    let after = after_items(st, &progress, points.as_ref(), &trials);
     if current {
         steps = steps.into_iter().skip(step).take(1).collect();
     }
@@ -1369,7 +1634,30 @@ pub fn guide_view_of(st: &App, current: bool) -> GuideView {
         points,
         resists,
         timer,
+        deaths: progress.deaths.clone(),
+        trials,
+        after,
     }
+}
+
+/// The After the campaign list: each item ticked by the app's own knowledge, or by hand.
+fn after_items(st: &App, progress: &store::GuideProgress, points: Option<&PointsCheck>, trials: &[TrialView]) -> Vec<AfterItem> {
+    let build = st.saved.build.as_ref();
+    let auto = |id: &str| -> bool {
+        match id {
+            // following the Build's last spec by level (its highest first level)
+            "spec" => build.is_some_and(|b| {
+                let last = b.specs.iter().enumerate().filter_map(|(i, s)| Some((i, levels::title_level(&s.title)?.0))).max_by_key(|(i, lo)| (*lo, *i));
+                last.is_some_and(|(i, _)| i == st.saved.spec)
+            }),
+            "points" => points.is_some_and(|p| p.tree as u32 >= p.levels + p.quests),
+            // capped with Kitava's last penalty: 75% after 60% off
+            "resists" => st.gems.resists.is_some_and(|r| r[..3].iter().all(|x| x - 60 >= 75)),
+            "trials" => trials.iter().filter(|t| t.trial.lab == 2).all(|t| t.done),
+            _ => false,
+        }
+    };
+    AFTER.iter().map(|id| AfterItem { id, auto: auto(id), done: auto(id) || progress.after_done.iter().any(|d| d == id) }).collect()
 }
 
 /// The Build's gems for the guide: every gem switched on in PoB across all Skill sets,
@@ -1490,6 +1778,11 @@ pub fn build_view_of(app: &App) -> Option<BuildView> {
 /// Switches the current Tree spec; the Allocated nodes carry over.
 pub fn set_spec<H: Host>(app: &H, spec: usize) -> Result<(), String> {
     let mut st = app.state().locked();
+    switch_spec(app, &mut st, spec)
+}
+
+/// `set_spec` on a held state: the log's level-up switches here too.
+fn switch_spec<H: Host>(app: &H, st: &mut App, spec: usize) -> Result<(), String> {
     let title = st.saved.build.as_ref().and_then(|b| b.specs.get(spec)).ok_or_else(|| i18n::tr("msg.noSuchSpec", &[]))?.title.clone();
     st.saved.spec = spec;
     st.saved.skill_set = None;
@@ -1506,9 +1799,8 @@ pub fn set_spec<H: Host>(app: &H, spec: usize) -> Result<(), String> {
         .account
         .is_empty()
         .then(|| i18n::tr("msg.switchedSpec", &[("spec", &title)]));
-    loadouts_changed(app, &mut st)?;
-    emit_plan(app, panel_view_of(&st));
-    drop(st);
+    loadouts_changed(app, st)?;
+    emit_plan(app, panel_view_of(st));
     // the Guide's gems follow the spec's class
     for event in [Event::Gems, Event::Guide] {
         app.emit(event);
@@ -1727,6 +2019,131 @@ mod tests {
 
     fn step_of(st: &App, who: &str) -> usize {
         st.saved.guide.get(who).map_or(0, |g| g.step)
+    }
+
+    fn level(who: &str, n: u32) -> String {
+        format!("{HEAD}: {who} (Marauder) is now level {n}")
+    }
+
+    #[test]
+    fn the_followed_characters_deaths_count_in_their_act() {
+        let (h, dir) = fixture("deaths", false);
+        on_log_line(&h, &level("Main", 3));
+        on_log_line(&h, &first_zone());
+        on_log_line(&h, &format!("{HEAD}: Main has been slain."));
+        on_log_line(&h, &format!("{HEAD}: Main has been slain."));
+        // a party member's death isn't Main's
+        on_log_line(&h, &format!("{HEAD}: Friend has been slain."));
+        let st = h.state().locked();
+        assert_eq!(st.saved.guide["main"].deaths, vec![0, 2]);
+        assert_eq!(guide_view_of(&st, true).deaths, vec![0, 2]);
+        drop(st);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn entering_a_trials_area_counts_the_trial_until_unticked() {
+        let (h, dir) = fixture("trials", false);
+        on_log_line(&h, &level("Main", 9));
+        on_log_line(&h, &format!("{HEAD}Generating level 9 area \"1_1_7_1\" with seed 1"));
+        let done = |h: &NoWindows| guide_view_of(&h.state().locked(), true).trials.iter().filter(|t| t.done).map(|t| t.trial.area.clone()).collect::<Vec<_>>();
+        assert_eq!(done(&h), ["1_1_7_1"]);
+        let view = guide_view_of(&h.state().locked(), true);
+        assert_eq!(view.trials.len(), 12);
+        assert_eq!(view.trials.iter().filter(|t| t.trial.lab == 0).count(), 6);
+        guide_trial(&h, "1_1_7_1", false).unwrap();
+        assert!(done(&h).is_empty());
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_level_that_reaches_a_later_spec_offers_it_or_switches() {
+        let (h, dir) = fixture("specs", false);
+        let title = |h: &NoWindows| {
+            let st = h.state().locked();
+            st.saved.build.as_ref().unwrap().specs[st.saved.spec].title.clone()
+        };
+        assert!(title(&h).starts_with("Lvl 01-30"));
+        on_log_line(&h, &level("Main", 30));
+        assert_eq!(spec_offer(&h.state().locked()), None);
+        on_log_line(&h, &level("Main", 31));
+        let offer = spec_offer(&h.state().locked()).unwrap();
+        assert!(offer.title.starts_with("Lvl 31-40") && offer.level == 31);
+        assert_eq!(panel_view_of(&h.state().locked()).unwrap().spec_offer, Some(offer));
+        // Not now: not offered again
+        decline_spec_offer(&h).unwrap();
+        assert_eq!(spec_offer(&h.state().locked()), None);
+        // Switch by itself, from Settings: the next spec's level switches
+        set_spec_auto(&h, true).unwrap();
+        on_log_line(&h, &level("Main", 41));
+        assert!(title(&h).starts_with("Lvl 41-60"), "{}", title(&h));
+        assert_eq!(panel_view_of(&h.state().locked()).unwrap().spec_offer, None);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn the_gem_swap_shows_from_a_few_levels_before_the_next_spec() {
+        let (h, dir) = fixture("swap", false);
+        on_log_line(&h, &level("Main", 20));
+        assert_eq!(gems_view_of(&h.state().locked()).unwrap().swap, None);
+        on_log_line(&h, &level("Main", 28));
+        let swap = gems_view_of(&h.state().locked()).unwrap().swap.expect("a swap at 31");
+        assert_eq!(swap.level, 31);
+        assert!(!swap.add.is_empty() || !swap.remove.is_empty());
+        // a Skill set the player picked stays theirs
+        set_skill_set(&h, Some(0)).unwrap();
+        assert_eq!(gems_view_of(&h.state().locked()).unwrap().swap, None);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_loadout_code_brings_the_character_but_never_overwrites() {
+        let (h, dir) = fixture("share", false);
+        h.state().locked().saved.input = include_str!("../tests/pohx-rf.txt").trim().to_string();
+        on_log_line(&h, &level("Main", 12));
+        let code = loadout_code(&h, 0).unwrap();
+        let points = h.state().locked().saved.allocated.clone();
+        // a friend's app, with nobody called Main
+        let (friend, dir2) = fixture("share-friend", false);
+        {
+            let mut st = friend.state().locked();
+            st.saved.character = "Buddy".into();
+            st.saved.stash();
+        }
+        let name = import_loadout_code(&friend, &code).unwrap();
+        let st = friend.state().locked();
+        assert_eq!(st.saved.loadouts.len(), 2);
+        assert_eq!(store::loadout_name(&st.saved.loadouts[1]), name);
+        assert_eq!(st.saved.tracked("Main").unwrap().allocated, points);
+        assert_eq!(st.saved.guide["main"].level, Some(12));
+        assert!(st.saved.loadouts[1].build.is_some());
+        drop(st);
+        // back into the app that has Main already: its points stay
+        h.state().locked().saved.allocated.push(1);
+        let mine = h.state().locked().saved.allocated.clone();
+        import_loadout_code(&h, &code).unwrap();
+        let mut st = h.state().locked();
+        st.saved.stash();
+        assert_eq!(st.saved.tracked("Main").unwrap().allocated, mine);
+        drop(st);
+        assert!(import_loadout_code(&h, "not a code").is_err());
+        let _ = std::fs::remove_dir_all(dir);
+        let _ = std::fs::remove_dir_all(dir2);
+    }
+
+    #[test]
+    fn after_the_campaign_ticks_what_the_app_knows() {
+        let (h, dir) = fixture("after", false);
+        let view = |h: &NoWindows| guide_view_of(&h.state().locked(), true).after;
+        assert_eq!(view(&h).iter().map(|a| a.id).collect::<Vec<_>>(), AFTER);
+        assert!(view(&h).iter().all(|a| !a.done));
+        guide_after(&h, "maps", true).unwrap();
+        assert!(view(&h).iter().any(|a| a.id == "maps" && a.done && !a.auto));
+        // following the last spec by level
+        let last = h.state().locked().saved.build.as_ref().unwrap().specs.len() - 1;
+        set_spec(&h, last).unwrap();
+        assert!(view(&h).iter().any(|a| a.id == "spec" && a.done && a.auto));
+        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[test]

@@ -15,6 +15,8 @@ pub enum GRow {
     Act(u8),
     Step(usize),
     Done,
+    /// After the campaign
+    After,
     Credit,
 }
 
@@ -33,6 +35,7 @@ pub fn rows(m: &mut Main) {
     if v.step >= v.steps.len() {
         out.push(GRow::Done);
     }
+    out.push(GRow::After);
     out.push(GRow::Credit);
     let same = out.len() == m.guide_rows.len();
     m.guide_rows = Rc::new(out);
@@ -208,6 +211,14 @@ fn step_el(v: &GuideView, i: usize, weak: &WeakEntity<Main>, copied: Option<&str
         .into_any_element()
 }
 
+/// Ticks through the Main window's shell: `trial` a Trial of Ascendancy, else an After the campaign item.
+fn toggle(weak: &WeakEntity<Main>, trial: bool) -> gp::Toggle {
+    let w = weak.clone();
+    Rc::new(move |id: &str, done: bool, cx: &mut App| {
+        let _ = w.update(cx, |m, _| if trial { core::guide_trial(&m.shell, id, done) } else { core::guide_after(&m.shell, id, done) });
+    })
+}
+
 fn row_el(v: &GuideView, row: GRow, weak: &WeakEntity<Main>, copied: Option<&str>) -> AnyElement {
     match row {
         GRow::Act(act) => {
@@ -259,14 +270,33 @@ fn row_el(v: &GuideView, row: GRow, weak: &WeakEntity<Main>, copied: Option<&str
                         .items_baseline()
                         .child(tf("guide.act", &[("act", &act)]))
                         .children(gp::act_time(v, act))
+                        .children(gp::act_extras(v, act))
                         .children(done_button),
                 )
+                .children(gp::act_trials(v, act, &toggle(weak, true)).map(|d| div().max_w(px(840.)).mx_auto().w_full().px(px(6.)).pb(px(6.)).child(d)))
                 .into_any_element()
         }
         GRow::Step(i) => step_el(v, i, weak, copied),
         GRow::Done => div()
             .px(px(20.))
             .child(div().max_w(px(840.)).mx_auto().w_full().my(px(14.)).px(px(12.)).py(px(10.)).rounded(px(8.)).bg(ca(ALLOC_BG)).border_1().border_color(ca(0xd9b45a80)).text_color(c(ALLOC)).font_weight(FontWeight::SEMIBOLD).child(t("guide.done")))
+            .into_any_element(),
+        GRow::After => div()
+            .px(px(20.))
+            .child(
+                div()
+                    .max_w(px(840.))
+                    .mx_auto()
+                    .w_full()
+                    .mt(px(18.))
+                    .px(px(12.))
+                    .py(px(10.))
+                    .rounded(px(8.))
+                    .border_1()
+                    .border_color(c(PANEL_EDGE))
+                    .child(display(div(), 15.).mb(px(8.)).text_color(c(ALLOC)).child(t("after.title")))
+                    .child(gp::after_list(v, 14., &toggle(weak, false))),
+            )
             .into_any_element(),
         GRow::Credit => {
             let ours = v.cyclon.len();
@@ -317,6 +347,13 @@ pub fn guide(m: &mut Main, cx: &mut Context<Main>) -> AnyElement {
         }));
         top = top.child(m.hint(b, t("guide.timer.resetHint"), cx));
     }
+    if v.timer.as_ref().is_some_and(|tm| tm.exportable) {
+        let b = small_button("splitsExport", t("guide.split.export"), false).px(px(10.)).text_size(px(12.5)).on_click(cx.listener(|m, _, window, cx| export_splits(m, window, cx)));
+        top = top.child(m.hint(b, t("guide.split.exportHint"), cx));
+        if let Some((note, _)) = m.flash.get("splitsExport") {
+            top = top.child(div().text_size(px(12.5)).font_weight(FontWeight::SEMIBOLD).text_color(c(OK)).child(note.clone()));
+        }
+    }
     top = top.child(m.bandit_select.clone());
     if m.guide_jump {
         m.guide_jump = false;
@@ -334,4 +371,20 @@ pub fn guide(m: &mut Main, cx: &mut Context<Main>) -> AnyElement {
     .flex_1()
     .size_full();
     div().flex_1().flex().flex_col().min_h_0().child(top).child(div().flex_1().min_h_0().child(lst)).into_any_element()
+}
+
+/// Writes the act splits as a LiveSplit file where the player picks.
+fn export_splits(m: &mut Main, window: &mut Window, cx: &mut Context<Main>) {
+    let Some(text) = core::splits_file(&m.shell.state.lock().unwrap_or_else(|e| e.into_inner())) else { return };
+    let dir = dirs::document_dir().or_else(dirs::home_dir).unwrap_or_default();
+    let rx = cx.prompt_for_new_path(&dir, Some("POE Tracker.lss"));
+    cx.spawn_in(window, async move |this, cx| {
+        let Ok(Ok(Some(path))) = rx.await else { return };
+        let note = match std::fs::write(&path, text) {
+            Ok(()) => tf("guide.split.exported", &[("file", &path.file_name().map(|f| f.to_string_lossy().into_owned()).unwrap_or_default())]),
+            Err(e) => e.to_string(),
+        };
+        let _ = this.update(cx, |m, cx| m.flash("splitsExport", note, cx));
+    })
+    .detach();
 }

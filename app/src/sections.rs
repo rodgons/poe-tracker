@@ -822,6 +822,9 @@ fn gems_of(m: &mut Main, v: &poe_tracker_core::app::GemsView, cx: &mut Context<M
     if let Some(n) = &v.notice {
         parts.push(gnote(n.clone(), false).into_any_element());
     }
+    if let Some(sw) = &v.swap {
+        parts.push(crate::guide_parts::gem_swap(sw, 14., None).mb(px(12.)).into_any_element());
+    }
     {
         // what's left to buy: the missing gems once imported, else the whole Skill set; optional picks left out
         let total: f64 = groups

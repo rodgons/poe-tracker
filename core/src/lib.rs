@@ -11,11 +11,14 @@ pub mod guide;
 pub mod i18n;
 pub mod items;
 pub mod keys;
+pub mod levels;
 pub mod locks;
 pub mod placement;
 pub mod pob;
 pub mod poeapi;
 pub mod prices;
+pub mod share;
+pub mod splits;
 pub mod store;
 pub mod tree;
 

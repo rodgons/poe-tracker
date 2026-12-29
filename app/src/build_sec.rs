@@ -481,6 +481,9 @@ pub fn build(m: &mut Main, window: &mut Window, cx: &mut Context<Main>) -> AnyEl
     editor(m, cx).into_any_element()
 }
 
+/// Characters past which a Loadout code is too long for most chat apps.
+const LONG_CODE: usize = 2000;
+
 fn list(m: &mut Main, cx: &mut Context<Main>) -> impl IntoElement {
     let rows: Vec<_> = m.loadouts.clone();
     let only = rows.len() < 2;
@@ -492,12 +495,36 @@ fn list(m: &mut Main, cx: &mut Context<Main>) -> impl IntoElement {
                 .gap(px(12.))
                 .mb(px(16.))
                 .child(display(div(), 21.).flex_1().child(t("build.loadouts")))
+                .child(button("loImport", t("build.importCode"), true, false).on_click(cx.listener(|m, _, window, cx| {
+                    m.ed.code_open = !m.ed.code_open;
+                    m.ed.code_msg = (String::new(), false);
+                    if m.ed.code_open {
+                        window.focus(&gpui::Focusable::focus_handle(&m.ed.code, cx), cx);
+                    }
+                    cx.notify();
+                })))
                 .child(button("loNew", t("build.newLoadout"), false, false).on_click(cx.listener(|m, _, window, cx| {
                     let i = m.active_loadout().unwrap_or(0);
                     m.open_editor(Mode::New, i, window, cx)
                 }))),
         )
         .child(div().mt(px(-8.)).mb(px(14.)).text_color(c(DIM)).text_size(px(14.)).child(t("build.listHint")));
+    if m.ed.code_open {
+        let busy = m.ed.code_busy;
+        let (msg, bad) = m.ed.code_msg.clone();
+        d = d.child(
+            panel(div())
+                .p(px(12.))
+                .mb(px(12.))
+                .flex()
+                .flex_col()
+                .gap(px(8.))
+                .child(label(t("build.importCodeLabel")))
+                .child(div().flex().gap(px(8.)).items_center().child(div().flex_1().min_w_0().child(m.ed.code.clone())).child(button("loImportGo", t(if busy { "build.importingCode" } else { "build.importCodeGo" }), false, busy).px(px(12.)).py(px(6.)).text_size(px(13.)).when(!busy, |b| b.on_click(cx.listener(|m, _, window, cx| import_code(m, window, cx))))))
+                .child(hint_text(t("build.importCodeHint")))
+                .when(!msg.is_empty(), |d| d.child(div().text_size(px(13.5)).font_weight(FontWeight::SEMIBOLD).text_color(if bad { c(REFUND) } else { c(OK) }).child(msg))),
+        );
+    }
     for (i, l) in rows.iter().enumerate() {
         let who = format!(
             "{} · {}",
@@ -525,6 +552,20 @@ fn list(m: &mut Main, cx: &mut Context<Main>) -> impl IntoElement {
             }));
         let use_ = m.hint(use_, t(if l.active { "build.followingThis" } else { "build.followThis" }), cx);
         let edit = small_button(("edit", i), t("build.edit"), false).on_click(cx.listener(move |m, _, window, cx| m.open_editor(Mode::Edit, i, window, cx)));
+        let copied = m.ed.code_row == Some(i) && m.copied.as_ref().is_some_and(|(s, _)| s.starts_with("POET1-"));
+        let code = small_button(("code", i), t(if copied { "guide.copied" } else { "build.copyCode" }), false).on_click(cx.listener(move |m, _, _, cx| match core::loadout_code(&m.shell, i) {
+            Ok(code) => {
+                m.ed.code_row = Some(i);
+                // a whole PoB code makes a long one: too long for most chats
+                m.ed.code_note = if code.len() > LONG_CODE { tf("build.codeLong", &[("count", &code.len())]) } else { String::new() };
+                m.copy(&code, cx);
+            }
+            Err(e) => {
+                m.ed.list_err = e;
+                cx.notify();
+            }
+        }));
+        let code = m.hint(code, t("build.copyCodeHint"), cx);
         let mut copy = small_button(("copy", i), t("build.duplicate"), l.spec.is_empty());
         if !l.spec.is_empty() {
             copy = copy.on_click(cx.listener(move |m, _, window, cx| m.open_editor(Mode::Copy, i, window, cx)));
@@ -559,8 +600,12 @@ fn list(m: &mut Main, cx: &mut Context<Main>) -> impl IntoElement {
                 .when(l.active, |d| d.child(div().px(px(8.)).text_size(px(11.5)).font_weight(FontWeight::BOLD).text_color(c(ALLOC)).child(t("nav.following").to_uppercase())))
                 .child(edit)
                 .child(copy)
+                .child(code)
                 .child(del),
         );
+    }
+    if !m.ed.code_note.is_empty() {
+        d = d.child(hint_text(m.ed.code_note.clone()).mb(px(8.)));
     }
     d = d.child(err(&m.ed.list_err));
     form(d, "loList", m)
@@ -685,4 +730,32 @@ fn editor(m: &mut Main, cx: &mut Context<Main>) -> impl IntoElement {
         .child(button("save", save_label, false, !picked || saving.is_some()).when(picked && saving.is_none(), |b| b.on_click(cx.listener(|m, _, window, cx| m.save(window, cx)))));
     let _ = Section::Build;
     form(div().child(top).child(name).child(input).child(pick).child(actions), "loEdit", m)
+}
+
+/// Adds the Loadout in the pasted code, off the UI thread (a linked Build is fetched).
+fn import_code(m: &mut Main, window: &mut Window, cx: &mut Context<Main>) {
+    let code = m.ed.code.read(cx).text();
+    if code.trim().is_empty() {
+        return;
+    }
+    m.ed.code_busy = true;
+    m.ed.code_msg = (String::new(), false);
+    let shell = m.shell.clone();
+    let task = cx.background_executor().spawn(async move { core::import_loadout_code(&shell, &code) });
+    cx.spawn_in(window, async move |this, cx| {
+        let got = task.await;
+        let _ = this.update(cx, |m, cx| {
+            m.ed.code_busy = false;
+            match got {
+                Ok(name) => {
+                    m.ed.code_msg = (tf("build.importedCode", &[("name", &name)]), false);
+                    m.ed.code.update(cx, |i, cx| i.set("", cx));
+                }
+                Err(e) => m.ed.code_msg = (e, true),
+            }
+            cx.notify();
+        });
+    })
+    .detach();
+    cx.notify();
 }

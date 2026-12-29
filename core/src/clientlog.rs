@@ -11,6 +11,8 @@ pub enum Event {
     Unallocated { id: String, name: String },
     /// a level-up line: tells which character is playing
     LevelUp { character: String, level: u32 },
+    /// a character in the player's party or area died (the player's own, among others)
+    Slain { character: String },
     /// the player changed area: its internal id ("1_1_2", "HideoutFelled") and level.
     /// Logged on every area load, in English on every client. `at`: the line's time.
     Entered { area: String, level: u32, at: Option<u64> },
@@ -77,23 +79,40 @@ pub fn parse(line: &str) -> Option<Event> {
         let (area, _) = rest.split_once('"')?;
         return Some(Event::Entered { area: area.to_string(), level: level.parse().ok()?, at: time_of(line) });
     }
-    // ": YourChar (Inquisitor) is now level 80", in the game client's language
+    // ": YourChar (Inquisitor) is now level 80" and ": YourChar has been slain.", in the game
+    // client's language
     let rest = msg.strip_prefix(": ")?;
-    level_up_templates().iter().find_map(|t| level_up(rest, t))
-}
-
-/// The level-up line in every game client language (data/log-phrases.json), whatever the app's
-/// own Language: the game's language is the player's choice in the game.
-fn level_up_templates() -> &'static [String] {
-    static ALL: std::sync::OnceLock<Vec<String>> = std::sync::OnceLock::new();
-    ALL.get_or_init(|| {
-        let data: serde_json::Value = serde_json::from_str(include_str!("../data/log-phrases.json")).expect("bundled log phrases");
-        data["levelUp"].as_object().expect("levelUp").values().filter_map(|v| v.as_str().map(String::from)).collect()
+    let (level_ups, deaths) = templates();
+    if let Some(e) = level_ups.iter().find_map(|t| level_up(rest, t)) {
+        return Some(e);
+    }
+    deaths.iter().find_map(|t| match fill(rest, t)? {
+        (Some(character), None) => Some(Event::Slain { character }),
+        _ => None,
     })
 }
 
-/// Matches `rest` against one template: literal text with {name}, {class} and {level} slots.
+/// The level-up and death lines in every game client language (data/log-phrases.json), whatever
+/// the app's own Language: the game's language is the player's choice in the game.
+fn templates() -> &'static (Vec<String>, Vec<String>) {
+    static ALL: std::sync::OnceLock<(Vec<String>, Vec<String>)> = std::sync::OnceLock::new();
+    ALL.get_or_init(|| {
+        let data: serde_json::Value = serde_json::from_str(include_str!("../data/log-phrases.json")).expect("bundled log phrases");
+        let all = |key: &str| data[key].as_object().expect(key).values().filter_map(|v| v.as_str().map(String::from)).collect();
+        (all("levelUp"), all("slain"))
+    })
+}
+
 fn level_up(rest: &str, template: &str) -> Option<Event> {
+    match fill(rest, template)? {
+        (Some(character), Some(level)) => Some(Event::LevelUp { character, level }),
+        _ => None,
+    }
+}
+
+/// Matches `rest` against one template: literal text with {name}, {class} and {level} slots.
+/// Gives the name and the level, each when the template has it.
+fn fill(rest: &str, template: &str) -> Option<(Option<String>, Option<u32>)> {
     let (mut character, mut level) = (None, None);
     let mut text = rest;
     let mut tpl = template;
@@ -127,7 +146,7 @@ fn level_up(rest: &str, template: &str) -> Option<Event> {
         text = &text[end..];
     }
     text.is_empty().then_some(())?;
-    Some(Event::LevelUp { character: character?, level: level? })
+    Some((character, level))
 }
 
 /// Where the game usually writes Client.txt, most likely first.
@@ -316,6 +335,26 @@ mod tests {
         );
         // the id names a node on the bundled tree
         assert!(crate::tree::tree().node_for_log("mastery_cold59", "Cold Mastery", []).is_some());
+    }
+
+    #[test]
+    fn reads_deaths_on_every_client_language() {
+        // real lines from each game client (poe-log-events' test fixtures)
+        for (line, name) in [
+            (": CratoIgniteKal has been slain.", "CratoIgniteKal"),
+            (": Testitestis wurde getötet.", "Testitestis"),
+            (": gsdfewa vient de mourir.", "gsdfewa"),
+            (": gagasw foi morto.", "gagasw"),
+            (": asdsagqwgyx ha muerto.", "asdsagqwgyx"),
+            (": asdaok был повержен.", "asdaok"),
+            (": lkaspdp ถูกสังหาร", "lkaspdp"),
+            (": oooasda 님이 사망했습니다.", "oooasda"),
+        ] {
+            assert_eq!(parse(&format!("{HEAD}{line}")), Some(Event::Slain { character: name.into() }), "{line}");
+        }
+        // someone saying it in chat isn't a death
+        assert_eq!(parse(&format!("{HEAD}#Talker: Hero has been slain.")), None);
+        assert_eq!(parse(&format!("{HEAD}: Two words has been slain.")), None);
     }
 
     #[test]

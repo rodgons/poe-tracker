@@ -100,6 +100,14 @@ pub struct Editor {
     pub known: Vec<String>,
     /// "Don't link a character": no account, no Character, points by hand
     pub unlinked: bool,
+    /// Import code: the box to paste a Loadout code into is open, and what came of the last try
+    pub code_open: bool,
+    pub code: Entity<TextInput>,
+    pub code_busy: bool,
+    pub code_msg: (String, bool),
+    /// the Loadout whose code was copied last, and a word on its length when it's long
+    pub code_row: Option<usize>,
+    pub code_note: String,
 }
 
 pub struct Upd {
@@ -201,6 +209,12 @@ impl Main {
             current_only: prefs::get().current_only,
             unlinked: false,
             known: Vec::new(),
+            code_open: false,
+            code: cx.new(|cx| TextInput::new(cx, "POET1-…").mono()),
+            code_busy: false,
+            code_msg: (String::new(), false),
+            code_row: None,
+            code_note: String::new(),
         };
         let (version, update_ready, update_offer, whats_new) = {
             let st = shell.state.locked();
@@ -830,6 +844,34 @@ impl Main {
                     }
                     _ => {}
                 }
+                out.push(b.into_any_element());
+            }
+            // a later Tree spec the level has reached (Settings: ask first)
+            if let Some(o) = &v.spec_offer {
+                let b = div()
+                    .flex()
+                    .items_center()
+                    .gap(px(10.))
+                    .px(px(12.))
+                    .py(px(9.))
+                    .rounded(px(8.))
+                    .text_size(px(14.))
+                    .text_color(c(INK))
+                    .bg(ca(ALLOC_BG))
+                    .border_1()
+                    .border_color(rgba_of(ALLOC, 0.55))
+                    .child(icon(Icon::Trial, 16., c(ALLOC)))
+                    .child(div().flex_1().child(rich(&tf("spec.offer", &[("level", &o.level), ("spec", &o.title)]), Some(c(ALLOC)))))
+                    .child(button("offerYes", t("spec.switch"), false, false).px(px(12.)).py(px(5.)).text_size(px(13.)).on_click(cx.listener(|m, _, _, cx| {
+                        let _ = core::accept_spec_offer(&m.shell);
+                        m.load_tree();
+                        cx.notify();
+                    })))
+                    .child(small_button("offerNo", t("spec.notNow"), false).on_click(cx.listener(|m, _, _, cx| {
+                        let _ = core::decline_spec_offer(&m.shell);
+                        m.load_tree();
+                        cx.notify();
+                    })));
                 out.push(b.into_any_element());
             }
         }

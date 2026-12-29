@@ -170,6 +170,8 @@ pub struct PanelView {
     pub error: Option<String>,
     /// the Build's following Tree spec, named when this one is complete
     pub next_spec: Option<String>,
+    /// a later Tree spec the Character's level has reached, to offer (Settings: ask first)
+    pub spec_offer: Option<crate::levels::SpecOffer>,
     /// min x, min y, max x, max y of what's drawn
     pub bounds: (i32, i32, i32, i32),
     /// the spec's Ascendancy inset; None when the spec has no Ascendancy
@@ -637,6 +639,7 @@ impl Plan {
             character: String::new(),
             error: None,
             next_spec: None,
+            spec_offer: None,
             bounds,
             asc: self.asc.as_ref().map(|a| a.view(tree, allocated)),
         }
@@ -662,6 +665,7 @@ impl PanelView {
             character: String::new(),
             error: Some(error),
             next_spec: None,
+            spec_offer: None,
             bounds: (0, 0, 0, 0),
             asc: None,
         }

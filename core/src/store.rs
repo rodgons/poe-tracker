@@ -18,6 +18,29 @@ pub struct GuideProgress {
     pub level: Option<u32>,
     /// the campaign's play time; None until the log shows an area change for the Character
     pub timer: Option<guide::RunTimer>,
+    /// the Character's deaths in each act (`deaths[a]` for act `a`), from the log
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub deaths: Vec<u32>,
+    /// the Trials of Ascendancy done, by area id: entering the trial's area counts
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub trials: Vec<String>,
+    /// Tree specs the player said Not now to when the level reached them, by title
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub declined_specs: Vec<String>,
+    /// After the campaign items the player ticked by hand
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub after_done: Vec<String>,
+}
+
+/// What happens when the Character's level reaches a later Tree spec's.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum SpecSwitch {
+    /// offer it: Switch or Not now
+    #[default]
+    Ask,
+    /// switch by itself and say so
+    Auto,
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -67,6 +90,11 @@ pub struct Saved {
     pub language: Option<String>,
     /// the player turned the Run timer off in Settings: it doesn't count, and nothing shows it
     pub run_timer_off: bool,
+    /// the Personal best: the fastest whole run's act ends (`RunTimer::ends`), from the Twilight
+    /// Strand to the end of Act 10; empty before one
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub best_run: Vec<Option<u64>>,
+    pub spec_switch: SpecSwitch,
 }
 
 /// A named pairing of a Character and a Build; one Character may have several.
@@ -139,6 +167,8 @@ impl Default for Saved {
             seen_version: String::new(),
             language: None,
             run_timer_off: false,
+            best_run: Vec::new(),
+            spec_switch: SpecSwitch::Ask,
         }
     }
 }

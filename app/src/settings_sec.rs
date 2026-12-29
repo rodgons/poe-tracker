@@ -258,6 +258,27 @@ pub fn settings(m: &mut Main, cx: &mut Context<Main>) -> AnyElement {
                 .child(saved(m, "runTimer")),
         ),
     );
+    let auto = m.setup.spec_auto;
+    let specs = fieldset(
+        div()
+            .child(label(t("settings.specSwitch")))
+            .child(
+                div()
+                    .flex()
+                    .gap(px(8.))
+                    .items_center()
+                    .child(checkbox("specAuto", auto, div().font_weight(FontWeight::NORMAL).child(t("settings.specSwitchOn"))).on_click(cx.listener(move |m, _, _, cx| {
+                        match core::set_spec_auto(&m.shell, !auto) {
+                            Ok(_) => m.flash("specAuto", t("settings.saved"), cx),
+                            Err(e) => m.flash("specAuto", e, cx),
+                        }
+                        m.load_setup(cx);
+                        cx.notify();
+                    })))
+                    .child(saved(m, "specAuto")),
+            )
+            .child(div().text_color(c(DIM)).text_size(px(14.)).mt(px(6.)).child(t("settings.specSwitchHint"))),
+    );
     let mut grid = div().flex().flex_col().gap(px(6.)).mt(px(10.));
     for id in ACTIONS {
         let rec = m.recording == Some(id);
@@ -300,7 +321,7 @@ pub fn settings(m: &mut Main, cx: &mut Context<Main>) -> AnyElement {
                     .child(div().flex_1().text_color(c(REFUND)).font_weight(FontWeight::SEMIBOLD).child(m.bind_err.clone())),
             ),
     );
-    let inner = div().child(display(div(), 21.).mb(px(18.)).child(t("section.settings"))).child(lang).child(points).child(timer).child(binds);
+    let inner = div().child(display(div(), 21.).mb(px(18.)).child(t("section.settings"))).child(lang).child(points).child(timer).child(specs).child(binds);
     form(inner, "settings", m).into_any_element()
 }
 

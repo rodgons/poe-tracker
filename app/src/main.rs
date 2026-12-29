@@ -243,8 +243,11 @@ fn main() {
         updater::spawn(shell.clone());
         // a development aid: every panel shown at launch, to look at them without the game
         #[cfg(debug_assertions)]
-        if std::env::var_os("POE_TRACKER_PANELS").is_some() {
-            shell.send(Ui::Panels([true, true, true]));
+        // (POE_TRACKER_PANELS=corner, gems or guide shows that one alone)
+        if let Some(only) = std::env::var_os("POE_TRACKER_PANELS") {
+            let only = only.to_string_lossy();
+            let all = !["corner", "gems", "guide"].contains(&only.as_ref());
+            shell.send(Ui::Panels([all || only == "corner", all || only == "gems", all || only == "guide"]));
         }
 
         let s = shell.clone();

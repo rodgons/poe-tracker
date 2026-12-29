@@ -24,6 +24,7 @@ pub enum Icon {
     Warn,
     Pause,
     Glyph,
+    Skull,
 }
 
 fn body(icon: Icon) -> &'static str {
@@ -47,6 +48,7 @@ fn body(icon: Icon) -> &'static str {
         Icon::Warn => r##"<path d="M8 1.6 14.7 13.9H1.3z"/><path d="M8 6.1v3.7"/><circle cx="8" cy="11.9" r=".5" fill="#000"/>"##,
         Icon::Pause => r##"<rect x="3.3" y="2.7" width="3.3" height="10.6" rx=".7" fill="#000" stroke="none"/><rect x="9.3" y="2.7" width="3.3" height="10.6" rx=".7" fill="#000" stroke="none"/>"##,
         Icon::Glyph => r#"<rect x="3" y="3" width="10" height="10" rx="1.5"/><path d="M6 8h4M8 6v4"/>"#,
+        Icon::Skull => r##"<path d="M8 2a5 5 0 0 0-5 5c0 1.7.8 2.9 2 3.6v2.9h6v-2.9c1.2-.7 2-1.9 2-3.6a5 5 0 0 0-5-5z"/><circle cx="6" cy="7.6" r="1.1" fill="#000" stroke="none"/><circle cx="10" cy="7.6" r="1.1" fill="#000" stroke="none"/><path d="M8 13.5v-1.6"/>"##,
     }
 }
 

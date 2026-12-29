@@ -3,6 +3,17 @@
 What changed in each version, as the app shows it once after updating. Newest first; each
 version is a `## x.y.z` heading followed by `- ` bullets written for players.
 
+## 0.24.0
+
+- **Tree specs by level**: when your level reaches a later Tree spec named for its levels ("Lvl 31-40"), the Corner panel and the Main window offer it: **Switch** or **Not now**. Settings can switch by itself instead.
+- **Gem swaps**: from three levels before that spec, the Gem panel and the Gems section show which gems it adds and drops.
+- **Deaths**: your Character's deaths, from the game's log, next to the Run timer and on each act's heading in the Guide section.
+- **Trials of Ascendancy**: entering a trial's area ticks it. The Guide panel counts the ones done for your next Labyrinth, and each act's heading in the Guide section lists its trials to tick or untick.
+- **Splits**: the Run timer shows how you stand against your Personal best (your fastest whole run), or your best act times added up until you have one: − ahead, + behind. **Export splits** in the Guide section saves them as a LiveSplit file.
+- **Loadout codes**: **Copy code** on a Loadout copies it (Build, Tree spec, Character, points and Guide progress) to keep or send to a friend, and **Import code** adds one. A Character you already have keeps its own points.
+- **Warnings** on top of the Guide panel when passive points are waiting or Kitava would leave a resistance negative.
+- **After the campaign**: once Act 10 is done, a checklist of what's left (last Tree spec, passive points, resistances, Merciless trials and Labyrinth, first maps), ticked by the app when it can tell.
+
 ## 0.23.1
 
 - What's new shows its **bold** words in bold again, not between asterisks.

@@ -437,6 +437,35 @@ fn banner(ic: Icon, text: gpui::StyledText) -> Div {
         .child(div().flex_1().child(text))
 }
 
+/// A later Tree spec the level has reached: Switch or Not now. Clicks don't start a drag.
+fn spec_offer(o: &poe_tracker_core::levels::SpecOffer, cx: &mut Context<Panel>) -> Div {
+    let btn = |id: &'static str, label: String, primary: bool| {
+        crate::widgets::button(id, label, !primary, false).px(px(10.)).py(px(3.)).text_size(px(12.5)).on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+    };
+    div()
+        .flex()
+        .flex_wrap()
+        .items_center()
+        .gap(px(8.))
+        .px(px(9.))
+        .py(px(7.))
+        .rounded(px(6.))
+        .text_size(px(13.))
+        .line_height(px(18.))
+        .bg(ca(0xc8a2551f))
+        .border_1()
+        .border_color(ca(0xc8a25573))
+        .child(div().flex_1().min_w(px(160.)).child(rich(&tf("spec.offer", &[("level", &o.level), ("spec", &o.title)]), Some(c(ALLOC)))))
+        .child(btn("offerYes", t("spec.switch"), true).on_click(cx.listener(|p, _, _, cx| {
+            let _ = core::accept_spec_offer(&p.shell);
+            cx.notify();
+        })))
+        .child(btn("offerNo", t("spec.notNow"), false).on_click(cx.listener(|p, _, _, cx| {
+            let _ = core::decline_spec_offer(&p.shell);
+            cx.notify();
+        })))
+}
+
 fn swatch(kind: &'static str) -> impl IntoElement {
     canvas(|_, _, _| (), move |b, _, w, cx| minitree::swatch(kind, b.origin, w, cx)).size(px(14.)).flex_none()
 }
@@ -477,6 +506,7 @@ impl Panel {
         let hd = self.draggable(hd, cx);
         let bar = div().h(px(5.)).bg(c(FAINT)).rounded(px(2.)).overflow_hidden().child(div().h_full().w(gpui::relative(v.done as f32 / v.total.max(1) as f32)).bg(c(ALLOC)));
         let stopped = v.stopped.as_ref().map(|s| banner(Icon::Pause, rich(s, None)));
+        let offer = v.spec_offer.as_ref().map(|o| spec_offer(o, cx));
         // the stage: the Mini-tree, with the Ascendancy inset over its bottom-left corner
         let cam = self.cam.clone();
         let hits = self.hits.clone();
@@ -606,7 +636,7 @@ impl Panel {
         if self.fresh || self.hovered {
             meta = meta.child(div().child(rich(&tf("corner.keys", &[("key", &self.hotkey)]), None)));
         }
-        body.child(hd).child(bar).children(stopped).children(warn).child(stage).child(meta)
+        body.child(hd).child(bar).children(stopped).children(offer).children(warn).child(stage).child(meta)
     }
 
     fn gem_panel(&mut self, cx: &mut Context<Self>) -> Div {
@@ -699,6 +729,9 @@ impl Panel {
         if cmp.is_none() && v.notice.is_none() {
             parts.push(div().text_color(c(DIM)).child(t(if v.busy { "gems.importing" } else { "gems.notImported" })).into_any_element());
         }
+        if let Some(sw) = &v.swap {
+            parts.push(gp::gem_swap(sw, 12.5, Some(4)).into_any_element());
+        }
         body.child(head).children(parts).children(keys)
     }
 
@@ -746,9 +779,13 @@ impl Panel {
                 .child(nav);
             p.draggable(f, cx)
         };
+        let shell = self.shell.clone();
+        let after: gp::Toggle = Rc::new(move |id: &str, done: bool, _: &mut App| drop(core::guide_after(&shell, id, done)));
         if v.step >= total {
             let f = footer(t("guidepanel.actsDone"), None, self, cx);
-            return body.child(div().text_color(c(DIM)).child(t("guidepanel.done"))).child(f);
+            let list = div().flex().flex_col().gap(px(4.)).child(div().font_family(DISPLAY).font_weight(FontWeight::BOLD).text_size(px(14.)).text_color(c(ALLOC)).child(t("after.title"))).child(gp::after_list(&v, 13.5, &after));
+            let done = div().text_size(px(13.)).text_color(c(DIM)).child(rich(&t("guidepanel.done"), None));
+            return body.children(gp::warning_line(&v)).child(done).child(list).child(f);
         }
         let Some(s) = v.steps.first() else { return body };
         let copied = self.copied.as_ref().map(|(s, _)| s.clone());
@@ -801,7 +838,7 @@ impl Panel {
             }
             list = list.child(li);
         }
-        let mut out = body;
+        let mut out = body.children(gp::warning_line(&v));
         if let Some(town) = gp::town(s) {
             out = out.child(town);
         }

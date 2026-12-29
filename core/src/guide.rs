@@ -461,6 +461,50 @@ impl RunTimer {
     }
 }
 
+/// A Trial of Ascendancy: the area it's in, its act, and the Labyrinth it opens.
+#[derive(Serialize, Debug, Clone, PartialEq)]
+pub struct Trial {
+    pub area: String,
+    pub name: String,
+    pub act: u8,
+    /// 0 the Labyrinth (Acts 1–3), 1 the Cruel Labyrinth (6–7), 2 the Merciless Labyrinth (8–10)
+    pub lab: u8,
+}
+
+/// Every Trial of Ascendancy on the route, in its order: each "Complete the trial" line, in the
+/// area the route last entered.
+pub fn trials(route: &Route) -> &'static [Trial] {
+    static ALL: OnceLock<Vec<Trial>> = OnceLock::new();
+    ALL.get_or_init(|| {
+        let mut out: Vec<Trial> = Vec::new();
+        let mut last: Option<&str> = None;
+        for l in &route.lines {
+            let mut trial = false;
+            for p in &l.parts {
+                if let RawPart::Fragment(f) = p {
+                    match (f.first().map(String::as_str), f.get(1)) {
+                        (Some("enter"), Some(id)) => last = Some(id),
+                        (Some("trial"), _) => trial = true,
+                        _ => {}
+                    }
+                }
+            }
+            let Some(area) = last.filter(|a| trial && !route.is_town(a)) else { continue };
+            if out.iter().any(|t| t.area == area) {
+                continue;
+            }
+            let lab = match l.act {
+                0..=5 => 0,
+                6..=7 => 1,
+                _ => 2,
+            };
+            let name = route.areas.get(area).map_or_else(|| area.to_string(), |a| a.name.clone());
+            out.push(Trial { area: area.to_string(), name, act: l.act, lab });
+        }
+        out
+    })
+}
+
 /// The act an area counts for in the timer: the campaign's acts 1–10, and 11 for the
 /// Epilogue's Karui Shores, which ends act 10. Labyrinth trials, hideouts and maps don't count.
 pub fn timer_act(route: &Route, area: &str) -> Option<u8> {

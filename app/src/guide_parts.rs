@@ -217,12 +217,175 @@ pub fn act_time(v: &GuideView, act: u8) -> Option<Div> {
     Some(d)
 }
 
+/// "−1:20" ahead, "+0:45" behind.
+pub fn signed(secs: i64) -> String {
+    format!("{}{}", if secs < 0 { "−" } else { "+" }, clock(secs.unsigned_abs()))
+}
+
+/// The act the Guide is in; the last once the campaign's done. (The Guide panel's view holds
+/// the current step only.)
+fn current_act(v: &GuideView) -> u8 {
+    let step = if v.steps.len() == 1 { v.steps.first() } else { v.steps.get(v.step).or(v.steps.last()) };
+    step.map_or(10, |s| s.act)
+}
+
+/// The Labyrinth the act's trials open: 0 (Acts 1–5), 1 Cruel (6–7), 2 Merciless (8–10).
+fn lab_of(act: u8) -> u8 {
+    match act {
+        0..=5 => 0,
+        6..=7 => 1,
+        _ => 2,
+    }
+}
+
+/// How the run stands against the comparison: behind it live in this act, else the last
+/// finished act's lead or loss. With its explanation.
+fn split(tm: &TimerView) -> Option<(i64, String)> {
+    if !tm.whole {
+        return None;
+    }
+    let vs = if tm.vs_best_run { "guide.split.vsBest" } else { "guide.split.vsActs" };
+    let now = played_now(tm);
+    if let Some(goal) = tm.goal.filter(|g| now > *g) {
+        return Some((now as i64 - goal as i64, tf("guide.split.live", &[("vs", &t(vs))])));
+    }
+    let (act, d) = tm.splits.last()?;
+    Some((*d, tf("guide.split.title", &[("act", act), ("vs", &t(vs))])))
+}
+
+/// One act's deaths and its lead or loss, for its heading.
+pub fn act_extras(v: &GuideView, act: u8) -> Vec<Div> {
+    let mut out = Vec::new();
+    let small = || div().flex().items_center().gap(px(3.)).ml(px(10.)).font_family(BODY).text_size(px(13.)).font_weight(FontWeight::SEMIBOLD);
+    if let Some(d) = v.timer.as_ref().and_then(|tm| tm.splits.iter().find(|(a, _)| *a == act)).map(|(_, d)| *d) {
+        out.push(small().text_color(c(if d <= 0 { OK } else { REFUND })).child(signed(d)));
+    }
+    if let Some(n) = v.deaths.get(act as usize).copied().filter(|n| *n > 0) {
+        out.push(small().text_color(c(DIM)).child(icon(Icon::Skull, 13., c(DIM))).child(n.to_string()));
+    }
+    out
+}
+
+/// What may go wrong soon: passive points not spent, resistances Kitava leaves negative.
+pub fn warnings(v: &GuideView) -> Vec<String> {
+    let mut out = Vec::new();
+    if let Some(p) = &v.points {
+        let want = p.levels + p.quests;
+        if (p.tree as u32) < want {
+            out.push(tf("guide.warn.points", &[("count", &(want - p.tree as u32))]));
+        }
+    }
+    if let Some(r) = &v.resists {
+        let names = ["fire", "cold", "lightning"];
+        let low: Vec<String> = (0..3).filter(|i| r.gear[*i] - r.penalty < 0).map(|i| tf(&format!("guide.res.{}", names[i]), &[("value", &(r.gear[i] - r.penalty))])).collect();
+        if !low.is_empty() {
+            let key = if r.upcoming { "guide.warn.resAfter" } else { "guide.warn.res" };
+            out.push(tf(key, &[("list", &low.join(", "))]));
+        }
+    }
+    out
+}
+
+/// The warnings as one line, for the Guide panel.
+pub fn warning_line(v: &GuideView) -> Option<Div> {
+    let w = warnings(v);
+    (!w.is_empty()).then(|| {
+        div()
+            .flex()
+            .items_start()
+            .gap(px(6.))
+            .px(px(8.))
+            .py(px(3.))
+            .rounded(px(5.))
+            .text_size(px(12.5))
+            .line_height(px(17.))
+            .font_weight(FontWeight::SEMIBOLD)
+            .bg(ca(REFUND_BG))
+            .border_1()
+            .border_color(ca(0xe8574b8c))
+            .child(icon(Icon::Warn, 12., c(REFUND)).mt(px(2.)))
+            .child(div().flex_1().child(w.join(" · ")))
+    })
+}
+
+/// Ticks or unticks something by its id (a trial's area, an After the campaign item).
+pub type Toggle = std::rc::Rc<dyn Fn(&str, bool, &mut gpui::App)>;
+
+/// A box to tick, with its label.
+fn tick(id: (&'static str, usize), done: bool, label: impl IntoElement, size: f32, toggle: &Toggle, key: String) -> gpui::Stateful<Div> {
+    let toggle = toggle.clone();
+    div()
+        .id(id)
+        .flex()
+        .items_center()
+        .gap(px(5.))
+        .cursor_pointer()
+        .text_size(px(size))
+        .text_color(if done { c(DIM) } else { c(INK) })
+        .hover(|s| s.text_color(c(ALLOC)))
+        .child(
+            div()
+                .size(px(size - 1.))
+                .flex_none()
+                .rounded(px(3.))
+                .border_1()
+                .border_color(if done { c(ALLOC) } else { c(LINE) })
+                .bg(if done { c(ALLOC) } else { c(SCENE) })
+                .flex()
+                .items_center()
+                .justify_center()
+                .when(done, |d| d.child(icon(Icon::Check, size - 4., c(SCENE)))),
+        )
+        .child(label)
+        .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
+        .on_click(move |_, _, cx| toggle(&key, !done, cx))
+}
+
+/// The act's Trials of Ascendancy, each ticked when its area was entered (a click changes it).
+pub fn act_trials(v: &GuideView, act: u8, toggle: &Toggle) -> Option<Div> {
+    let mine: Vec<_> = v.trials.iter().enumerate().filter(|(_, tr)| tr.trial.act == act).collect();
+    (!mine.is_empty()).then(|| {
+        let mut d = div().flex().flex_wrap().items_center().gap_x(px(12.)).gap_y(px(2.)).font_family(BODY).font_weight(FontWeight::MEDIUM).child(icon(Icon::Trial, 13., c(PLAN)));
+        for (i, tr) in mine {
+            d = d.child(tick(("trial", i), tr.done, tr.trial.name.clone(), 13., toggle, tr.trial.area.clone()));
+        }
+        d
+    })
+}
+
+/// After the campaign: what's left once Act 10 is behind, each ticked by the app or by hand.
+pub fn after_list(v: &GuideView, size: f32, toggle: &Toggle) -> Div {
+    let mut d = div().flex().flex_col().gap(px(4.));
+    for (i, a) in v.after.iter().enumerate() {
+        let label = div().flex().flex_wrap().gap_x(px(6.)).child(t(&format!("after.{}", a.id))).when(a.auto, |d| d.child(div().text_color(c(OK)).text_size(px(size - 2.)).child(t("after.auto"))));
+        d = d.child(tick(("after", i), a.done, label, size, toggle, a.id.to_string()));
+    }
+    d
+}
+
 /// The stats line: timer, points against what the level and quests give, resistances.
 pub fn stats(v: &GuideView) -> Vec<(Div, String)> {
     let mut out = Vec::new();
     if let Some(tm) = &v.timer {
         let title = tf("guide.timer.title", &[("minutes", &(tm.break_secs / 60))]);
         out.push((div().flex().items_center().gap(px(4.)).child(icon(Icon::Clock, 13., c(INK))).child(clock(played_now(tm))), title));
+        if let Some((d, title)) = split(tm) {
+            out.push((div().text_color(c(if d <= 0 { OK } else { REFUND })).child(signed(d)), title));
+        }
+    }
+    let deaths: u32 = v.deaths.iter().sum();
+    if deaths > 0 {
+        let here = v.deaths.get(current_act(v) as usize).copied().unwrap_or(0);
+        out.push((div().flex().items_center().gap(px(4.)).child(icon(Icon::Skull, 13., c(INK))).child(deaths.to_string()), tf("guide.deaths.title", &[("count", &deaths), ("act", &here)])));
+    }
+    let lab = lab_of(current_act(v));
+    let trials: Vec<_> = v.trials.iter().filter(|tr| tr.trial.lab == lab).collect();
+    if !trials.is_empty() {
+        let done = trials.iter().filter(|tr| tr.done).count();
+        let left: Vec<&str> = trials.iter().filter(|tr| !tr.done).map(|tr| tr.trial.name.as_str()).collect();
+        let title = if left.is_empty() { t(&format!("guide.trials.ready.{lab}")) } else { tf(&format!("guide.trials.left.{lab}"), &[("list", &left.join(", "))]) };
+        let color = if done == trials.len() { c(OK) } else { c(INK) };
+        out.push((div().flex().items_center().gap(px(4.)).text_color(color).child(icon(Icon::Trial, 13., color)).child(tf("guide.trials", &[("done", &done), ("total", &trials.len())])), title));
     }
     if let Some(p) = &v.points {
         let want = p.levels + p.quests;
@@ -268,4 +431,33 @@ pub fn exp(v: &GuideView) -> Option<(Div, String)> {
         Some(_) => d.text_color(c(OK)).child(format!("● {}", tf("guide.exp.ok", &[("lo", &lo), ("hi", &hi)]))),
     };
     Some((d, title))
+}
+
+// ---- the gems that change at the next Tree spec's level ----
+
+/// "At level 31 · Lvl 31-40: + Cyclone, Fortify · − Cleave", for the Gem panel and the Gems section.
+/// `most`: the names to show in each list before "and N more" (the Gem panel is narrow).
+pub fn gem_swap(sw: &poe_tracker_core::app::GemSwap, size: f32, most: Option<usize>) -> Div {
+    let list = |ic: Icon, color: u32, names: &[String]| {
+        let n = most.unwrap_or(names.len()).min(names.len());
+        let mut text = names[..n].join(", ");
+        if n < names.len() {
+            text = tf("gems.swapMore", &[("list", &text), ("count", &(names.len() - n))]);
+        }
+        div().flex().items_start().gap(px(5.)).child(icon(ic, size - 1., c(color)).mt(px(2.))).child(div().flex_1().min_w_0().text_color(c(INK)).child(text))
+    };
+    div()
+        .flex()
+        .flex_col()
+        .gap(px(2.))
+        .px(px(9.))
+        .py(px(6.))
+        .rounded(px(6.))
+        .text_size(px(size))
+        .bg(ca(ALLOC_BG))
+        .border_1()
+        .border_color(rgba_of(ALLOC, 0.45))
+        .child(div().font_weight(FontWeight::BOLD).text_color(c(ALLOC)).child(tf("gems.swap", &[("level", &sw.level), ("spec", &sw.spec)])))
+        .when(!sw.add.is_empty(), |d| d.child(list(Icon::Plus, NEXT, &sw.add)))
+        .when(!sw.remove.is_empty(), |d| d.child(list(Icon::Minus, REFUND, &sw.remove)))
 }
