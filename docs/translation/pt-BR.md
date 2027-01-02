@@ -1,6 +1,6 @@
 # Brazilian Portuguese (pt-BR) term list
 
-How the app says each GLOSSARY term and game word in Brazilian Portuguese (pt-BR). Reviewed by the owner. The strings live in [`ui/locales/pt-BR.json`](../../ui/locales/pt-BR.json); see [README.md](README.md) for how translation works.
+How the app says each GLOSSARY term and game word in Brazilian Portuguese (pt-BR). Reviewed by the owner. The strings live in [`core/locales/pt-BR.json`](../../core/locales/pt-BR.json); see [README.md](README.md) for how translation works.
 
 ## Rules
 

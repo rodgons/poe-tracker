@@ -81,3 +81,19 @@ _Avoid_: Side content, extra
 **Guide panel**: A third small panel inside the game window, apart from the Corner panel and the Gem panel, that shows the current Guide step. Toggled by the Guide panel hotkey, movable, mouse only, and never shown outside the game.
 
 **Guide panel hotkey**: The key combination, rebindable under Key binds, that toggles the Guide panel. Distinct from the Panel hotkey and the Gem panel hotkey.
+
+**Spec switch**: When the Character's level reaches a later Tree spec whose title names its levels ("Lvl 31-40", "Level 60"), the app offers it in the Corner panel and the Main window (Switch, or Not now, which isn't asked again for that Character), or switches by itself if Settings says so. Only from a Tree spec that names its levels too: one that doesn't was picked for another reason.
+
+**Gem swap**: The gems that change with the next Spec switch (those its paired Skill set adds and drops), shown in the Gem panel and the Gems section from three levels before it. Not shown while the player has picked a Skill set by hand.
+
+**Deaths**: The Character's deaths, counted per act from the Client log's death lines (in any game client language). Other players' deaths in the log don't count.
+
+**Trial**: A Trial of Ascendancy on the route. Entering its area counts it as done (the log can't tell more); the player can tick or untick it on its act's heading in the Guide section. Six open the Labyrinth (Acts 1–3), three the Cruel Labyrinth (Acts 6–7) and three the Merciless Labyrinth (Acts 8–10).
+
+**Personal best**: The fastest whole run, from the Twilight Strand to the end of Act 10, kept as each act's end time. The run in progress is measured against it (or, before there's one, against the best time of each act added up) as **Splits**: − ahead, + behind. Exported to LiveSplit as a `.lss` splits file.
+
+**Loadout code**: A Loadout as text to copy and paste ("POET1-…"): its Build as pasted (a code or a link), Tree spec, Skill and Item set picks, Character, points and Leveling guide progress. Importing one adds a Loadout; its Character's points and progress come with it only when the app has none for that Character yet.
+
+**Warnings**: The Guide panel's line on top when something will go wrong soon: passive points waiting to be spent (or a skipped quest), or a resistance Kitava would leave negative.
+
+**After the campaign**: What's left once Act 10 is done: follow the Build's last Tree spec, spend every passive point, cap the elemental resistances, do the Merciless Trials and Labyrinth, and run the first maps. Each is ticked by the app when it can tell, or by the player.

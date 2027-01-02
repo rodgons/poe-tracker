@@ -1,0 +1,17 @@
+[workspace]
+members = ["app", "core"]
+resolver = "2"
+
+[workspace.package]
+# the app's version; app/tauri.conf.json (the bundler's) and package.json carry it too
+version = "0.24.3"
+edition = "2021"
+license = "GPL-3.0-only"
+
+# One codegen unit and thin LTO: with the app split into crates, the default 16 units left
+# core's hot paths (ordering a spec, saving state) a quarter to a third slower than the Tauri
+# app's single crate. Benchmarks inherit this profile.
+[profile.release]
+codegen-units = 1
+lto = "thin"
+strip = "symbols"

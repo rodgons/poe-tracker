@@ -13,10 +13,38 @@ jobs:
       - uses: actions/checkout@v7
       - run: python3 -I scripts/check_locales.py
 
+  # Bombadil plays the app's core at random for two minutes (scripts/fuzz.mjs, ADR 0013): a
+  # broken rule stops the release. The trace is kept to play again with pnpm fuzz --reproduce.
+  fuzz:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: . -> target
+      # what core's key listener (rdev) links
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y libx11-dev libxtst-dev libxi-dev
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm fuzz --time-limit-fuzz 2m
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: fuzz-traces
+          path: target/fuzz/
+          if-no-files-found: ignore
+
   # Makes the release once, before the platform builds: when each build made its own,
   # two finishing together made two releases on one tag and the third build failed.
   release:
-    needs: locales
+    needs: [locales, fuzz]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -32,7 +60,7 @@ jobs:
           PRE: ${{ startsWith(github.ref, 'refs/heads/task/') }}
           BODY: ${{ startsWith(github.ref, 'refs/heads/task/') && 'Unsigned test build. See the release notes in the issue that asked for it.' || 'Unsigned build. Installed copies from v0.5.4 on update themselves at launch.' }}
         run: |
-          v=$(jq -r .version src-tauri/tauri.conf.json)
+          v=$(jq -r .version app/tauri.conf.json)
           id=$(gh api "repos/$GITHUB_REPOSITORY/releases" --jq ".[] | select(.tag_name == \"v$v\") | .id" | head -n1)
           if [ -z "$id" ]; then
             pre=(); [ "$PRE" = true ] && pre=(--prerelease)
@@ -69,14 +97,14 @@ jobs:
           targets: ${{ matrix.platform == 'macos-latest' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
       - uses: swatinem/rust-cache@v2
         with:
-          workspaces: src-tauri -> target
+          workspaces: . -> target
       - if: matrix.platform == 'ubuntu-22.04'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf xdg-utils libxtst-dev libxi-dev
+          sudo apt-get install -y libxkbcommon-dev libxkbcommon-x11-dev libxcb1-dev libx11-xcb-dev libwayland-dev libvulkan-dev libfontconfig1-dev libfreetype-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev patchelf xdg-utils libxtst-dev libxi-dev
       - run: pnpm install --frozen-lockfile
       - if: matrix.platform == 'macos-latest'
-        run: cargo test --manifest-path src-tauri/Cargo.toml --lib
+        run: cargo test --workspace --lib --bins
       # Signs the Mac app with the same self-signed certificate every build, so macOS keeps its
       # Input Monitoring grant across updates (it keys the grant to the signature; ad-hoc
       # signing changes it every build). Gatekeeper still treats the app as unidentified.
@@ -104,7 +132,8 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
-          tauriScript: pnpm tauri
+          # the GPUI app, packaged by Tauri's bundler (scripts/release.mjs)
+          tauriScript: pnpm release
           # the release job's release; each build adds its files and its part of latest.json
           releaseId: ${{ needs.release.outputs.id }}
           args: ${{ matrix.args }}
@@ -113,7 +142,7 @@ jobs:
         env:
           IDENTITY: ${{ secrets.MACOS_SIGNING_IDENTITY }}
         run: |
-          app="src-tauri/target/universal-apple-darwin/release/bundle/macos/POE Tracker.app"
+          app="target/universal-apple-darwin/release/bundle/macos/POE Tracker.app"
           codesign --verify --deep --strict "$app"
           codesign -dvv "$app" 2>&1 | grep -E "^(Identifier|Authority|Signature|TeamIdentifier)="
           req="$(codesign -d -r- "$app" 2>&1)"; echo "$req"

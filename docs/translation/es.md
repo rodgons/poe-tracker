@@ -1,6 +1,6 @@
 # Spanish (es) term list
 
-How the app says each GLOSSARY term and game word in Spanish (es). Drafted from the term list; community review welcome. GGG ships one Spanish client; whether it leans Spain or Latin America is unverified, so the app follows its wording. The strings live in [`ui/locales/es.json`](../../ui/locales/es.json); see [README.md](README.md) for how translation works.
+How the app says each GLOSSARY term and game word in Spanish (es). Drafted from the term list; community review welcome. GGG ships one Spanish client; whether it leans Spain or Latin America is unverified, so the app follows its wording. The strings live in [`core/locales/es.json`](../../core/locales/es.json); see [README.md](README.md) for how translation works.
 
 ## Rules
 

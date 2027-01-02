@@ -4,7 +4,7 @@ POE Tracker is released under GPL-3.0 (see `LICENSE`). It bundles data from the 
 
 ## exile-leveling
 
-The Leveling guide's route (`src-tauri/data/route.json`) is derived from
+The Leveling guide's route (`core/data/route.json`) is derived from
 [exile-leveling](https://github.com/HeartofPhos/exile-leveling) by HeartofPhos: its campaign route and
 its area, quest and gem data. The exact commit is recorded in the file's `source` field.
 
@@ -35,7 +35,7 @@ SOFTWARE.
 ## Cyclon's Definitiv Guide
 
 The Leveling guide's step order in the acts listed in `route.json`'s `cyclon` field (our own
-`src-tauri/data/routes/act-N.txt`) follows [Cyclon's Definitiv Guide](https://www.definitivguide.com/docs/category/path-of-exile-1)
+`core/data/routes/act-N.txt`) follows [Cyclon's Definitiv Guide](https://www.definitivguide.com/docs/category/path-of-exile-1)
 by CyclonDefinitiv. Its site carries no licence, so nothing of it is copied: the route order and
 facts are followed, and every step and tip is written in our own words. Thanks to Cyclon, whose
 zone pages each step links to.
@@ -50,7 +50,7 @@ Path of Exile is a trademark of Grinding Gear Games. Area, quest and gem names b
 
 ## RePoE
 
-The gem and item picture tables (`ui/gem-icons.js`, `ui/item-icons.js`) map names to art paths taken
+The gem and item picture tables (`app/assets/gem-icons.json`, `app/assets/item-icons.json`) map names to art paths taken
 from [RePoE](https://github.com/repoe-fork/repoe-fork)'s exported data (`base_items.json`, `gems.json`,
 `uniques.json`). The pictures themselves are never bundled: the app loads them from Grinding Gear Games'
 image server. RePoE's code is under the MIT licence below; its generated data is owned by Grinding Gear
@@ -82,8 +82,8 @@ SOFTWARE.
 
 ## Cinzel and Source Sans 3 (fonts)
 
-The app's type is bundled in `ui/fonts/`: [Cinzel](https://github.com/NDISCOVER/Cinzel) for headings
+The app's type is bundled in `app/assets/fonts/` (static TTF instances of the variable fonts, made by `scripts/make_fonts.py`): [Cinzel](https://github.com/NDISCOVER/Cinzel) for headings
 (Copyright 2020 The Cinzel Project Authors) and [Source Sans 3](https://github.com/adobe-fonts/source-sans)
 for everything else (Copyright 2010-2020 Adobe, with Reserved Font Name 'Source'). Both are licensed under
 the SIL Open Font License, Version 1.1; the full licence texts ship beside the fonts as
-`ui/fonts/OFL-Cinzel.txt` and `ui/fonts/OFL-SourceSans3.txt`.
+`app/assets/fonts/OFL-Cinzel.txt` and `app/assets/fonts/OFL-SourceSans3.txt`.

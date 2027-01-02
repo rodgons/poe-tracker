@@ -1,0 +1,49 @@
+[package]
+name = "poe-tracker"
+description = "POE Tracker: the next passive points of a Path of Building tree spec, over the game"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "poe-tracker"
+path = "src/main.rs"
+
+[dependencies]
+# everything apart from the windows: builds, tree, log, guide, gems, items, prices, state
+poe-tracker-core = { path = "../core" }
+gpui = "0.3"
+# font-kit: without it the macOS backend draws no text
+gpui_platform = { version = "0.3", features = ["x11", "wayland", "font-kit"] }
+futures = "0.3"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+env_logger = "0.11"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp"] }
+ureq = "2"
+dirs = "6"
+unicode-segmentation = "1"
+anyhow = "1"
+# the in-game panels' windows: moved, shown and hidden by hand
+raw-window-handle = "0.6"
+# the key binds as real OS hot keys while the game is in front, so the game never sees them
+global-hotkey = "0.11"
+# the tray (menu bar) icon
+tray-icon = "0.29"
+# updates: the Tauri app's signed latest.json and bundles
+minisign-verify = "0.3"
+semver = "1"
+base64 = "0.22"
+flate2 = "1"
+tar = "0.4"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+dispatch2 = "0.3"
+objc2 = "0.6"
+
+[target.'cfg(target_os = "windows")'.dependencies]
+windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging", "Win32_UI_Shell"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+x11 = { version = "2.18", features = ["xlib"] }
+gtk = "0.19"

@@ -1,5 +1,5 @@
 # Slim the GGG skilltree-export data.json into the tree file the app bundles.
-# Usage: python3 scripts/extract_tree.py <data.json> <version> <RePoE Default.json> > src-tauri/data/tree.json
+# Usage: python3 scripts/extract_tree.py <data.json> <version> <RePoE Default.json> > core/data/tree.json
 #   data.json: grindinggear/skilltree-export at the <version> tag
 #   Default.json: RePoE passive_skill_trees/Default.json for the same patch, for the
 #   string ids Client.txt prints (life_regeneration1087 → 55906)

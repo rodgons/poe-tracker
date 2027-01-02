@@ -3,6 +3,52 @@
 What changed in each version, as the app shows it once after updating. Newest first; each
 version is a `## x.y.z` heading followed by `- ` bullets written for players.
 
+## 0.24.3
+
+- Saving a Loadout under a different Character no longer loses the points the first one had just taken.
+- When another Character levels up after a game restart, what you set by hand stays: your bandit choice, ticked trials and checklist, your place in the Guide and a Run timer reset.
+- Another Character's run is no longer kept as your Personal best.
+- Closing the app right after starting the game no longer counts the break as play time on the Run timer.
+
+## 0.24.2
+
+- Uses less memory: the passive tree's pictures are let go of once drawn, and when you leave the Tree section. The download is smaller too.
+
+## 0.24.1
+
+- The game log is read as fast as before 0.24.0 again, and the Gems section redraws faster: 0.24.0's death lines and gem swaps had slowed both down.
+
+## 0.24.0
+
+- **Tree specs by level**: when your level reaches a later Tree spec named for its levels ("Lvl 31-40"), the Corner panel and the Main window offer it: **Switch** or **Not now**. Settings can switch by itself instead.
+- **Gem swaps**: from three levels before that spec, the Gem panel and the Gems section show which gems it adds and drops.
+- **Deaths**: your Character's deaths, from the game's log, next to the Run timer and on each act's heading in the Guide section.
+- **Trials of Ascendancy**: entering a trial's area ticks it. The Guide panel counts the ones done for your next Labyrinth, and each act's heading in the Guide section lists its trials to tick or untick.
+- **Splits**: the Run timer shows how you stand against your Personal best (your fastest whole run), or your best act times added up until you have one: − ahead, + behind. **Export splits** in the Guide section saves them as a LiveSplit file.
+- **Loadout codes**: **Copy code** on a Loadout copies it (Build, Tree spec, Character, points and Guide progress) to keep or send to a friend, and **Import code** adds one. A Character you already have keeps its own points.
+- **Warnings** on top of the Guide panel when passive points are waiting or Kitava would leave a resistance negative.
+- **After the campaign**: once Act 10 is done, a checklist of what's left (last Tree spec, passive points, resistances, Merciless trials and Labyrinth, first maps), ticked by the app when it can tell.
+
+## 0.23.1
+
+- What's new shows its **bold** words in bold again, not between asterisks.
+- Points, levels and Guide steps from the game log are saved without making the app wait on the disk, and they're all saved when it quits.
+- If you haven't picked a log file, the app looks for the game's log every 15 seconds, not twice a second.
+- A picture that didn't load (offline, or a server hiccup) is tried again after a minute instead of staying blank until a restart, and a damaged picture on disk is downloaded again.
+- The Main window opens where you left it only while that spot is on a screen, so it no longer opens off-screen after you unplug a monitor.
+- macOS: an update that can't replace the app now says so, instead of restarting into the old version and finding the same update again.
+
+## 0.23.0
+
+- A Loadout no longer needs a Character: tick **Don't link a character** in the Build section and set the points by hand. Points and Guide progress then count for whoever plays, unless that Character has a Loadout of its own.
+- **Mark act done** beside each act in the Guide section moves the Guide on to the next act, for an act you've already played through.
+
+## 0.22.2
+
+- The app is rebuilt on a new engine: it draws its windows itself instead of through a built-in web browser, so it starts faster, uses far less memory, and the in-game panels show at once every time.
+- Everything works as before: your Loadouts, points, Guide progress, key binds and settings carry over, and updates keep installing by themselves.
+- The Main window remembers its size and position again after this update; the first time, it opens at its usual size.
+
 ## 0.21.1
 
 - Playing another character no longer changes the one you follow. Until a character levels up, the app doesn't know who is playing: it now holds back passive points, refunds and Guide progress from that time, and gives them to the right character once one levels up. Your own level-up, **Save** or **Re-sync** keeps them.

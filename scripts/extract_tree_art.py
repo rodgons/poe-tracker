@@ -1,10 +1,10 @@
 # Pull what the Main window's Tree section needs to draw the passive tree with GGG's own art
-# out of a grindinggear/skilltree-export checkout into ui/tree-art.json: where every main-tree
+# out of a grindinggear/skilltree-export checkout into app/assets/tree-art.json: where every main-tree
 # node, connection and group background goes, and which sprite of which sheet draws it. The
 # sheets themselves are never bundled (PRODUCT.md): the page loads them from GGG's image
 # server (web.poecdn.com) at the URLs data.json gives, and draws the plain tree without them.
 # Usage: python3 scripts/extract_tree_art.py <skilltree-export dir> [zoom index, default 3]
-#   The checkout must be the same tag scripts/extract_tree.py read for src-tauri/data/tree.json,
+#   The checkout must be the same tag scripts/extract_tree.py read for core/data/tree.json,
 #   so node positions match the tree the app paths on. Rerun both when a patch lands.
 # tree-art.json, in world units (the tree's own coordinates; a sprite is its pixel size / zoom):
 #   sheets  {key: url} on web.poecdn.com
@@ -160,6 +160,6 @@ for a in data.get('alternate_ascendancies', []):
 art = {'zoom': zoom, 'sheets': sheets,
        'rects': rects, 'named': named, 'nodes': out_nodes, 'edges': edges, 'groups': out_groups, 'starts': starts,
        'portraits': {'zoom': float(small), 'sheets': p_sheets, 'rects': p_rects}}
-with open(os.path.join(os.path.dirname(__file__), '..', 'ui', 'tree-art.json'), 'w') as f:
+with open(os.path.join(os.path.dirname(__file__), '..', 'app', 'assets', 'tree-art.json'), 'w') as f:
     json.dump(art, f, separators=(',', ':'))
 print(f"{len(out_nodes)} nodes, {len(edges)} edges, {len(out_groups)} groups, {len(rects)} sprites from {len(sheets)} sheets", file=sys.stderr)

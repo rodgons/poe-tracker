@@ -1,0 +1,48 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "POE Tracker",
+  "version": "0.24.3",
+  "identifier": "com.rodgons.poetracker",
+  "build": {
+    "frontendDist": "assets"
+  },
+  "bundle": {
+    "active": true,
+    "license": "GPL-3.0-only",
+    "licenseFile": "../LICENSE",
+    "resources": {
+      "../THIRD_PARTY_LICENSES.md": "THIRD_PARTY_LICENSES.md"
+    },
+    "targets": [
+      "dmg",
+      "app",
+      "nsis",
+      "appimage"
+    ],
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "macOS": {
+      "signingIdentity": "-"
+    },
+    "createUpdaterArtifacts": true,
+    "windows": {
+      "webviewInstallMode": {
+        "type": "skip"
+      }
+    }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDM3MEU5NEI4MTBBODE0QkUKUldTK0ZLZ1F1SlFPTjhuS1FxNEZKVVU4ZFpBbkZvd3BrcGxSdWFITVpRZFlEQ2VxZmtSVnYyOXgK",
+      "endpoints": [
+        "https://github.com/rodgons/poe-tracker/releases/latest/download/latest.json"
+      ]
+    }
+  },
+  "mainBinaryName": "poe-tracker"
+}

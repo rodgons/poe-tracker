@@ -1,7 +1,7 @@
 # Translating POE Tracker
 
 The app's own text (the Main window, the in-game panels, the tray menu, and the messages the app
-writes) can be shown in any language that has a file in [`ui/locales/`](../../ui/locales). English
+writes) can be shown in any language that has a file in [`core/locales/`](../../core/locales). English
 (`en.json`) is the source of truth; any key a language lacks shows in English. The player picks a
 language under **Settings → Language**, or follows the computer's language.
 
@@ -10,7 +10,7 @@ mod lines and What's new. They stay in English.
 
 ## Add a language
 
-1. Copy `ui/locales/en.json` to `ui/locales/<tag>.json`, where `<tag>` is a BCP 47 tag
+1. Copy `core/locales/en.json` to `core/locales/<tag>.json`, where `<tag>` is a BCP 47 tag
    (`fr`, `de`, `pt-PT`, `es-ES`…). A computer set to a regional variant with no file of its own
    gets a file with the same base language (`es-MX` gets `es`).
 2. Set `"_meta.name"` to the language's name in itself (`"Français"`); the Settings picker shows it.
@@ -22,20 +22,20 @@ mod lines and What's new. They stay in English.
    (`{"one": "…", "other": "…"}` in English).
 5. Run `python3 -I scripts/check_locales.py`. It fails on unknown keys, placeholder mismatches and
    missing plural forms, and lists keys not translated yet. CI runs it before every release.
-6. Build the app (`pnpm tauri dev`): `build.rs` embeds every file in `ui/locales/`, so nothing
+6. Build the app (`cargo run -p poe-tracker`): `core/build.rs` embeds every file in `core/locales/`, so nothing
    else needs to change. Look at each in-game panel in the new language: they are small, and a
    longer word may need a shorter wording.
 
 ## Add a key
 
-New text in a page uses `data-i18n="area.key"` (or `data-i18n-title` / `-placeholder` /
-`-aria-label`) on static HTML, `t('area.key', { name })` in page scripts, and
-`i18n::tr("area.key", &[("name", &value)])` in Rust. Add the English to `en.json`; the check
+New text uses `t("area.key")` or `tf("area.key", &[("name", &value)])` in the GPUI app
+(`app/src/text.rs`) and `i18n::tr("area.key", &[("name", &value)])` in `core`. A string may hold
+`<b>`, `<small>` and `<br>`, which the app draws as bold, a dimmed aside and a line break. Add the English to `en.json`; the check
 lists it as missing in the other languages until they catch up.
 
 ## Game client languages
 
-Separately from the app's language, [`src-tauri/data/log-phrases.json`](../../src-tauri/data/log-phrases.json)
+Separately from the app's language, [`core/data/log-phrases.json`](../../core/data/log-phrases.json)
 holds the game's own level-up line in each game client language, so a Character's level-ups are
 read whatever language the game runs in. Adding one is a line there plus a test in
-`src-tauri/src/clientlog.rs` with a real line from that client.
+`core/src/clientlog.rs` with a real line from that client.
