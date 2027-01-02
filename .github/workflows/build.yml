@@ -28,10 +28,14 @@ jobs:
       - uses: swatinem/rust-cache@v2
         with:
           workspaces: . -> target
+      # what core's key listener (rdev) links
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y libx11-dev libxtst-dev libxi-dev
       - run: pnpm install --frozen-lockfile
       - run: pnpm fuzz --time-limit-fuzz 2m
       - if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: fuzz-traces
           path: target/fuzz/
