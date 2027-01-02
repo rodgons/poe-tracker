@@ -6,6 +6,6 @@ Rares and magic items aren't priced. Their worth is in their mods, and pricing t
 
 ## Consequences
 
-- poe.ninja becomes the app's only third-party host besides GitHub. If it changes its API, Check prices shows an error, and nothing else in the app breaks.
+- poe.ninja joins the hosts the app contacts ([0006](0006-network-requests.md) has the whole list). If it changes its API, Check prices shows an error, and nothing else in the app breaks.
 - Solo Self-Found leagues have no trade, so they get no Check prices button.
 - The prices are poe.ninja's, a snapshot of listings, not sales. A price with fewer than 10 listings is marked as a guess, and a unique whose picked mods make it (Watcher's Eye) is shown "from" its base price.

@@ -13,10 +13,34 @@ jobs:
       - uses: actions/checkout@v7
       - run: python3 -I scripts/check_locales.py
 
+  # Bombadil plays the app's core at random for two minutes (scripts/fuzz.mjs, ADR 0013): a
+  # broken rule stops the release. The trace is kept to play again with pnpm fuzz --reproduce.
+  fuzz:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: . -> target
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm fuzz --time-limit-fuzz 2m
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fuzz-traces
+          path: target/fuzz/
+          if-no-files-found: ignore
+
   # Makes the release once, before the platform builds: when each build made its own,
   # two finishing together made two releases on one tag and the third build failed.
   release:
-    needs: locales
+    needs: [locales, fuzz]
     runs-on: ubuntu-latest
     permissions:
       contents: write

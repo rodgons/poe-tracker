@@ -5,4 +5,4 @@ The Leveling guide's step order came straight from exile-leveling's route files 
 ## Consequences
 
 - We no longer pick up exile-leveling's route fixes for free: each league, every rewritten act is re-checked against Cyclon's guide by hand (the date is in each act file's header).
-- Rewritten acts have no League start switch; Cyclon writes one route for a fresh character, with side content marked Optional. The switch goes once the last act is rewritten.
+- All ten acts are rewritten, so there's no League start switch: Cyclon writes one route for a fresh character, with side content marked Optional. The bandit choice is the only switch left; a League start switch saved by an older version is ignored.

@@ -75,6 +75,7 @@ pub struct Unconfirmed {
     /// the Character's Leveling guide progress; None when it had none
     guide: Option<store::GuideProgress>,
     best_acts: Vec<Option<u64>>,
+    best_run: Vec<Option<u64>>,
     lines: Vec<String>,
     /// a passive changed since the profile last said what the followed Character's tree holds
     passives: bool,
@@ -180,6 +181,7 @@ impl App {
                 refunding: self.refunding.clone(),
                 guide: s.guide.get(&s.character.to_lowercase()).cloned(),
                 best_acts: s.best_acts.clone(),
+                best_run: s.best_run.clone(),
                 lines: Vec::new(),
                 passives: false,
             });
@@ -204,9 +206,20 @@ impl App {
             None => drop(s.guide.remove(&key)),
         }
         s.best_acts = u.best_acts;
+        s.best_run = u.best_run;
         self.refunding = u.refunding;
         self.timer_wall = None;
         Some(u.lines)
+    }
+
+    /// Changes the followed Character's Leveling guide progress for something that isn't the
+    /// play of whoever the log hasn't named yet: the player's own choice, or the game starting.
+    /// Undoing that play keeps it, so it goes in both.
+    fn edit_guide(&mut self, edit: impl Fn(&mut store::GuideProgress)) {
+        edit(self.saved.guide_mut());
+        if let Some(u) = self.unconfirmed.as_mut().filter(|u| u.epoch == self.epoch) {
+            edit(u.guide.get_or_insert_with(Default::default));
+        }
     }
 
     /// Ticking pauses while the log shows a different character playing.
@@ -803,9 +816,13 @@ fn apply_line<H: Host>(handle: &H, app: &mut App, line: &str) {
         }
         // the game started: whoever plays now is anyone's guess until a level-up says
         clientlog::Event::Opened => {
-            if let Some(timer) = app.saved.guide_mut().timer.as_mut() {
-                timer.last = None;
-            }
+            app.edit_guide(|g| {
+                if let Some(timer) = g.timer.as_mut() {
+                    timer.last = None;
+                }
+            });
+            // kept even if the app closes before the next area: the time between is a break
+            store::save_later(&app.path, &app.saved);
             let was_paused = app.paused_for().is_some();
             app.playing = None;
             was_paused
@@ -1175,6 +1192,9 @@ pub fn save_setup<H: Host>(app: &H, form: SaveSetup) -> Result<(), String> {
     if create {
         st.saved.new_loadout(false);
         st.gems = Gems::default();
+    } else {
+        // the Loadout may be changing Character: the one it had keeps the points it has now
+        st.saved.stash();
     }
     let new_build = st.pending.is_some();
     if let Some((input, build)) = st.pending.take() {
@@ -1249,7 +1269,7 @@ pub fn accept_spec_offer<H: Host>(app: &H) -> Result<(), String> {
 pub fn decline_spec_offer<H: Host>(app: &H) -> Result<(), String> {
     let mut st = app.state().locked();
     let Some(offer) = spec_offer(&st) else { return Ok(()) };
-    st.saved.guide_mut().declined_specs.push(offer.title);
+    st.edit_guide(|g| g.declined_specs.push(offer.title.clone()));
     store::save(&st.path, &st.saved)?;
     emit_plan(app, panel_view_of(&st));
     Ok(())
@@ -1267,11 +1287,12 @@ pub fn set_spec_auto<H: Host>(app: &H, auto: bool) -> Result<bool, String> {
 /// Ticks or unticks a Trial of Ascendancy by hand.
 pub fn guide_trial<H: Host>(app: &H, area: &str, done: bool) -> Result<(), String> {
     let mut st = app.state().locked();
-    let trials = &mut st.saved.guide_mut().trials;
-    trials.retain(|t| t != area);
-    if done {
-        trials.push(area.to_string());
-    }
+    st.edit_guide(|g| {
+        g.trials.retain(|t| t != area);
+        if done {
+            g.trials.push(area.to_string());
+        }
+    });
     store::save(&st.path, &st.saved)?;
     drop(st);
     app.emit(Event::Guide);
@@ -1281,11 +1302,12 @@ pub fn guide_trial<H: Host>(app: &H, area: &str, done: bool) -> Result<(), Strin
 /// Ticks or unticks an After the campaign item by hand.
 pub fn guide_after<H: Host>(app: &H, id: &str, done: bool) -> Result<(), String> {
     let mut st = app.state().locked();
-    let ticked = &mut st.saved.guide_mut().after_done;
-    ticked.retain(|t| t != id);
-    if done {
-        ticked.push(id.to_string());
-    }
+    st.edit_guide(|g| {
+        g.after_done.retain(|t| t != id);
+        if done {
+            g.after_done.push(id.to_string());
+        }
+    });
     store::save(&st.path, &st.saved)?;
     drop(st);
     app.emit(Event::Guide);
@@ -1366,9 +1388,11 @@ pub fn import_loadout_code<H: Host>(app: &H, code: &str) -> Result<String, Strin
 pub fn set_run_timer<H: Host>(app: &H, on: bool) -> Result<bool, String> {
     let mut st = app.state().locked();
     st.saved.run_timer_off = !on;
-    if let Some(timer) = st.saved.guide_mut().timer.as_mut() {
-        timer.last = None;
-    }
+    st.edit_guide(|g| {
+        if let Some(timer) = g.timer.as_mut() {
+            timer.last = None;
+        }
+    });
     st.timer_wall = None;
     store::save(&st.path, &st.saved)?;
     drop(st);
@@ -1701,7 +1725,7 @@ fn gem_plan(st: &App) -> Option<guide::GemPlan> {
 pub fn guide_jump<H: Host>(app: &H, step: usize) -> Result<(), String> {
     let mut st = app.state().locked();
     let count = guide::steps(guide::route(), &st.saved.guide_progress().options).len();
-    st.saved.guide_mut().step = step.min(count);
+    st.edit_guide(|g| g.step = step.min(count));
     store::save(&st.path, &st.saved)?;
     drop(st);
     app.emit(Event::Guide);
@@ -1731,10 +1755,10 @@ pub fn guide_options<H: Host>(app: &H, options: guide::Options) -> Result<(), St
     let old = st.saved.guide_progress();
     let route = guide::route();
     let (before, after) = (guide::steps(route, &old.options), guide::steps(route, &options));
-    let step = guide::same_place(&before, old.step, &after);
-    let progress = st.saved.guide_mut();
-    progress.options = options;
-    progress.step = step;
+    st.edit_guide(|g| {
+        g.step = guide::same_place(&before, g.step, &after);
+        g.options = options.clone();
+    });
     store::save(&st.path, &st.saved)?;
     drop(st);
     app.emit(Event::Guide);
@@ -1744,7 +1768,7 @@ pub fn guide_options<H: Host>(app: &H, options: guide::Options) -> Result<(), St
 /// Starts the Character's run timer over: it begins again at the next area change.
 pub fn guide_timer_reset<H: Host>(app: &H) -> Result<(), String> {
     let mut st = app.state().locked();
-    st.saved.guide_mut().timer = None;
+    st.edit_guide(|g| g.timer = None);
     st.timer_wall = None;
     store::save(&st.path, &st.saved)?;
     drop(st);
@@ -2285,6 +2309,63 @@ mod tests {
         h.state().locked().epoch += 1;
         on_log_line(&h, &level_up("Alt"));
         assert!(h.state().locked().saved.allocated.contains(&point));
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    // ---- found by Bombadil (tests/fuzz) ----
+
+    /// What Save sends to hand the followed Loadout to `who`, with `taken` points.
+    fn save_for(who: &str, taken: usize) -> SaveSetup {
+        SaveSetup { name: "Loadout".into(), create: false, keep: false, spec: SPEC, account: String::new(), character: who.into(), taken: Some(taken), asc_taken: Some(0) }
+    }
+
+    #[test]
+    fn a_loadout_given_to_another_character_leaves_the_first_its_points() {
+        let (h, dir) = fixture("relink", false);
+        on_log_line(&h, &level_up("Main"));
+        let (point, take) = next_point();
+        on_log_line(&h, &take);
+        save_setup(&h, save_for("Alt", 10)).unwrap();
+        let st = h.state().locked();
+        assert_eq!(st.saved.character, "Alt");
+        assert!(st.saved.tracked("Main").unwrap().allocated.contains(&point), "the point Main took since the last switch");
+        drop(st);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn undoing_another_characters_play_keeps_what_the_player_did_by_hand() {
+        let (h, dir) = fixture("undo-by-hand", false);
+        let (point, take) = next_point();
+        for line in [OPENED, &take] {
+            on_log_line(&h, line);
+        }
+        guide_options(&h, guide::Options { bandit: guide::Bandit::Alira }).unwrap();
+        guide_after(&h, "maps", true).unwrap();
+        guide_trial(&h, "1_1_7_1", true).unwrap();
+        guide_jump(&h, 7).unwrap();
+        on_log_line(&h, &level_up("Alt"));
+        let st = h.state().locked();
+        assert!(!st.saved.allocated.contains(&point), "Alt's point taken back off Main");
+        let g = &st.saved.guide["main"];
+        assert_eq!((g.options.bandit, g.step), (guide::Bandit::Alira, 7));
+        assert_eq!((g.after_done.as_slice(), g.trials.as_slice()), (["maps".to_string()].as_slice(), ["1_1_7_1".to_string()].as_slice()));
+        drop(st);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn another_characters_run_is_never_the_personal_best() {
+        let (h, dir) = fixture("undo-best", false);
+        on_log_line(&h, OPENED);
+        for (i, area) in ["1_1_1", "2_11_endgame_town"].iter().enumerate() {
+            on_log_line(&h, &format!("2026/11/10 12:0{i}:00 3336199872 e63da844 [INFO Client 54611] Generating level 2 area \"{area}\" with seed 1"));
+        }
+        assert!(!h.state().locked().saved.best_run.is_empty(), "a whole run");
+        on_log_line(&h, &level_up("Alt"));
+        let st = h.state().locked();
+        assert!(st.saved.best_acts.is_empty() && st.saved.best_run.is_empty(), "undone with its act times");
+        drop(st);
         let _ = std::fs::remove_dir_all(dir);
     }
 }

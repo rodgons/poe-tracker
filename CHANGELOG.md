@@ -3,6 +3,13 @@
 What changed in each version, as the app shows it once after updating. Newest first; each
 version is a `## x.y.z` heading followed by `- ` bullets written for players.
 
+## 0.24.3
+
+- Saving a Loadout under a different Character no longer loses the points the first one had just taken.
+- When another Character levels up after a game restart, what you set by hand stays: your bandit choice, ticked trials and checklist, your place in the Guide and a Run timer reset.
+- Another Character's run is no longer kept as your Personal best.
+- Closing the app right after starting the game no longer counts the break as play time on the Run timer.
+
 ## 0.24.2
 
 - Uses less memory: the passive tree's pictures are let go of once drawn, and when you leave the Tree section. The download is smaller too.

@@ -58,8 +58,8 @@ When a Tree spec is complete the panel names the Build's next spec; switch to it
 
 - Read the log, the clipboard and our own window only. Never read game memory, inject code or edit game files.
 - Never send input to the game. While it's in front, the app takes its own key binds (the three panel hotkeys, and zoom/pan while the Corner panel is shown) so the game doesn't also act on them; every other key, Esc included, reaches the game untouched.
-- Only the player's own pathofexile.com profile is fetched: its passives at setup, on Re-sync and once on the area change after a refund click; its gear (for the Gems section) at setup, on Re-sync, on area changes at most once a minute and when the Gems section opens. The Gems section also loads each gem's picture, and the Tree section the passive tree's sprite sheets, from GGG's image server (web.poecdn.com), and pathofexile.com's public league list is read to name the current league. **Check prices** in the Items and Gems sections, and only that, reads the league's unique and gem prices from poe.ninja, at most once every five minutes ([ADR 0003](docs/adr/0003-poe-ninja-prices.md)). The only other request is the update check (below).
-- **Updates**: from v0.5.4 the app checks this repo's latest release once at launch. If there's a newer one it installs it and restarts right away, or, if the Corner panel is showing, adds **Restart to update** to the tray menu and the Main window's tab strip instead. From v0.11.2 it also checks every half hour while it runs; a newer version then shows as **Update now** in the tab strip and the tray, and is downloaded only when you click it. After updating, a **What's new** pop-up lists the changes once, taken from [`CHANGELOG.md`](CHANGELOG.md): add a `## x.y.z` section there for every version (a test fails without one). Updates are signed, and the app refuses any that doesn't match its built-in key.
+- Only the player's own pathofexile.com profile is fetched: its passives at setup, on Re-sync and once on the area change after a refund click; its gear (for the Gems section) at setup, on Re-sync, on area changes at most once a minute and when the Gems section opens. The Gems section also loads each gem's picture, and the Tree section the passive tree's sprite sheets, from GGG's image server (web.poecdn.com), and pathofexile.com's public league list is read to name the current league. **Check prices** in the Items and Gems sections, and only that, reads the league's unique and gem prices from poe.ninja, at most once every five minutes ([ADR 0003](docs/adr/0003-poe-ninja-prices.md)). A pobb.in or pastebin link is fetched when you load it as a Build. The only other request is the update check (below); [ADR 0006](docs/adr/0006-network-requests.md) has the whole list.
+- **Updates**: from v0.5.4 the app checks this repo's latest release once at launch. If there's a newer one it installs it and restarts right away, or, if a panel is showing, adds **Restart to update** to the tray menu and the Main window's tab strip instead. From v0.11.2 it also checks every half hour while it runs; a newer version then shows as **Update now** in the tab strip and the tray, and is downloaded only when you click it. After updating, a **What's new** pop-up lists the changes once, taken from [`CHANGELOG.md`](CHANGELOG.md): add a `## x.y.z` section there for every version (a test fails without one). Updates are signed, and the app refuses any that doesn't match its built-in key.
 
 ## Develop
 
@@ -69,8 +69,17 @@ Rust throughout: what the app knows and does is in [`core/`](core) (builds, tree
 pnpm install
 cargo run -p poe-tracker                         # run the app
 cargo test --workspace --lib --bins
+pnpm fuzz                                        # random play against the app's rules
 pnpm release build                               # build and bundle a release, as CI does
 cargo bench -p poe-tracker-core --features bench   # how fast the app's busiest paths are
+```
+
+**Fuzzing** ([`tests/fuzz/app.spec.ts`](tests/fuzz/app.spec.ts)): [Bombadil](https://github.com/antithesishq/bombadil) plays the app's core at random (log lines, game restarts, clicks, Saves, in any order) and checks after every step that the rules in the glossary and the ADRs still hold ([ADR 0013](docs/adr/0013-fuzzing-the-core-with-bombadil.md)). It runs for five minutes on Linux or an Apple silicon Mac and names any rule that broke. CI plays two minutes before every build and publishes nothing if a rule breaks; the run's trace is kept with the workflow run as `fuzz-traces`. Options of `bombadil external fuzz` can be added, and a run played again from its trace in `target/fuzz/`:
+
+```sh
+pnpm fuzz --time-limit-fuzz 1h
+node_modules/.bin/bombadil trace target/fuzz/<run>.bin   # what it did
+pnpm fuzz --reproduce target/fuzz/<run>.bin
 ```
 
 **Benchmarks** ([`core/benches/hot_paths.rs`](core/benches/hot_paths.rs)) time what the app does as you play: reading `Client.txt`, a play session through the log handler (parse, apply, save, redraw), each section's and panel's view, decoding a build, ordering a spec, the price table and loading the bundled tree and route. To see whether a change made any slower, save a baseline before and after it and compare them; [`scripts/bench_compare.py`](scripts/bench_compare.py) fails when one got over 15% slower (`--threshold` to change it):
@@ -87,7 +96,7 @@ Pushing a `task/**` branch builds all three platforms in CI and publishes a prer
 
 ## Docs
 
-- [`docs/adr/`](docs/adr): decisions, such as GPUI over Tauri.
+- [`docs/adr/`](docs/adr): the decisions and the rules the app is built on.
 - [`docs/translation/`](docs/translation): how the app is translated, how to add a language, and each language's term list.
 - [`docs/research/overlay-field-guide.md`](docs/research/overlay-field-guide.md): the original research on GGG's policy, overlay windows on each OS and the log format.
 

@@ -22,7 +22,7 @@ Three things together, which a second-screen PoB or a generic overlay can't hone
 
 1. **It tracks itself.** Allocations are read from the game's own Client log, so taken points tick off with no input from the player.
 2. **It lives inside the game.** The Corner panel shows only inside the Path of Exile window, toggled by the Panel hotkey.
-3. **It stays clearly within the game's rules.** It reads the log, the clipboard and its own window only. It never reads game memory, injects code, edits game files or sends input to the game. Its only network requests are the player's own pathofexile.com profile (passives and gear), pathofexile.com's public league list (to name the current league), gem and item pictures and the passive tree's sprite sheets (which also hold the build banner's Ascendancy portrait) from GGG's image server (web.poecdn.com) in the Main window, a launch-time update check against its GitHub releases, and the league's unique and gem prices from poe.ninja, only when the player presses Check prices. Trade links in the Items section open pathofexile.com/trade in the player's browser, and Cyclon's notes in the Guide section open definitivguide.com there; the app itself never calls either site.
+3. **It stays clearly within the game's rules.** It reads the log, the clipboard and its own window only. It never reads game memory, injects code, edits game files or sends input to the game. Its only network requests are the player's own pathofexile.com profile (passives and gear), pathofexile.com's public league list (to name the current league), the pobb.in or pastebin link the player pasted as their Build, gem and item pictures and the passive tree's sprite sheets (which also hold the build banner's Ascendancy portrait) from GGG's image server (web.poecdn.com) in the Main window, an update check against its GitHub releases (at launch and every half hour), and the league's unique and gem prices from poe.ninja, only when the player presses Check prices. Trade links in the Items section open pathofexile.com/trade in the player's browser, and Cyclon's notes in the Guide section open definitivguide.com there; the app itself never calls either site.
 
 ## Operating Context
 
@@ -47,7 +47,7 @@ Three things together, which a second-screen PoB or a generic overlay can't hone
 - The Corner panel must never take keyboard focus. While the game is in front, the app takes only its own key binds; every other key, Esc included, reaches the game.
 - The panel is never shown outside the game window.
 - Status: unsigned v0.x builds, published as public GitHub releases. macOS is the platform being tested; Windows and Linux build in CI but are untested.
-- Auto-update is on from v0.5.4: it checks once at launch, installs signed updates, and never restarts the app while the Corner panel is showing.
+- Auto-update is on from v0.5.4: it installs a signed update at launch, only offers one found later (it checks every half hour), and never restarts the app by itself while a panel is showing (ADR 0011).
 - Undecided: distribution and any business model beyond free test builds.
 
 ## Brand Commitments
